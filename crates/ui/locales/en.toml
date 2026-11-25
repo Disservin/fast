@@ -111,6 +111,7 @@ repertoire = "To repertoire"
 select_row_see_engine_line = "Select a row to see its engine line"
 
 [analyse.nav_bar]
+board_image_copied_and_saved = "Board image copied and saved"
 copy_board_image_save = "Copy the board as an image and save it"
 first_move = "First move"
 play_through_moves = "Play through the moves"

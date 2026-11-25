@@ -111,6 +111,7 @@ repertoire = "Ins Repertoire"
 select_row_see_engine_line = "Zeile auswählen, um die Engine-Variante zu sehen"
 
 [analyse.nav_bar]
+board_image_copied_and_saved = "Brettbild kopiert und gespeichert"
 copy_board_image_save = "Brett als Bild kopieren und speichern"
 first_move = "Erster Zug"
 play_through_moves = "Züge abspielen"

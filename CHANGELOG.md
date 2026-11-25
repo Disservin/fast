@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.5
 
+- Analyse: the board image notification shows the saved path and opens its folder when clicked.
 - Analyse: drag any panel, including the moves and the game review, left of the board, under it or beside it. The board can be made wider, and narrow windows stack the panels under it.
 - Analyse: one compact Engines panel shows each engine's lines, WDL, nodes and hash, with cloud and tablebase results. Click a move in a line to preview it, and add engines from the panel.
 - Analyse: a new Explorer panel shows moves from a database, your own games or your repertoire, with results and average rating.
