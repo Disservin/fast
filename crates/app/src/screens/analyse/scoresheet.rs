@@ -215,16 +215,22 @@ impl AnalyseScreen {
             .border_r_as(T.border)
             .child(
                 self.render_game_card(
-                    h_flex().child(
-                        icon_btn("sheet-collapse", "icons/chevron-left.svg")
-                            .mini()
-                            .w(24.)
-                            .pad(0.)
-                            .tooltip(ui::i18n::t("Hide the scoresheet"))
-                            .on_click(this.listen(move |screen, _, cx| {
-                                screen.set_scoresheet_collapsed(true, cx)
-                            })),
-                    ),
+                    h_flex()
+                        .gap(px(2.))
+                        .child(self.pane_grip(crate::config::AnalysePane::Moves, cx))
+                        // Folding to a strip only fits the column left of the board.
+                        .when(!self.moves_beside, |actions| {
+                            actions.child(
+                                icon_btn("sheet-collapse", "icons/chevron-left.svg")
+                                    .mini()
+                                    .w(24.)
+                                    .pad(0.)
+                                    .tooltip(ui::i18n::t("Hide the scoresheet"))
+                                    .on_click(this.listen(move |screen, _, cx| {
+                                        screen.set_scoresheet_collapsed(true, cx)
+                                    })),
+                            )
+                        }),
                     cx,
                 ),
             )

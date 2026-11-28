@@ -156,7 +156,10 @@ impl AnalyseScreen {
         let graph = if review_here {
             Some(self.render_review(cx))
         } else {
-            self.pane_drop_area(super::pane_layout::PaneTarget::UnderBoard, cx)
+            // Only the game review's own place opens under the board.
+            self.pane_drag(cx)
+                .filter(|pane| *pane == crate::config::AnalysePane::Review)
+                .and_then(|_| self.pane_drop_area(super::pane_layout::PaneTarget::Home, cx))
         };
         let flipped = self.board.read(cx).is_flipped();
         let (top_side, bottom_side) = if flipped {

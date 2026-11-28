@@ -360,6 +360,7 @@ pub fn translate(language: Language, text: &str) -> &str {
                 "Eine PGN-, PGN.gz-, PGN.zst-, ZIP-, 7z- oder Fast-SQLite-Datenbank wählen"
             }
             "Your own URL" => "Eigene URL",
+            "Drop here to put the moves back" => "Hier ablegen, um die Züge zurückzulegen",
             "White wins by checkmate" => "Weiß gewinnt durch Matt",
             "Black wins by checkmate" => "Schwarz gewinnt durch Matt",
             "Stalemate: draw" => "Patt: Remis",

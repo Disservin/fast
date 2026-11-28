@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.4
 
+- Analyse: the moves can be dragged by their grip from the left of the board into the column beside it, and back.
 - Analyse: clicking a move in a folded engine line opens the line and previews from that move, without expanding it first.
 - Analyse: the evaluation in each engine line is plain text under its caption instead of sitting in a box.
 - Analyse: the Explorer's moves are plain text with a hover highlight instead of boxed buttons.

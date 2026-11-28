@@ -476,7 +476,7 @@ pub struct Config {
     /// The quick tags offered under the Analyse position note, in display order.
     pub note_tags: Vec<String>,
     /// The order of the panels beside the Analyse board. The game review is under the
-    /// board unless it is in this list.
+    /// board and the moves are left of it unless they are in this list.
     pub analyse_panes: Vec<AnalysePane>,
     /// The last Chess960 starting position chosen in Analyse or Play.
     pub chess960_number: u16,
@@ -655,6 +655,8 @@ pub enum AnalysePane {
     Note,
     /// The game review: the evaluation graph and its tiles.
     Review,
+    /// The scoresheet with the game's moves, on the left of the board at first.
+    Moves,
 }
 
 impl AnalysePane {
@@ -674,6 +676,7 @@ impl AnalysePane {
             AnalysePane::Log => "Log",
             AnalysePane::Note => "Position note",
             AnalysePane::Review => "Game review",
+            AnalysePane::Moves => "Moves",
         }
     }
 }

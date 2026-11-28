@@ -1,5 +1,6 @@
 //! Moving the Analyse panels: a grip in each panel's header drags it to another place
-//! beside the board, and the game review can also go back under the board.
+//! beside the board. The game review and the moves can also go back where they started:
+//! under the board and left of it.
 
 use gpui::{AnyElement, App, KeyDownEvent};
 
@@ -32,8 +33,9 @@ pub(super) enum PaneTarget {
     Before(AnalysePane),
     /// At the bottom of the column beside the board.
     End,
-    /// Under the board, where the game review starts out.
-    UnderBoard,
+    /// Back where the panel started: under the board for the game review, left of the
+    /// board for the moves.
+    Home,
 }
 
 /// The panels beside the board in order: the saved order without repeats, with any
@@ -48,8 +50,12 @@ pub(super) fn side_panes(saved: &[AnalysePane]) -> Vec<AnalysePane> {
     panes
 }
 
-/// The order after dropping `pane` on `target`. Only the game review can go under the
-/// board.
+/// Whether a panel starts somewhere other than beside the board, and can go back there.
+pub(super) fn has_home(pane: AnalysePane) -> bool {
+    matches!(pane, AnalysePane::Review | AnalysePane::Moves)
+}
+
+/// The order after dropping `pane` on `target`.
 pub(super) fn moved(
     saved: &[AnalysePane],
     pane: AnalysePane,
@@ -59,7 +65,7 @@ pub(super) fn moved(
     if target == PaneTarget::Before(pane) {
         return panes;
     }
-    if target == PaneTarget::UnderBoard && pane != AnalysePane::Review {
+    if target == PaneTarget::Home && !has_home(pane) {
         return panes;
     }
     panes.retain(|known| *known != pane);
@@ -72,13 +78,13 @@ pub(super) fn moved(
             panes.insert(index, pane);
         }
         PaneTarget::End => panes.push(pane),
-        PaneTarget::UnderBoard => {}
+        PaneTarget::Home => {}
     }
     panes
 }
 
 /// The order after moving `pane` one place up or down with the keyboard. The game
-/// review goes from under the board to the top of the column, and back.
+/// review and the moves go from their first place to the top of the column, and back.
 pub(super) fn stepped(saved: &[AnalysePane], pane: AnalysePane, up: bool) -> Vec<AnalysePane> {
     let mut panes = side_panes(saved);
     let Some(index) = panes.iter().position(|known| *known == pane) else {
@@ -86,7 +92,7 @@ pub(super) fn stepped(saved: &[AnalysePane], pane: AnalysePane, up: bool) -> Vec
         return panes;
     };
     if up && index == 0 {
-        if pane == AnalysePane::Review {
+        if has_home(pane) {
             panes.remove(0);
         }
     } else if up {
@@ -198,24 +204,25 @@ impl AnalyseScreen {
     }
 
     /// While a panel is dragged: a place at the bottom of the column beside the board,
-    /// or under the board for the game review.
+    /// or the place the dragged panel started in.
     pub(super) fn pane_drop_area(
         &self,
         target: PaneTarget,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let dragging = self.pane_drag(cx)?;
-        if target == PaneTarget::UnderBoard && dragging != AnalysePane::Review {
-            return None;
-        }
-        let label = match target {
-            PaneTarget::UnderBoard => "Drop here to put the game review under the board",
+        let label = match (target, dragging) {
+            (PaneTarget::Home, AnalysePane::Review) => {
+                "Drop here to put the game review under the board"
+            }
+            (PaneTarget::Home, AnalysePane::Moves) => "Drop here to put the moves back",
+            (PaneTarget::Home, _) => return None,
             _ => "Drop here to move the panel to the bottom",
         };
         Some(
             div()
                 .id(match target {
-                    PaneTarget::UnderBoard => "pane-drop-under-board",
+                    PaneTarget::Home => "pane-drop-home",
                     _ => "pane-drop-end",
                 })
                 .flex_none()
@@ -273,11 +280,16 @@ mod tests {
             [Engines, Review, Explorer, Log, Note]
         );
         // Only the game review can go under the board.
-        assert_eq!(moved(&start, Note, PaneTarget::UnderBoard), start);
+        assert_eq!(moved(&start, Note, PaneTarget::Home), start);
         assert_eq!(
-            moved(&[Review, Engines], Review, PaneTarget::UnderBoard),
+            moved(&[Review, Engines], Review, PaneTarget::Home),
             [Engines, Explorer, Log, Note]
         );
+        assert_eq!(
+            moved(&start, Moves, PaneTarget::Before(Engines)),
+            [Moves, Engines, Explorer, Log, Note]
+        );
+        assert_eq!(moved(&[Moves], Moves, PaneTarget::Home), start);
     }
 
     #[test]

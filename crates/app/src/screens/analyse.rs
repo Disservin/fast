@@ -125,6 +125,8 @@ type MenuHandler = Box<dyn Fn(&mut Window, &mut gpui::App)>;
 const STACK_BELOW: f32 = 760.;
 /// Width of the folded scoresheet.
 const SCORESHEET_RAIL: f32 = 44.;
+/// The height of the moves when they are moved beside the board.
+const MOVES_BESIDE_H: f32 = 420.;
 /// The search depth both evals around a move need before live analysis may badge it.
 const MIN_BADGE_DEPTH: u32 = 10;
 
@@ -216,6 +218,8 @@ pub struct AnalyseScreen {
     explorer_menu: Option<usize>,
     /// The panel being dragged by its grip, to show where it can be dropped.
     dragging_pane: Option<crate::config::AnalysePane>,
+    /// The moves are in the column beside the board rather than left of it.
+    moves_beside: bool,
     /// Keyboard focus for each panel's grip, indexed by `AnalysePane`.
     pane_focus: [FocusHandle; 5],
     /// The width of the Explorer's results bars at the last paint, so a percentage is
@@ -477,6 +481,7 @@ impl AnalyseScreen {
             explorer_source: explorer_panel::ExplorerSource::Database,
             explorer_menu: None,
             dragging_pane: None,
+            moves_beside: false,
             pane_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             results_bar_width: px(0.),
             explorer_focus: cx.focus_handle().tab_stop(true),
@@ -912,8 +917,17 @@ impl Render for AnalyseScreen {
             .update(cx, |board, cx| board.set_move_tag(tag, cx));
         let viewport = window.viewport_size();
         let panels = self.model.read(cx).config.panels.clone();
+        // A drag that ended anywhere leaves no drop areas behind.
+        if !cx.has_active_drag() {
+            self.dragging_pane = None;
+        }
+        let panes = pane_layout::side_panes(&panels_order(&self.model, cx));
+        self.moves_beside = panes.contains(&crate::config::AnalysePane::Moves);
         let collapsed = panels.scoresheet_collapsed;
-        let scoresheet_width = if collapsed {
+        // Moved beside the board, the moves leave the board the left column's width.
+        let scoresheet_width = if self.moves_beside {
+            0.
+        } else if collapsed {
             SCORESHEET_RAIL
         } else {
             (panels.scoresheet_width as f32)
@@ -934,19 +948,33 @@ impl Render for AnalyseScreen {
             self.scale,
         );
         self.show_wdl = self.live.read(cx).wdl_engine().is_some();
-        let scoresheet = if collapsed {
-            self.render_scoresheet_rail(cx).into_any_element()
+        let scoresheet = if self.moves_beside {
+            None
+        } else if collapsed {
+            Some(self.render_scoresheet_rail(cx).into_any_element())
         } else {
-            v_flex()
-                .h_full()
-                .child(self.render_scoresheet(cx))
-                .into_any_element()
+            Some(
+                v_flex()
+                    .h_full()
+                    .child(self.render_scoresheet(cx))
+                    .into_any_element(),
+            )
         };
-        // A drag that ended anywhere leaves no drop areas behind.
-        if !cx.has_active_drag() {
-            self.dragging_pane = None;
-        }
-        let panes = pane_layout::side_panes(&panels_order(&self.model, cx));
+        // While the moves are dragged from beside the board, their old place takes them back.
+        let moves_home = self
+            .pane_drag(cx)
+            .filter(|pane| *pane == crate::config::AnalysePane::Moves && self.moves_beside)
+            .and_then(|_| self.pane_drop_area(pane_layout::PaneTarget::Home, cx))
+            .map(|area| {
+                div()
+                    .flex_none()
+                    .w(px(200.))
+                    .h_full()
+                    .p(px(8.))
+                    .flex()
+                    .flex_col()
+                    .child(div().flex_1().flex().flex_col().child(area))
+            });
         let review_beside = panes.contains(&crate::config::AnalysePane::Review);
         let board_column = self.render_board_column(board_size, !review_beside, cx);
         let editor = self.editor.is_some().then(|| self.render_editor(cx));
@@ -965,6 +993,18 @@ impl Render for AnalyseScreen {
                 crate::config::AnalysePane::Note => {
                     Some(self.render_position_note(cx).into_any_element())
                 }
+                crate::config::AnalysePane::Moves => Some(
+                    div()
+                        .flex_none()
+                        .h(px(MOVES_BESIDE_H))
+                        .flex()
+                        .flex_col()
+                        .border_1()
+                        .border_color(rgb(T.border))
+                        .overflow_hidden()
+                        .child(self.render_scoresheet(cx))
+                        .into_any_element(),
+                ),
                 crate::config::AnalysePane::Review => Some(
                     panel()
                         .rounded_none()
@@ -986,7 +1026,8 @@ impl Render for AnalyseScreen {
             .flex_1()
             .min_h_0()
             .w_full()
-            .child(
+            .children(moves_home)
+            .children(scoresheet.map(|scoresheet| {
                 div()
                     .id("scoresheet-panel")
                     .relative()
@@ -1014,8 +1055,8 @@ impl Render for AnalyseScreen {
                             "scoresheet-resize",
                             AnalysisPanel::Scoresheet,
                         ))
-                    }),
-            )
+                    })
+            }))
             .child(
                 div()
                     .id("board-column")
