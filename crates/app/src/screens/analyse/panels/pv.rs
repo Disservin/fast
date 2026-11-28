@@ -379,6 +379,8 @@ impl AnalyseScreen {
             let index = offset + move_index;
             let hover_sans = sans.clone();
             let move_sans = sans.clone();
+            let click_sans = sans.clone();
+            let key = RowKey::of(row);
             // Rows with the same line light up only where the cursor is.
             let hovered = self.pv_hover == Some(index)
                 && self.pv_hover_row == Some(row_index)
@@ -405,6 +407,27 @@ impl AnalyseScreen {
                         }
                         screen.hover_pv_move(index, *hovering, &hover_sans, window, cx);
                     }))
+                    // A click opens the line under its row and previews from this move,
+                    // as a click in the opened line would.
+                    .when(!frozen, |chip| {
+                        chip.on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |screen, _, window, cx| {
+                                cx.stop_propagation();
+                                screen.select_row(key.clone(), cx);
+                                screen.expanded_pv = Some(key.clone());
+                                screen.begin_pv_highlight(click_sans.clone(), index, window, cx);
+                            }),
+                        )
+                        .on_mouse_up(
+                            MouseButton::Left,
+                            // The row's own click would select it again and fold the line.
+                            cx.listener(move |screen, _, _, cx| {
+                                cx.stop_propagation();
+                                screen.end_pv_highlight(index, cx);
+                            }),
+                        )
+                    })
                     .on_mouse_move(cx.listener(move |screen, _: &MouseMoveEvent, window, cx| {
                         if screen.pv_hover == Some(index) && screen.pv_hover_line == move_sans {
                             screen.pv_peek_at = Some(window.mouse_position());

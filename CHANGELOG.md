@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.4
 
+- Analyse: clicking a move in a folded engine line opens the line and previews from that move, without expanding it first.
 - Analyse: the evaluation in each engine line is plain text under its caption instead of sitting in a box.
 - Analyse: the Explorer's moves are plain text with a hover highlight instead of boxed buttons.
 - Analyse: the Explorer's result bars only print a percentage where it fits, so narrow panels no longer show overlapping numbers.
