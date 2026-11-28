@@ -221,7 +221,7 @@ pub struct AnalyseScreen {
     /// The moves are in the column beside the board rather than left of it.
     moves_beside: bool,
     /// Keyboard focus for each panel's grip, indexed by `AnalysePane`.
-    pane_focus: [FocusHandle; 5],
+    pane_focus: [FocusHandle; crate::config::AnalysePane::COUNT],
     /// The width of the Explorer's results bars at the last paint, so a percentage is
     /// only drawn where it fits its part of the bar.
     results_bar_width: gpui::Pixels,

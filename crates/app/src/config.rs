@@ -656,10 +656,13 @@ pub enum AnalysePane {
     /// The game review: the evaluation graph and its tiles.
     Review,
     /// The scoresheet with the game's moves, on the left of the board at first.
+    /// Keep it last: `COUNT` counts up to it.
     Moves,
 }
 
 impl AnalysePane {
+    /// How many panels there are, for tables indexed by `AnalysePane`.
+    pub const COUNT: usize = AnalysePane::Moves as usize + 1;
     /// The panels beside the board, in their first order.
     pub const SIDE: [AnalysePane; 4] = [
         AnalysePane::Engines,

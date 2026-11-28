@@ -256,6 +256,13 @@ mod tests {
     use AnalysePane::*;
 
     #[test]
+    fn every_panel_has_a_grip_focus_slot() {
+        for pane in [Engines, Explorer, Log, Note, Review, Moves] {
+            assert!((pane as usize) < AnalysePane::COUNT);
+        }
+    }
+
+    #[test]
     fn missing_panels_come_back_at_the_end() {
         assert_eq!(side_panes(&[Note, Engines]), [Note, Engines, Explorer, Log]);
         assert_eq!(
