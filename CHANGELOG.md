@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.4
 
+- The mode switch in the top bar ends with a + that opens the new tab picker, including Tournament and Test positions.
 - Analyse: the moves can be dragged by their grip from the left of the board into the column beside it, and back.
 - Analyse: clicking a move in a folded engine line opens the line and previews from that move, without expanding it first.
 - Analyse: the evaluation in each engine line is plain text under its caption instead of sitting in a box.

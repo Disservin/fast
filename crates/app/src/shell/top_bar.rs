@@ -232,6 +232,26 @@ impl Workspace {
             })
     }
 
+    /// The + at the end of the mode switch: opens the new tab picker, which also offers
+    /// the kinds of tab the switch has no button for.
+    fn new_tab_mode_button(&self, cx: &mut Context<Self>) -> Btn {
+        let open = self.new_tab_menu_open;
+        icon_btn("mode-new-tab", "icons/plus.svg")
+            .h(31.)
+            .w(31.)
+            .pad(0.)
+            .kind(if open {
+                BtnKind::Active
+            } else {
+                BtnKind::Ghost
+            })
+            .tooltip(ui::i18n::t("Open a new tab"))
+            .on_click(cx.entity().listen(move |this, _, cx| {
+                this.new_tab_menu_open = !this.new_tab_menu_open;
+                cx.notify();
+            }))
+    }
+
     pub(super) fn logo() -> impl IntoElement {
         let square = |filled: bool| {
             div()
@@ -668,7 +688,8 @@ impl Workspace {
                             .child(self.mode_button(Mode::Analyse, ui::i18n::t("Analyse"), cx))
                             .child(self.mode_button(Mode::Database, ui::i18n::t("Database"), cx))
                             .child(self.mode_button(Mode::Train, ui::i18n::t("Train"), cx))
-                            .child(self.mode_button(Mode::Play, ui::i18n::t("Play"), cx)),
+                            .child(self.mode_button(Mode::Play, ui::i18n::t("Play"), cx))
+                            .child(self.new_tab_mode_button(cx)),
                     ),
             )
     }
