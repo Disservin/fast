@@ -104,6 +104,7 @@ mod line_preview;
 mod moves_table;
 mod nav_bar;
 mod online;
+mod pane_layout;
 mod panels;
 mod position_note;
 mod review_card;
@@ -213,6 +214,10 @@ pub struct AnalyseScreen {
     explorer_source: explorer_panel::ExplorerSource,
     /// The opening tree's database list is open, with its highlighted entry.
     explorer_menu: Option<usize>,
+    /// The panel being dragged by its grip, to show where it can be dropped.
+    dragging_pane: Option<crate::config::AnalysePane>,
+    /// Keyboard focus for each panel's grip, indexed by `AnalysePane`.
+    pane_focus: [FocusHandle; 5],
     /// The width of the Explorer's results bars at the last paint, so a percentage is
     /// only drawn where it fits its part of the bar.
     results_bar_width: gpui::Pixels,
@@ -471,6 +476,8 @@ impl AnalyseScreen {
             explorer_used: None,
             explorer_source: explorer_panel::ExplorerSource::Database,
             explorer_menu: None,
+            dragging_pane: None,
+            pane_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             results_bar_width: px(0.),
             explorer_focus: cx.focus_handle().tab_stop(true),
             move_cache: crate::explorer::MoveCache::default(),
@@ -879,6 +886,11 @@ impl AnalyseScreen {
     }
 }
 
+/// The saved order of the panels beside the board.
+fn panels_order(model: &Entity<AppModel>, cx: &gpui::App) -> Vec<crate::config::AnalysePane> {
+    model.read(cx).config.analyse_panes.clone()
+}
+
 impl Render for AnalyseScreen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The game left open last time comes back as it was.
@@ -930,25 +942,45 @@ impl Render for AnalyseScreen {
                 .child(self.render_scoresheet(cx))
                 .into_any_element()
         };
-        let board_column = self.render_board_column(board_size, cx);
+        // A drag that ended anywhere leaves no drop areas behind.
+        if !cx.has_active_drag() {
+            self.dragging_pane = None;
+        }
+        let panes = pane_layout::side_panes(&panels_order(&self.model, cx));
+        let review_beside = panes.contains(&crate::config::AnalysePane::Review);
+        let board_column = self.render_board_column(board_size, !review_beside, cx);
         let editor = self.editor.is_some().then(|| self.render_editor(cx));
-        let engine_panel = self.render_engines(cx);
-        let table = self.render_explorer(cx);
-        let log_panel = self.log_panel_open.then(|| self.render_log_panel(cx));
         self.sync_online(cx);
         let menu = self.render_context_menu(cx);
         let status_bar = self.render_status_bar(cx);
-        let mut side = Some(
-            v_flex()
-                .gap(px(8.))
-                // The search changes the height of everything below the table, so the
-                // Engine panel goes first to keep its buttons still.
-                .children(editor)
-                .child(engine_panel)
-                .child(table)
-                .children(log_panel)
-                .child(self.render_position_note(cx)),
-        );
+        // The editor stays on top; the panels follow in the order the user chose.
+        let mut column = v_flex().gap(px(8.)).children(editor);
+        for pane in panes {
+            let element = match pane {
+                crate::config::AnalysePane::Engines => Some(self.render_engines(cx)),
+                crate::config::AnalysePane::Explorer => Some(self.render_explorer(cx)),
+                crate::config::AnalysePane::Log => self
+                    .log_panel_open
+                    .then(|| self.render_log_panel(cx).into_any_element()),
+                crate::config::AnalysePane::Note => {
+                    Some(self.render_position_note(cx).into_any_element())
+                }
+                crate::config::AnalysePane::Review => Some(
+                    panel()
+                        .rounded_none()
+                        .flex_none()
+                        .px(px(16.))
+                        .pb(px(12.))
+                        .child(self.render_review(cx))
+                        .into_any_element(),
+                ),
+            };
+            if let Some(element) = element {
+                column = column.child(self.pane_slot(pane, element, cx));
+            }
+        }
+        let column = column.children(self.pane_drop_area(pane_layout::PaneTarget::End, cx));
+        let mut side = Some(column);
         let columns = h_flex()
             .items_start()
             .flex_1()

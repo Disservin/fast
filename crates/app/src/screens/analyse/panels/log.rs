@@ -215,6 +215,7 @@ impl AnalyseScreen {
             .px(px(16.))
             .gap(px(10.))
             .border_b_as(T.border)
+            .child(self.pane_grip(crate::config::AnalysePane::Log, cx))
             .child(section_label("Log"))
             .child(self.render_log_engine_picker(cx))
             .when(holding, |row| {

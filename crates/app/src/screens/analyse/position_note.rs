@@ -70,6 +70,7 @@ impl AnalyseScreen {
                 h_flex()
                     .mb(px(8.))
                     .gap(px(8.))
+                    .child(self.pane_grip(crate::config::AnalysePane::Note, cx))
                     .child(section_label("Position note"))
                     .child(div().flex_1())
                     .child(

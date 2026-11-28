@@ -95,6 +95,7 @@ impl AnalyseScreen {
             .px(px(16.))
             .gap(px(4.))
             .border_b_as(T.border)
+            .child(self.pane_grip(crate::config::AnalysePane::Engines, cx))
             .child(section_label("Engines"))
             .child(div().flex_1())
             .child(

@@ -344,6 +344,7 @@ impl AnalyseScreen {
             .gap(px(8.))
             .mt(px(14.))
             .mb(px(8.))
+            .child(self.pane_grip(crate::config::AnalysePane::Review, cx))
             .child(section_label("Game review"))
             .children(
                 Self::review_source(depths)

@@ -142,15 +142,22 @@ impl AnalyseScreen {
             .update(cx, |board, cx| board.set_arrows(arrows, cx));
     }
 
+    /// The board with its strips, legend and move buttons, and the game review under
+    /// it unless the user moved the review beside the board.
     pub(super) fn render_board_column(
         &mut self,
         board_size: Pixels,
+        review_here: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let end = self.live.read(cx).end;
         let header = self.render_board_header(end, cx);
         let legend = self.render_arrow_legend(cx);
-        let graph = self.render_review(cx);
+        let graph = if review_here {
+            Some(self.render_review(cx))
+        } else {
+            self.pane_drop_area(super::pane_layout::PaneTarget::UnderBoard, cx)
+        };
         let flipped = self.board.read(cx).is_flipped();
         let (top_side, bottom_side) = if flipped {
             (chess_core::Color::White, chess_core::Color::Black)
@@ -197,7 +204,7 @@ impl AnalyseScreen {
             .child(bottom_strip)
             .child(legend)
             .child(nav_bar)
-            .child(graph)
+            .children(graph)
     }
 
     /// One player above or below the board: a swatch in their piece colour, the name

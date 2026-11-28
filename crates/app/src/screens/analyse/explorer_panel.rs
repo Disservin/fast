@@ -60,6 +60,7 @@ impl AnalyseScreen {
                     .px(px(16.))
                     .gap(px(8.))
                     .border_b_as(T.border)
+                    .child(self.pane_grip(crate::config::AnalysePane::Explorer, cx))
                     .child(section_label("Explorer").flex_none())
                     .child(div().flex_1())
                     .child(sources),

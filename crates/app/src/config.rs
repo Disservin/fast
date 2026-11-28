@@ -475,6 +475,9 @@ pub struct Config {
     pub player_name: String,
     /// The quick tags offered under the Analyse position note, in display order.
     pub note_tags: Vec<String>,
+    /// The order of the panels beside the Analyse board. The game review is under the
+    /// board unless it is in this list.
+    pub analyse_panes: Vec<AnalysePane>,
     /// The last Chess960 starting position chosen in Analyse or Play.
     pub chess960_number: u16,
     /// The last clock and search-limit settings used for each side in Play.
@@ -643,6 +646,38 @@ pub enum SavedTabKind {
     TestPositions,
 }
 
+/// A panel the user can move in Analyse by dragging its grip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AnalysePane {
+    Engines,
+    Explorer,
+    Log,
+    Note,
+    /// The game review: the evaluation graph and its tiles.
+    Review,
+}
+
+impl AnalysePane {
+    /// The panels beside the board, in their first order.
+    pub const SIDE: [AnalysePane; 4] = [
+        AnalysePane::Engines,
+        AnalysePane::Explorer,
+        AnalysePane::Log,
+        AnalysePane::Note,
+    ];
+
+    /// The panel's title.
+    pub fn name(self) -> &'static str {
+        match self {
+            AnalysePane::Engines => "Engines",
+            AnalysePane::Explorer => "Explorer",
+            AnalysePane::Log => "Log",
+            AnalysePane::Note => "Position note",
+            AnalysePane::Review => "Game review",
+        }
+    }
+}
+
 /// The note tags a new profile starts with.
 pub const DEFAULT_NOTE_TAGS: [&str; 4] = ["Kingside attack", "IQP", "Critical", "Review later"];
 
@@ -651,6 +686,7 @@ impl Default for Config {
         Self {
             player_name: "me".to_owned(),
             note_tags: DEFAULT_NOTE_TAGS.map(str::to_owned).to_vec(),
+            analyse_panes: AnalysePane::SIDE.to_vec(),
             chess960_number: 518,
             play_engine_times: Default::default(),
             player_aliases: Vec::new(),
