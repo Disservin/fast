@@ -213,10 +213,16 @@ impl AnalyseScreen {
         cx: &mut Context<Self>,
     ) -> ui::widgets::Btn {
         let this = cx.entity();
+        // Flat like the rest of the table: the move reads as data, and the hover
+        // background shows it can be played.
         btn(id, label)
             .mini()
             .mono()
+            .kind(ui::widgets::BtnKind::Ghost)
+            .color(T.fg)
             .w(64.)
+            .left()
+            .pad(4.)
             .disabled(!legal)
             .on_click(this.listen(move |screen, window, cx| {
                 let mut line: Vec<String> = screen
