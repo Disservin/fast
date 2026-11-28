@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.4
 
+- Analyse: while dragging a panel, every other panel takes the drop, above it from its top half and below it from its bottom half, and the drop areas are larger.
 - Analyse: the Explorer shows up to ten moves and scrolls with a scrollbar past that, keeping its headings and total in place.
 - Analyse: every panel, including the moves and the game review, can be dragged left of the board, under it or beside it.
 - Analyse: the board can be dragged wider, leaving the panels beside it narrower than before.

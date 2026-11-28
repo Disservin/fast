@@ -30,6 +30,8 @@ impl Render for DragPane {
 pub(super) enum PaneTarget {
     /// Above this panel, wherever it is.
     Before(AnalysePane),
+    /// Below this panel.
+    After(AnalysePane),
     /// At the end of a place.
     End(PaneZone),
 }
@@ -74,7 +76,7 @@ pub(super) fn moved(
     target: PaneTarget,
 ) -> AnalyseLayout {
     let mut layout = normalized(layout);
-    if target == PaneTarget::Before(pane) {
+    if target == PaneTarget::Before(pane) || target == PaneTarget::After(pane) {
         return layout;
     }
     if let Some((zone, index)) = find(&layout, pane) {
@@ -84,6 +86,11 @@ pub(super) fn moved(
         PaneTarget::Before(other) => {
             if let Some((zone, index)) = find(&layout, other) {
                 layout.zone_mut(zone).insert(index, pane);
+            }
+        }
+        PaneTarget::After(other) => {
+            if let Some((zone, index)) = find(&layout, other) {
+                layout.zone_mut(zone).insert(index + 1, pane);
             }
         }
         PaneTarget::End(zone) => layout.zone_mut(zone).push(pane),
@@ -200,8 +207,10 @@ impl AnalyseScreen {
             .into_any_element()
     }
 
-    /// A panel in its place that takes dropped panels above it. With `fill` it takes
-    /// the height left in its column, as the moves do left of the board.
+    /// A panel in its place. While another panel is dragged, a cover over it takes the
+    /// drop: its top half puts the dragged panel above this one, its bottom half below.
+    /// With `fill` it takes the height left in its column, as the moves do left of the
+    /// board.
     pub(super) fn pane_slot(
         &self,
         pane: AnalysePane,
@@ -209,22 +218,52 @@ impl AnalyseScreen {
         fill: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let dragging = self.pane_drag(cx);
+        let cover = dragging.filter(|dragged| *dragged != pane).map(|_| {
+            let half = |target: PaneTarget, top: bool| {
+                div()
+                    .id(if top {
+                        ("pane-drop-above", pane as usize)
+                    } else {
+                        ("pane-drop-below", pane as usize)
+                    })
+                    .flex_1()
+                    .drag_over::<DragPane>(move |style, _, _, _| {
+                        let style = style.bg(gpui::rgba((T.accent << 8) | 0x2e));
+                        if top {
+                            style.border_t_4().border_color(rgb(T.accent))
+                        } else {
+                            style.border_b_4().border_color(rgb(T.accent))
+                        }
+                    })
+                    .on_drop(cx.listener(move |screen, drag: &DragPane, _, cx| {
+                        screen.drop_pane(drag.0, target, cx)
+                    }))
+            };
+            v_flex()
+                .absolute()
+                .inset_0()
+                .child(half(PaneTarget::Before(pane), true))
+                .child(half(PaneTarget::After(pane), false))
+        });
         div()
             .id(("pane-slot", pane as usize))
+            .relative()
             .when(fill, |slot| slot.flex_1().min_h_0().flex().flex_col())
             .when(!fill, |slot| slot.flex_none())
-            .drag_over::<DragPane>(|style, _, _, _| style.border_t_2().border_color(rgb(T.accent)))
-            .on_drop(cx.listener(move |screen, drag: &DragPane, _, cx| {
-                screen.drop_pane(drag.0, PaneTarget::Before(pane), cx)
-            }))
+            // The panel being moved fades, so it is clear which one it is.
+            .when(dragging == Some(pane), |slot| slot.opacity(0.4))
             .child(child)
+            .children(cover)
             .into_any_element()
     }
 
-    /// While a panel is dragged: a place at the end of `zone` to drop it in.
+    /// While a panel is dragged: a place at the end of `zone` to drop it in. With
+    /// `fill` it takes all the height its column has.
     pub(super) fn pane_drop_area(
         &self,
         zone: PaneZone,
+        fill: bool,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         self.pane_drag(cx)?;
@@ -237,8 +276,8 @@ impl AnalyseScreen {
             div()
                 .id(("pane-drop", zone as usize))
                 .flex_none()
-                .min_h(px(56.))
-                .mt(px(8.))
+                .min_h(px(96.))
+                .when(fill, |area| area.flex_1())
                 .p(px(8.))
                 .flex()
                 .items_center()
@@ -252,7 +291,8 @@ impl AnalyseScreen {
                     style
                         .border_2()
                         .border_color(rgb(T.accent))
-                        .bg(rgb(T.hover))
+                        .bg(gpui::rgba((T.accent << 8) | 0x2e))
+                        .text_color(rgb(T.fg))
                 })
                 .on_drop(cx.listener(move |screen, drag: &DragPane, _, cx| {
                     screen.drop_pane(drag.0, PaneTarget::End(zone), cx)
@@ -322,7 +362,7 @@ impl AnalyseScreen {
                 column = column.child(self.pane_slot(pane, element, false, cx));
             }
         }
-        column.children(self.pane_drop_area(zone, cx))
+        column.children(self.pane_drop_area(zone, false, cx))
     }
 
     /// What goes in the column left of the board: the moves fill its height, other
@@ -335,7 +375,8 @@ impl AnalyseScreen {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         if panes.is_empty() {
-            let area = self.pane_drop_area(PaneZone::Left, cx)?;
+            // An empty column is all drop area.
+            let area = self.pane_drop_area(PaneZone::Left, true, cx)?;
             return Some(
                 v_flex()
                     .size_full()
@@ -369,7 +410,7 @@ impl AnalyseScreen {
         }
         Some(
             column
-                .children(self.pane_drop_area(PaneZone::Left, cx))
+                .children(self.pane_drop_area(PaneZone::Left, false, cx))
                 .into_any_element(),
         )
     }
@@ -420,6 +461,14 @@ mod tests {
             layout(&[], &[Review], &[Engines, Moves, Explorer, Log, Note])
         );
         assert_eq!(moved(&start, Note, PaneTarget::Before(Note)), start);
+        assert_eq!(
+            moved(&start, Engines, PaneTarget::After(Explorer)),
+            layout(&[Moves], &[Review], &[Explorer, Engines, Log, Note])
+        );
+        assert_eq!(
+            moved(&start, Review, PaneTarget::After(Moves)),
+            layout(&[Moves, Review], &[], &[Engines, Explorer, Log, Note])
+        );
     }
 
     #[test]
