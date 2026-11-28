@@ -217,7 +217,7 @@ impl AnalyseScreen {
                 self.render_game_card(
                     h_flex()
                         // Folding to a strip only fits the column left of the board.
-                        .when(!self.moves_beside, |actions| {
+                        .when(self.moves_can_fold, |actions| {
                             actions.child(
                                 icon_btn("sheet-collapse", "icons/chevron-left.svg")
                                     .mini()

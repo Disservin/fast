@@ -1,11 +1,10 @@
-//! Moving the Analyse panels: a grip in each panel's header drags it to another place
-//! beside the board. The game review and the moves can also go back where they started:
-//! under the board and left of it.
+//! Moving the Analyse panels: a grip in each panel's header drags it left of the board,
+//! under it or beside it, above another panel or to the end of a place.
 
 use gpui::{AnyElement, App, KeyDownEvent};
 
 use super::*;
-use crate::config::AnalysePane;
+use crate::config::{AnalyseLayout, AnalysePane, PaneZone};
 
 /// A panel being dragged by its grip.
 #[derive(Clone)]
@@ -29,85 +28,101 @@ impl Render for DragPane {
 /// Where a dragged panel lands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PaneTarget {
-    /// Above this panel beside the board.
+    /// Above this panel, wherever it is.
     Before(AnalysePane),
-    /// At the bottom of the column beside the board.
-    End,
-    /// Back where the panel started: under the board for the game review, left of the
-    /// board for the moves.
-    Home,
+    /// At the end of a place.
+    End(PaneZone),
 }
 
-/// The panels beside the board in order: the saved order without repeats, with any
-/// panel missing from it added at the end. The game review is only there if saved.
-pub(super) fn side_panes(saved: &[AnalysePane]) -> Vec<AnalysePane> {
-    let mut panes: Vec<AnalysePane> = Vec::new();
-    for pane in saved.iter().chain(&AnalysePane::SIDE) {
-        if !panes.contains(pane) {
-            panes.push(*pane);
+/// The saved layout with every panel exactly once: repeats are dropped, and a panel
+/// missing from it goes back to where it starts out.
+pub(super) fn normalized(layout: &AnalyseLayout) -> AnalyseLayout {
+    let mut out = AnalyseLayout {
+        left: Vec::new(),
+        below: Vec::new(),
+        right: Vec::new(),
+    };
+    let mut seen: Vec<AnalysePane> = Vec::new();
+    for zone in PaneZone::ALL {
+        for pane in layout.zone(zone) {
+            if !seen.contains(pane) {
+                seen.push(*pane);
+                out.zone_mut(zone).push(*pane);
+            }
         }
     }
-    panes
+    for pane in AnalysePane::ALL {
+        if !seen.contains(&pane) {
+            out.zone_mut(pane.home()).push(pane);
+        }
+    }
+    out
 }
 
-/// Whether a panel starts somewhere other than beside the board, and can go back there.
-pub(super) fn has_home(pane: AnalysePane) -> bool {
-    matches!(pane, AnalysePane::Review | AnalysePane::Moves)
+/// The place a panel is in and its position there.
+fn find(layout: &AnalyseLayout, pane: AnalysePane) -> Option<(PaneZone, usize)> {
+    PaneZone::ALL.into_iter().find_map(|zone| {
+        let index = layout.zone(zone).iter().position(|known| *known == pane)?;
+        Some((zone, index))
+    })
 }
 
-/// The order after dropping `pane` on `target`.
+/// The layout after dropping `pane` on `target`.
 pub(super) fn moved(
-    saved: &[AnalysePane],
+    layout: &AnalyseLayout,
     pane: AnalysePane,
     target: PaneTarget,
-) -> Vec<AnalysePane> {
-    let mut panes = side_panes(saved);
+) -> AnalyseLayout {
+    let mut layout = normalized(layout);
     if target == PaneTarget::Before(pane) {
-        return panes;
+        return layout;
     }
-    if target == PaneTarget::Home && !has_home(pane) {
-        return panes;
+    if let Some((zone, index)) = find(&layout, pane) {
+        layout.zone_mut(zone).remove(index);
     }
-    panes.retain(|known| *known != pane);
     match target {
         PaneTarget::Before(other) => {
-            let index = panes
-                .iter()
-                .position(|known| *known == other)
-                .unwrap_or(panes.len());
-            panes.insert(index, pane);
+            if let Some((zone, index)) = find(&layout, other) {
+                layout.zone_mut(zone).insert(index, pane);
+            }
         }
-        PaneTarget::End => panes.push(pane),
-        PaneTarget::Home => {}
+        PaneTarget::End(zone) => layout.zone_mut(zone).push(pane),
     }
-    panes
+    layout
 }
 
-/// The order after moving `pane` one place up or down with the keyboard. The game
-/// review and the moves go from their first place to the top of the column, and back.
-pub(super) fn stepped(saved: &[AnalysePane], pane: AnalysePane, up: bool) -> Vec<AnalysePane> {
-    let mut panes = side_panes(saved);
-    let Some(index) = panes.iter().position(|known| *known == pane) else {
-        panes.insert(0, pane);
-        return panes;
+/// The layout after moving `pane` one place up or down with the keyboard. Past the
+/// top or bottom of a place it goes to the end of the place before (left, under the
+/// board, beside it) or the start of the one after.
+pub(super) fn stepped(layout: &AnalyseLayout, pane: AnalysePane, up: bool) -> AnalyseLayout {
+    let mut layout = normalized(layout);
+    let Some((zone, index)) = find(&layout, pane) else {
+        return layout;
     };
-    if up && index == 0 {
-        if has_home(pane) {
-            panes.remove(0);
-        }
-    } else if up {
-        panes.swap(index, index - 1);
-    } else if index + 1 < panes.len() {
-        panes.swap(index, index + 1);
+    let order = PaneZone::ALL
+        .iter()
+        .position(|known| *known == zone)
+        .unwrap_or(0);
+    let len = layout.zone(zone).len();
+    if up && index > 0 {
+        layout.zone_mut(zone).swap(index, index - 1);
+    } else if up && order > 0 {
+        layout.zone_mut(zone).remove(index);
+        layout.zone_mut(PaneZone::ALL[order - 1]).push(pane);
+    } else if !up && index + 1 < len {
+        layout.zone_mut(zone).swap(index, index + 1);
+    } else if !up && order + 1 < PaneZone::ALL.len() {
+        layout.zone_mut(zone).remove(index);
+        layout.zone_mut(PaneZone::ALL[order + 1]).insert(0, pane);
     }
-    panes
+    layout
 }
 
 impl AnalyseScreen {
-    /// Saves a new panel order and redraws.
-    fn set_panes(&mut self, panes: Vec<AnalysePane>, cx: &mut Context<Self>) {
+    /// Saves a new panel layout and redraws.
+    fn set_layout(&mut self, layout: AnalyseLayout, cx: &mut Context<Self>) {
         self.model.update(cx, |model, cx| {
-            model.config.analyse_panes = panes;
+            model.config.analyse_layout = layout;
             model.schedule_config_save(cx);
         });
         cx.notify();
@@ -116,8 +131,8 @@ impl AnalyseScreen {
     /// Puts a dropped panel in its new place.
     fn drop_pane(&mut self, pane: AnalysePane, target: PaneTarget, cx: &mut Context<Self>) {
         self.dragging_pane = None;
-        let panes = moved(&self.model.read(cx).config.analyse_panes, pane, target);
-        self.set_panes(panes, cx);
+        let layout = moved(&self.model.read(cx).config.analyse_layout, pane, target);
+        self.set_layout(layout, cx);
     }
 
     /// Whether a panel is being dragged right now.
@@ -173,8 +188,8 @@ impl AnalyseScreen {
                 };
                 cx.stop_propagation();
                 keys.update(cx, |screen, cx| {
-                    let panes = stepped(&screen.model.read(cx).config.analyse_panes, pane, up);
-                    screen.set_panes(panes, cx);
+                    let layout = stepped(&screen.model.read(cx).config.analyse_layout, pane, up);
+                    screen.set_layout(layout, cx);
                 });
             })
             .child(ui::widgets::icon(
@@ -185,16 +200,19 @@ impl AnalyseScreen {
             .into_any_element()
     }
 
-    /// A panel in the column beside the board that takes dropped panels above it.
+    /// A panel in its place that takes dropped panels above it. With `fill` it takes
+    /// the height left in its column, as the moves do left of the board.
     pub(super) fn pane_slot(
         &self,
         pane: AnalysePane,
         child: AnyElement,
+        fill: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         div()
             .id(("pane-slot", pane as usize))
-            .flex_none()
+            .when(fill, |slot| slot.flex_1().min_h_0().flex().flex_col())
+            .when(!fill, |slot| slot.flex_none())
             .drag_over::<DragPane>(|style, _, _, _| style.border_t_2().border_color(rgb(T.accent)))
             .on_drop(cx.listener(move |screen, drag: &DragPane, _, cx| {
                 screen.drop_pane(drag.0, PaneTarget::Before(pane), cx)
@@ -203,34 +221,29 @@ impl AnalyseScreen {
             .into_any_element()
     }
 
-    /// While a panel is dragged: a place at the bottom of the column beside the board,
-    /// or the place the dragged panel started in.
+    /// While a panel is dragged: a place at the end of `zone` to drop it in.
     pub(super) fn pane_drop_area(
         &self,
-        target: PaneTarget,
+        zone: PaneZone,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let dragging = self.pane_drag(cx)?;
-        let label = match (target, dragging) {
-            (PaneTarget::Home, AnalysePane::Review) => {
-                "Drop here to put the game review under the board"
-            }
-            (PaneTarget::Home, AnalysePane::Moves) => "Drop here to put the moves back",
-            (PaneTarget::Home, _) => return None,
-            _ => "Drop here to move the panel to the bottom",
+        self.pane_drag(cx)?;
+        let label = match zone {
+            PaneZone::Left => "Drop here to move the panel left of the board",
+            PaneZone::Below => "Drop here to move the panel under the board",
+            PaneZone::Right => "Drop here to move the panel beside the board",
         };
         Some(
             div()
-                .id(match target {
-                    PaneTarget::Home => "pane-drop-home",
-                    _ => "pane-drop-end",
-                })
+                .id(("pane-drop", zone as usize))
                 .flex_none()
-                .h(px(56.))
+                .min_h(px(56.))
                 .mt(px(8.))
+                .p(px(8.))
                 .flex()
                 .items_center()
                 .justify_center()
+                .text_center()
                 .rounded(px(6.))
                 .border_1()
                 .border_color(rgb(T.border_strong))
@@ -242,9 +255,121 @@ impl AnalyseScreen {
                         .bg(rgb(T.hover))
                 })
                 .on_drop(cx.listener(move |screen, drag: &DragPane, _, cx| {
-                    screen.drop_pane(drag.0, target, cx)
+                    screen.drop_pane(drag.0, PaneTarget::End(zone), cx)
                 }))
                 .child(ui::i18n::t(label))
+                .into_any_element(),
+        )
+    }
+}
+
+impl AnalyseScreen {
+    /// One panel as it looks in `zone`. The game review is bare under the board and a
+    /// panel elsewhere; the moves fill the column left of the board and have a fixed
+    /// height elsewhere. A closed Log has nothing to show.
+    fn render_pane(
+        &mut self,
+        pane: AnalysePane,
+        zone: PaneZone,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        Some(match (pane, zone) {
+            (AnalysePane::Engines, _) => self.render_engines(cx),
+            (AnalysePane::Explorer, _) => self.render_explorer(cx),
+            (AnalysePane::Log, _) => {
+                if !self.log_panel_open {
+                    return None;
+                }
+                self.render_log_panel(cx).into_any_element()
+            }
+            (AnalysePane::Note, _) => self.render_position_note(cx).into_any_element(),
+            (AnalysePane::Review, PaneZone::Below) => self.render_review(cx),
+            (AnalysePane::Review, _) => panel()
+                .rounded_none()
+                .flex_none()
+                .px(px(16.))
+                .pb(px(12.))
+                .child(self.render_review(cx))
+                .into_any_element(),
+            (AnalysePane::Moves, PaneZone::Left) => v_flex()
+                .size_full()
+                .child(self.render_scoresheet(cx))
+                .into_any_element(),
+            (AnalysePane::Moves, _) => div()
+                .flex_none()
+                .h(px(MOVES_BESIDE_H))
+                .flex()
+                .flex_col()
+                .border_1()
+                .border_color(rgb(T.border))
+                .overflow_hidden()
+                .child(self.render_scoresheet(cx))
+                .into_any_element(),
+        })
+    }
+
+    /// The panels in one place, top to bottom, and while a panel is dragged a place to
+    /// drop it at the end.
+    pub(super) fn render_zone(
+        &mut self,
+        zone: PaneZone,
+        panes: &[AnalysePane],
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let mut column = v_flex().w_full().gap(px(8.));
+        for &pane in panes {
+            if let Some(element) = self.render_pane(pane, zone, cx) {
+                column = column.child(self.pane_slot(pane, element, false, cx));
+            }
+        }
+        column.children(self.pane_drop_area(zone, cx))
+    }
+
+    /// What goes in the column left of the board: the moves fill its height, other
+    /// panels stack above and below them, and without the moves the column scrolls.
+    /// Empty, it only appears while a panel is dragged, to take it.
+    pub(super) fn render_left_column(
+        &mut self,
+        panes: &[AnalysePane],
+        collapsed: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if panes.is_empty() {
+            let area = self.pane_drop_area(PaneZone::Left, cx)?;
+            return Some(
+                v_flex()
+                    .size_full()
+                    .p(px(8.))
+                    .child(area)
+                    .into_any_element(),
+            );
+        }
+        if collapsed {
+            return Some(self.render_scoresheet_rail(cx).into_any_element());
+        }
+        if !panes.contains(&AnalysePane::Moves) {
+            return Some(
+                div()
+                    .id("left-column")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .p(px(8.))
+                    .child(self.render_zone(PaneZone::Left, panes, cx))
+                    .into_any_element(),
+            );
+        }
+        let mut column = v_flex()
+            .size_full()
+            .when(panes.len() > 1, |column| column.gap(px(8.)));
+        for &pane in panes {
+            if let Some(element) = self.render_pane(pane, PaneZone::Left, cx) {
+                let fill = pane == AnalysePane::Moves;
+                column = column.child(self.pane_slot(pane, element, fill, cx));
+            }
+        }
+        Some(
+            column
+                .children(self.pane_drop_area(PaneZone::Left, cx))
                 .into_any_element(),
         )
     }
@@ -262,56 +387,57 @@ mod tests {
         }
     }
 
+    fn layout(left: &[AnalysePane], below: &[AnalysePane], right: &[AnalysePane]) -> AnalyseLayout {
+        AnalyseLayout {
+            left: left.to_vec(),
+            below: below.to_vec(),
+            right: right.to_vec(),
+        }
+    }
+
     #[test]
-    fn missing_panels_come_back_at_the_end() {
-        assert_eq!(side_panes(&[Note, Engines]), [Note, Engines, Explorer, Log]);
+    fn missing_or_repeated_panels_go_back_home() {
+        let fixed = normalized(&layout(&[Note, Note], &[], &[Engines]));
         assert_eq!(
-            side_panes(&[Review, Review]),
-            [Review, Engines, Explorer, Log, Note]
+            fixed,
+            layout(&[Note, Moves], &[Review], &[Engines, Explorer, Log])
         );
     }
 
     #[test]
-    fn dropping_moves_a_panel_above_another_or_to_the_end() {
-        let start = AnalysePane::SIDE;
+    fn dropping_moves_a_panel_above_another_or_to_the_end_of_a_place() {
+        let start = AnalyseLayout::default();
         assert_eq!(
-            moved(&start, Note, PaneTarget::Before(Engines)),
-            [Note, Engines, Explorer, Log]
+            moved(&start, Note, PaneTarget::Before(Moves)),
+            layout(&[Note, Moves], &[Review], &[Engines, Explorer, Log])
         );
         assert_eq!(
-            moved(&start, Engines, PaneTarget::End),
-            [Explorer, Log, Note, Engines]
+            moved(&start, Engines, PaneTarget::End(PaneZone::Below)),
+            layout(&[Moves], &[Review, Engines], &[Explorer, Log, Note])
         );
         assert_eq!(
-            moved(&start, Review, PaneTarget::Before(Explorer)),
-            [Engines, Review, Explorer, Log, Note]
+            moved(&start, Moves, PaneTarget::Before(Explorer)),
+            layout(&[], &[Review], &[Engines, Moves, Explorer, Log, Note])
         );
-        // Only the game review can go under the board.
-        assert_eq!(moved(&start, Note, PaneTarget::Home), start);
-        assert_eq!(
-            moved(&[Review, Engines], Review, PaneTarget::Home),
-            [Engines, Explorer, Log, Note]
-        );
-        assert_eq!(
-            moved(&start, Moves, PaneTarget::Before(Engines)),
-            [Moves, Engines, Explorer, Log, Note]
-        );
-        assert_eq!(moved(&[Moves], Moves, PaneTarget::Home), start);
+        assert_eq!(moved(&start, Note, PaneTarget::Before(Note)), start);
     }
 
     #[test]
-    fn arrows_move_one_place_and_the_review_leaves_the_column_at_the_top() {
-        let start = AnalysePane::SIDE;
+    fn arrows_move_within_a_place_and_on_to_the_next() {
+        let start = AnalyseLayout::default();
         assert_eq!(
             stepped(&start, Explorer, true),
-            [Explorer, Engines, Log, Note]
+            layout(&[Moves], &[Review], &[Explorer, Engines, Log, Note])
         );
-        assert_eq!(stepped(&start, Note, false), start);
-        assert_eq!(stepped(&start, Engines, true), start);
         assert_eq!(
-            stepped(&start, Review, false),
-            [Review, Engines, Explorer, Log, Note]
+            stepped(&start, Engines, true),
+            layout(&[Moves], &[Review, Engines], &[Explorer, Log, Note])
         );
-        assert_eq!(stepped(&[Review], Review, true), start);
+        assert_eq!(
+            stepped(&start, Moves, false),
+            layout(&[], &[Moves, Review], &[Engines, Explorer, Log, Note])
+        );
+        assert_eq!(stepped(&start, Moves, true), start);
+        assert_eq!(stepped(&start, Note, false), start);
     }
 }

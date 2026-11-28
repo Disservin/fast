@@ -360,7 +360,19 @@ pub fn translate(language: Language, text: &str) -> &str {
                 "Eine PGN-, PGN.gz-, PGN.zst-, ZIP-, 7z- oder Fast-SQLite-Datenbank wählen"
             }
             "Your own URL" => "Eigene URL",
-            "Drop here to put the moves back" => "Hier ablegen, um die Züge zurückzulegen",
+            "Move the {} panel" => "Bereich {} verschieben",
+            "Drag to move this panel, or press the up and down arrows" => {
+                "Ziehen, um diesen Bereich zu verschieben, oder Pfeil nach oben und unten drücken"
+            }
+            "Drop here to move the panel left of the board" => {
+                "Hier ablegen, um den Bereich links neben das Brett zu legen"
+            }
+            "Drop here to move the panel under the board" => {
+                "Hier ablegen, um den Bereich unter das Brett zu legen"
+            }
+            "Drop here to move the panel beside the board" => {
+                "Hier ablegen, um den Bereich rechts neben das Brett zu legen"
+            }
             "White wins by checkmate" => "Weiß gewinnt durch Matt",
             "Black wins by checkmate" => "Schwarz gewinnt durch Matt",
             "Stalemate: draw" => "Patt: Remis",

@@ -475,9 +475,8 @@ pub struct Config {
     pub player_name: String,
     /// The quick tags offered under the Analyse position note, in display order.
     pub note_tags: Vec<String>,
-    /// The order of the panels beside the Analyse board. The game review is under the
-    /// board and the moves are left of it unless they are in this list.
-    pub analyse_panes: Vec<AnalysePane>,
+    /// Which Analyse panels sit left of the board, under it and beside it.
+    pub analyse_layout: AnalyseLayout,
     /// The last Chess960 starting position chosen in Analyse or Play.
     pub chess960_number: u16,
     /// The last clock and search-limit settings used for each side in Play.
@@ -663,13 +662,23 @@ pub enum AnalysePane {
 impl AnalysePane {
     /// How many panels there are, for tables indexed by `AnalysePane`.
     pub const COUNT: usize = AnalysePane::Moves as usize + 1;
-    /// The panels beside the board, in their first order.
-    pub const SIDE: [AnalysePane; 4] = [
+    pub const ALL: [AnalysePane; AnalysePane::COUNT] = [
         AnalysePane::Engines,
         AnalysePane::Explorer,
         AnalysePane::Log,
         AnalysePane::Note,
+        AnalysePane::Review,
+        AnalysePane::Moves,
     ];
+
+    /// Where the panel starts out, and goes back to if a saved layout leaves it out.
+    pub fn home(self) -> PaneZone {
+        match self {
+            AnalysePane::Moves => PaneZone::Left,
+            AnalysePane::Review => PaneZone::Below,
+            _ => PaneZone::Right,
+        }
+    }
 
     /// The panel's title.
     pub fn name(self) -> &'static str {
@@ -684,6 +693,65 @@ impl AnalysePane {
     }
 }
 
+/// A place for panels around the Analyse board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PaneZone {
+    /// The column left of the board.
+    Left,
+    /// Under the board, in the board's column.
+    Below,
+    /// The column right of the board.
+    Right,
+}
+
+impl PaneZone {
+    /// The places in the order the up and down arrows move a panel through them.
+    pub const ALL: [PaneZone; 3] = [PaneZone::Left, PaneZone::Below, PaneZone::Right];
+}
+
+/// The Analyse panels in each place around the board, top to bottom.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AnalyseLayout {
+    pub left: Vec<AnalysePane>,
+    pub below: Vec<AnalysePane>,
+    pub right: Vec<AnalysePane>,
+}
+
+impl Default for AnalyseLayout {
+    fn default() -> Self {
+        Self {
+            left: vec![AnalysePane::Moves],
+            below: vec![AnalysePane::Review],
+            right: vec![
+                AnalysePane::Engines,
+                AnalysePane::Explorer,
+                AnalysePane::Log,
+                AnalysePane::Note,
+            ],
+        }
+    }
+}
+
+impl AnalyseLayout {
+    /// The panels in one place.
+    pub fn zone(&self, zone: PaneZone) -> &Vec<AnalysePane> {
+        match zone {
+            PaneZone::Left => &self.left,
+            PaneZone::Below => &self.below,
+            PaneZone::Right => &self.right,
+        }
+    }
+
+    pub fn zone_mut(&mut self, zone: PaneZone) -> &mut Vec<AnalysePane> {
+        match zone {
+            PaneZone::Left => &mut self.left,
+            PaneZone::Below => &mut self.below,
+            PaneZone::Right => &mut self.right,
+        }
+    }
+}
+
 /// The note tags a new profile starts with.
 pub const DEFAULT_NOTE_TAGS: [&str; 4] = ["Kingside attack", "IQP", "Critical", "Review later"];
 
@@ -692,7 +760,7 @@ impl Default for Config {
         Self {
             player_name: "me".to_owned(),
             note_tags: DEFAULT_NOTE_TAGS.map(str::to_owned).to_vec(),
-            analyse_panes: AnalysePane::SIDE.to_vec(),
+            analyse_layout: AnalyseLayout::default(),
             chess960_number: 518,
             play_engine_times: Default::default(),
             player_aliases: Vec::new(),
