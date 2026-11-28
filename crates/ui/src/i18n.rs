@@ -360,6 +360,14 @@ pub fn translate(language: Language, text: &str) -> &str {
                 "Eine PGN-, PGN.gz-, PGN.zst-, ZIP-, 7z- oder Fast-SQLite-Datenbank wählen"
             }
             "Your own URL" => "Eigene URL",
+            "White wins by checkmate" => "Weiß gewinnt durch Matt",
+            "Black wins by checkmate" => "Schwarz gewinnt durch Matt",
+            "Stalemate: draw" => "Patt: Remis",
+            "Draw by insufficient material" => "Remis durch ungenügendes Material",
+            "Draw by threefold repetition" => "Remis durch dreifache Stellungswiederholung",
+            "Draw by fivefold repetition" => "Remis durch fünffache Stellungswiederholung",
+            "Draw by the fifty-move rule" => "Remis durch die 50-Züge-Regel",
+            "Draw by the seventy-five-move rule" => "Remis durch die 75-Züge-Regel",
             "Download size" => "Downloadgröße",
             "Checking…" => "Wird geprüft…",
             "unknown, the server does not say" => "unbekannt, der Server gibt sie nicht an",

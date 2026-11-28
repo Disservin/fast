@@ -42,10 +42,13 @@ impl AnalyseScreen {
                 });
             },
         );
-        let body = match source {
-            ExplorerSource::Database => self.render_database_moves(cx),
-            ExplorerSource::MyGames => self.render_my_games_moves(cx),
-            ExplorerSource::Repertoire => self.render_repertoire_moves(cx),
+        // Databases look moves up by position, so a repeated position would offer the
+        // repeating move forever. Once the line is over by the rules, there are no moves.
+        let body = match (self.tree.game_end(self.current), source) {
+            (Some(end), _) => ui::widgets::note(ui::i18n::t(end.describe())).into_any_element(),
+            (None, ExplorerSource::Database) => self.render_database_moves(cx),
+            (None, ExplorerSource::MyGames) => self.render_my_games_moves(cx),
+            (None, ExplorerSource::Repertoire) => self.render_repertoire_moves(cx),
         };
         panel()
             .rounded_none()

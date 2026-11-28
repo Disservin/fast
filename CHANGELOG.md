@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.4
 
+- Analyse: once a line ends by repetition, the move rules, mate or stalemate, the Explorer says so instead of offering the repeating move again and again.
 - Database: Add database › Web shows the chosen file's download size before you download it, or says when the server does not give one.
 - Settings: add, rename and delete the position note tags in Settings › Analysis. Renaming a tag also renames it in saved notes.
 - Database: Add database › Web offers free collections to download: The Week in Chess, Lichess Elite, Lichess broadcasts, PGN Mentor, TCEC and CCRL 40/15, each with a list of its files.
