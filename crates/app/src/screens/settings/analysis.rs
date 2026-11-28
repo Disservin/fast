@@ -225,6 +225,7 @@ impl SettingsScreen {
             .gap(px(16.))
             .child(page_title(ui::i18n::t("Analysis")))
             .child(self.render_kibitz(cx))
+            .child(self.render_note_tags(cx))
             .child(
                 section(ui::i18n::t("Backwards analysis"))
                     .child(option_row(

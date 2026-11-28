@@ -379,16 +379,25 @@ impl AnalyseScreen {
                     this.load_fen(fen.trim(), window, cx);
                 }
             }),
-            cx.subscribe_in(&model, window, |this, model, event, _, cx| match event {
-                ModelEvent::BoardPrefs => {
-                    let prefs = model.read(cx).config.board.prefs();
-                    this.board
-                        .update(cx, |board, cx| board.set_prefs(prefs, cx));
-                }
-                ModelEvent::Databases => this.databases_changed(cx),
-                ModelEvent::Repertoire => this.query_databases(cx),
-                ModelEvent::Engines | ModelEvent::Restored => {}
-            }),
+            cx.subscribe_in(
+                &model,
+                window,
+                |this, model, event, window, cx| match event {
+                    ModelEvent::BoardPrefs => {
+                        let prefs = model.read(cx).config.board.prefs();
+                        this.board
+                            .update(cx, |board, cx| board.set_prefs(prefs, cx));
+                    }
+                    ModelEvent::Databases => this.databases_changed(cx),
+                    ModelEvent::Repertoire => this.query_databases(cx),
+                    ModelEvent::Notes => {
+                        let text = model.read(cx).note(this.note_hash);
+                        this.note
+                            .update(cx, |note, cx| note.set_value(text, window, cx));
+                    }
+                    ModelEvent::Engines | ModelEvent::Restored => {}
+                },
+            ),
         ];
         let tree = if demo {
             chess_core::sample::najdorf()

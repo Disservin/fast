@@ -652,7 +652,7 @@ impl DatabaseScreen {
                 ModelEvent::Databases | ModelEvent::Repertoire => {
                     this.apply_filter(cx);
                 }
-                ModelEvent::Engines | ModelEvent::Restored => {}
+                ModelEvent::Engines | ModelEvent::Restored | ModelEvent::Notes => {}
             }),
         );
         subscriptions.push(

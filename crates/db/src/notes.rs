@@ -30,6 +30,16 @@ impl NoteStore {
         Ok(text.unwrap_or_default())
     }
 
+    /// Replaces `[old]` with `[new]` in every note, so renaming a tag keeps it on its
+    /// positions. Returns how many notes changed.
+    pub fn rename_tag(&self, old: &str, new: &str) -> Result<usize> {
+        let (old, new) = (format!("[{old}]"), format!("[{new}]"));
+        Ok(self.conn.execute(
+            "UPDATE notes SET text = replace(text, ?1, ?2) WHERE instr(text, ?1) > 0",
+            params![old, new],
+        )?)
+    }
+
     /// Saves a note; an empty note removes the row.
     pub fn set(&self, hash: u64, text: &str) -> Result<()> {
         if text.is_empty() {
@@ -59,5 +69,16 @@ mod tests {
         assert_eq!(store.get(hash).unwrap(), "Check f4 vs h4");
         store.set(hash, "").unwrap();
         assert_eq!(store.get(hash).unwrap(), "");
+    }
+
+    #[test]
+    fn renaming_a_tag_rewrites_only_that_tag() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = NoteStore::open(dir.path().join("notes.sqlite")).unwrap();
+        store.set(1, "Plan\n[IQP] [Critical]").unwrap();
+        store.set(2, "IQP without brackets").unwrap();
+        assert_eq!(store.rename_tag("IQP", "Isolani").unwrap(), 1);
+        assert_eq!(store.get(1).unwrap(), "Plan\n[Isolani] [Critical]");
+        assert_eq!(store.get(2).unwrap(), "IQP without brackets");
     }
 }

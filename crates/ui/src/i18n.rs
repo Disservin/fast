@@ -215,6 +215,7 @@ pub fn translate(language: Language, text: &str) -> &str {
             "Open" => "Öffnen",
             "Save" => "Speichern",
             "Delete" => "Löschen",
+            "Rename" => "Umbenennen",
             "Remove" => "Entfernen",
             "Could not remove database" => "Datenbank konnte nicht entfernt werden",
             "Add" => "Hinzufügen",
@@ -1058,6 +1059,26 @@ pub fn translate(language: Language, text: &str) -> &str {
             "IQP" => "Isolani",
             "Critical" => "Kritisch",
             "Review later" => "Später ansehen",
+            "Note tags" => "Notiz-Tags",
+            "New tag" => "Neuer Tag",
+            "Add tag" => "Tag hinzufügen",
+            "No tags yet." => "Noch keine Tags.",
+            "Enter a tag name." => "Einen Tag-Namen eingeben.",
+            "Tag names cannot contain square brackets." => {
+                "Tag-Namen dürfen keine eckigen Klammern enthalten."
+            }
+            "There is already a tag with this name." => {
+                "Es gibt bereits einen Tag mit diesem Namen."
+            }
+            "Rename the tag here and in the notes that have it" => {
+                "Den Tag hier und in allen Notizen mit diesem Tag umbenennen"
+            }
+            "Remove the tag from this list. Notes keep their text." => {
+                "Den Tag aus dieser Liste entfernen. Notizen behalten ihren Text."
+            }
+            "Tags under the position note in Analyse. A click adds the tag to the note as [name]." => {
+                "Tags unter der Stellungsnotiz in Analyse. Ein Klick fügt den Tag als [Name] in die Notiz ein."
+            }
             "Remove this tag from the note" => "Diesen Tag aus der Notiz entfernen",
             "Add this tag to the note" => "Diesen Tag zur Notiz hinzufügen",
             "Saved to this position in all games" => {

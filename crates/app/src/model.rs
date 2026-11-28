@@ -61,6 +61,8 @@ pub enum ModelEvent {
     Databases,
     Repertoire,
     Engines,
+    /// Saved position notes changed outside the note being edited.
+    Notes,
 }
 
 pub struct AppModel {
@@ -648,6 +650,25 @@ impl AppModel {
             .as_ref()
             .and_then(|notes| notes.get(hash).ok())
             .unwrap_or_default()
+    }
+
+    /// Renames a note tag in the settings and in every saved note that carries it.
+    pub fn rename_note_tag(&mut self, index: usize, name: &str, cx: &mut Context<Self>) {
+        let Some(old) = self.config.note_tags.get(index).cloned() else {
+            return;
+        };
+        if old == name {
+            return;
+        }
+        if let Some(notes) = &self.notes
+            && let Err(err) = notes.rename_tag(&old, name)
+        {
+            log::error!("could not rename note tag: {err}");
+        }
+        self.config.note_tags[index] = name.to_owned();
+        self.save_config(cx);
+        cx.emit(ModelEvent::Notes);
+        cx.notify();
     }
 
     pub fn set_note(&self, hash: u64, text: &str) {

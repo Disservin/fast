@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.4
 
+- Settings: add, rename and delete the position note tags in Settings › Analysis. Renaming a tag also renames it in saved notes.
 - Database: Add database › Web offers free collections to download: The Week in Chess, Lichess Elite, Lichess broadcasts, PGN Mentor, TCEC and CCRL 40/15, each with a list of its files.
 - Database: imports read PGN.zst and 7z archives as well as PGN, PGN.gz and ZIP.
 - Analyse: with no database, the Explorer now says to import a PGN on the Database screen instead of pointing to Settings › Databases, which has no way to add one.

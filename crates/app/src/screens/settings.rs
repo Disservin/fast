@@ -51,6 +51,7 @@ mod data;
 mod databases;
 mod engine_detail;
 mod engines;
+mod note_tags;
 mod rows;
 mod shortcuts;
 
@@ -117,6 +118,12 @@ pub struct SettingsScreen {
     volume: Entity<SliderState>,
     player_name: Entity<InputState>,
     player_aliases: Entity<InputState>,
+    /// The name of a note tag being added.
+    new_tag: Entity<InputState>,
+    /// The note tag whose name is being edited in place.
+    renaming_tag: Option<crate::controls::Rename<usize>>,
+    /// Why the last tag name typed could not be used.
+    tag_error: Option<SharedString>,
     /// The window's workspace, for starting account updates on the Database tab.
     workspace: gpui::WeakEntity<crate::shell::Workspace>,
     /// Nodes per position for backwards analysis; applied on Enter or leaving the field.
@@ -195,6 +202,7 @@ impl SettingsScreen {
             window,
             cx,
         );
+        let new_tag = new_input("", "New tag", window, cx);
         let nodes = model.read(cx).config.backward_nodes;
         let backward_nodes = new_input(nodes.to_string(), "e.g. 500000 or 500k", window, cx);
         let path_input = cx.new(|cx| InputState::new(window, cx));
@@ -231,6 +239,11 @@ impl SettingsScreen {
                 if matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
                     let name = state.read(cx).value().trim().to_owned();
                     this.rename_engine(name, cx);
+                }
+            }),
+            cx.subscribe_in(&new_tag, window, |this, _, event, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.add_note_tag(window, cx);
                 }
             }),
             cx.subscribe_in(&profile_input, window, |this, _, event, window, cx| {
@@ -321,6 +334,9 @@ impl SettingsScreen {
             volume,
             player_name,
             player_aliases,
+            new_tag,
+            renaming_tag: None,
+            tag_error: None,
             workspace,
             backward_nodes,
             backward_error: None,

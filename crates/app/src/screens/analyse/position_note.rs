@@ -2,9 +2,6 @@
 
 use super::*;
 
-/// Tags a note can be given with one click.
-const TAGS: [&str; 4] = ["Kingside attack", "IQP", "Critical", "Review later"];
-
 /// The note with `tag` added as `[tag]` on its own last line, or taken out when it is
 /// already there.
 pub(super) fn toggle_tag(note: &str, tag: &str) -> String {
@@ -42,27 +39,28 @@ impl AnalyseScreen {
         let this = cx.entity();
         let text = self.note.read(cx).value().to_string();
         let mut tags = h_flex().flex_wrap().gap(px(4.)).mt(px(8.));
-        for (index, tag) in TAGS.into_iter().enumerate() {
+        // The tags are set in Settings › Analysis.
+        let names = self.model.read(cx).config.note_tags.clone();
+        for (index, tag) in names.into_iter().enumerate() {
             let on = text.contains(&format!("[{tag}]"));
             let label = if on {
-                ui::i18n::t(tag).to_owned()
+                ui::i18n::t(&tag).to_owned()
             } else {
-                format!("+ {}", ui::i18n::t(tag))
+                format!("+ {}", ui::i18n::t(&tag))
             };
-            tags =
-                tags.child(
-                    btn(("note-tag", index), label)
-                        .mini()
-                        .selected(on)
-                        .tooltip(if on {
-                            "Remove this tag from the note"
-                        } else {
-                            "Add this tag to the note"
-                        })
-                        .on_click(this.listen(move |screen, window, cx| {
-                            screen.toggle_note_tag(tag, window, cx)
-                        })),
-                );
+            tags = tags.child(
+                btn(("note-tag", index), label)
+                    .mini()
+                    .selected(on)
+                    .tooltip(if on {
+                        "Remove this tag from the note"
+                    } else {
+                        "Add this tag to the note"
+                    })
+                    .on_click(this.listen(move |screen, window, cx| {
+                        screen.toggle_note_tag(&tag, window, cx)
+                    })),
+            );
         }
         panel()
             .rounded_none()

@@ -473,6 +473,8 @@ impl Default for KibitzConfig {
 pub struct Config {
     /// The user's player name in game headers, for "My games" and leak detection.
     pub player_name: String,
+    /// The quick tags offered under the Analyse position note, in display order.
+    pub note_tags: Vec<String>,
     /// The last Chess960 starting position chosen in Analyse or Play.
     pub chess960_number: u16,
     /// The last clock and search-limit settings used for each side in Play.
@@ -641,10 +643,14 @@ pub enum SavedTabKind {
     TestPositions,
 }
 
+/// The note tags a new profile starts with.
+pub const DEFAULT_NOTE_TAGS: [&str; 4] = ["Kingside attack", "IQP", "Critical", "Review later"];
+
 impl Default for Config {
     fn default() -> Self {
         Self {
             player_name: "me".to_owned(),
+            note_tags: DEFAULT_NOTE_TAGS.map(str::to_owned).to_vec(),
             chess960_number: 518,
             play_engine_times: Default::default(),
             player_aliases: Vec::new(),
