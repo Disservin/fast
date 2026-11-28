@@ -320,6 +320,18 @@ impl AnalyseScreen {
                     .child(elo_cell(stat.avg_elo)),
             );
         }
+        // The headings and the total stay put while the rows scroll.
+        let rows = div()
+            .relative()
+            .child(
+                div()
+                    .id(SharedString::from(format!("explorer-rows-{id}")))
+                    .max_h(px(EXPLORER_ROWS_H))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.explorer_scroll)
+                    .child(rows),
+            )
+            .vertical_scrollbar(&self.explorer_scroll);
         let mut table = v_flex().child(header).child(rows);
         if total.games > 0 && stats.len() > 1 {
             table = table.child(

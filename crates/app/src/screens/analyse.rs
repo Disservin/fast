@@ -125,6 +125,8 @@ type MenuHandler = Box<dyn Fn(&mut Window, &mut gpui::App)>;
 const STACK_BELOW: f32 = 760.;
 /// The least width the board leaves for its column's padding and the panels beside it.
 const SIDE_ROOM: f32 = 340.;
+/// The most the Explorer's move rows take before they scroll: ten rows.
+const EXPLORER_ROWS_H: f32 = 320.;
 /// Width of the folded scoresheet.
 const SCORESHEET_RAIL: f32 = 44.;
 /// The height of the moves anywhere but left of the board.
@@ -200,6 +202,8 @@ pub struct AnalyseScreen {
     /// The board toolbar's copy menu is open.
     copy_menu: bool,
     scoresheet_scroll: ScrollHandle,
+    /// The Explorer's move rows, which scroll past `EXPLORER_ROWS_H`.
+    explorer_scroll: ScrollHandle,
     /// Where the current move was drawn in the scoresheet.
     scoresheet_current: Rc<Cell<Option<gpui::Bounds<Pixels>>>>,
     /// The current move changed, so the scoresheet should scroll it into view once.
@@ -473,6 +477,7 @@ impl AnalyseScreen {
             context_menu: None,
             copy_menu: false,
             scoresheet_scroll: ScrollHandle::new(),
+            explorer_scroll: ScrollHandle::new(),
             scoresheet_current: Rc::default(),
             scoresheet_follow: Rc::new(Cell::new(true)),
             db_task: None,
@@ -690,6 +695,8 @@ impl AnalyseScreen {
         self.live
             .update(cx, |live, cx| live.set_position(&tree, current, cx));
         self.note_hash = position_hash(&self.tree.node(self.current).pos);
+        // A new position's moves start from the most played.
+        self.explorer_scroll.set_offset(gpui::point(px(0.), px(0.)));
         let text = self.model.read(cx).note(self.note_hash);
         self.note
             .update(cx, |note, cx| note.set_value(text, window, cx));

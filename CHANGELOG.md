@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.4
 
+- Analyse: the Explorer shows up to ten moves and scrolls with a scrollbar past that, keeping its headings and total in place.
 - Analyse: every panel, including the moves and the game review, can be dragged left of the board, under it or beside it.
 - Analyse: the board can be dragged wider, leaving the panels beside it narrower than before.
 - The mode switch in the top bar ends with a + that opens the new tab picker, including Tournament and Test positions.
