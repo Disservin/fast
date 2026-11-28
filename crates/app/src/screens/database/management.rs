@@ -23,6 +23,7 @@ pub(super) struct AddDatabase {
     description: Entity<InputState>,
     source: Entity<InputState>,
     web_source: Entity<InputState>,
+    pub(super) public: super::public_sources::PublicSource,
 }
 
 /// The maintenance operation explicitly requested in the management dialog.
@@ -53,7 +54,13 @@ impl DatabaseScreen {
             name: new_input("", "Database name", window, cx),
             description: new_input("", "Description", window, cx),
             web_source: new_input("", "HTTPS download URL", window, cx),
-            source: new_input("", "PGN, PGN.gz, ZIP or Fast SQLite file", window, cx),
+            source: new_input(
+                "",
+                "PGN, PGN.gz, PGN.zst, ZIP, 7z or Fast SQLite file",
+                window,
+                cx,
+            ),
+            public: super::public_sources::PublicSource::new(window, cx),
         });
         cx.notify();
     }
@@ -83,39 +90,44 @@ impl DatabaseScreen {
     }
 
     /// Starts a cancellable background import or download into a new database file.
-    fn install_collection(&mut self, twic: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn install_collection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.collection_busy() {
             return;
         }
         let Some(add) = &self.add_database else {
             return;
         };
-        let name = if twic {
-            "The Week in Chess".to_owned()
-        } else {
-            add.name.read(cx).value().trim().to_owned()
-        };
+        let typed = add.name.read(cx).value().trim().to_owned();
         let description = add.description.read(cx).value().trim().to_owned();
-        let input = if add.web {
-            &add.web_source
+        let (name, source) = if add.web && add.public.catalog.is_some() {
+            let Some(file) = add.public.chosen(cx) else {
+                self.collection_error = Some(ui::i18n::t("Choose a file to download.").to_owned());
+                cx.notify();
+                return;
+            };
+            let name = if typed.is_empty() { file.name } else { typed };
+            (name, crate::database_sources::Source::Web(file.url))
         } else {
-            &add.source
-        }
-        .read(cx)
-        .value()
-        .trim()
-        .to_owned();
-        if name.is_empty() || (!twic && input.is_empty()) {
-            self.collection_error = Some(ui::i18n::t("Enter a name and a source.").to_owned());
-            cx.notify();
-            return;
-        }
-        let source = if twic {
-            crate::database_sources::Source::Twic
-        } else if add.web {
-            crate::database_sources::Source::Web(input)
-        } else {
-            crate::database_sources::Source::Local(PathBuf::from(input))
+            let input = if add.web {
+                &add.web_source
+            } else {
+                &add.source
+            }
+            .read(cx)
+            .value()
+            .trim()
+            .to_owned();
+            if typed.is_empty() || input.is_empty() {
+                self.collection_error = Some(ui::i18n::t("Enter a name and a source.").to_owned());
+                cx.notify();
+                return;
+            }
+            let source = if add.web {
+                crate::database_sources::Source::Web(input)
+            } else {
+                crate::database_sources::Source::Local(PathBuf::from(input))
+            };
+            (typed, source)
         };
         let model = self.model.read(cx);
         let directory = model.paths.databases_dir();
@@ -361,6 +373,7 @@ impl DatabaseScreen {
         let add = self.add_database.as_ref()?;
         let this = cx.entity();
         let busy = self.collection_busy();
+        let public = add.web && add.public.catalog.is_some();
         let mut body = v_flex()
             .p(px(16.))
             .gap(px(12.))
@@ -375,26 +388,35 @@ impl DatabaseScreen {
                     }
                 },
             ))
-            .child(field("Name", text_input(&add.name)))
-            .child(field("Description", text_input(&add.description)))
+            .when(add.web, |body| {
+                body.child(self.render_public_source(&add.public))
+            })
             .child(field(
-                if add.web {
-                    "PGN download URL"
-                } else {
-                    "Local file"
-                },
-                text_input(if add.web {
-                    &add.web_source
-                } else {
-                    &add.source
-                }),
+                if public { "Name (optional)" } else { "Name" },
+                text_input(&add.name),
             ))
-            .child(div().text_as(13., T.muted).child(ui::i18n::t(if add.web {
-                "Download a PGN, PGN.gz or ZIP file over HTTPS."
-            } else {
-                "Import PGN, PGN.gz or ZIP, or copy a Fast SQLite database."
-            })));
-        if !busy {
+            .child(field("Description", text_input(&add.description)));
+        if !public {
+            body = body
+                .child(field(
+                    if add.web {
+                        "PGN download URL"
+                    } else {
+                        "Local file"
+                    },
+                    text_input(if add.web {
+                        &add.web_source
+                    } else {
+                        &add.source
+                    }),
+                ))
+                .child(div().text_as(13., T.muted).child(ui::i18n::t(if add.web {
+                    "Download a PGN, PGN.gz, PGN.zst, ZIP or 7z file over HTTPS."
+                } else {
+                    "Import PGN, PGN.gz, PGN.zst, ZIP or 7z, or copy a Fast SQLite database."
+                })));
+        }
+        if !busy && !public {
             body = body.child(
                 h_flex().child(
                     btn("create-empty-database", "Create empty database")
@@ -417,52 +439,31 @@ impl DatabaseScreen {
                 ),
             ));
         }
-        if add.web && !busy {
-            let install = this.clone();
-            body = body.child(
-                panel()
-                    .p(px(12.))
-                    .child(section_label("The Week in Chess"))
-                    .child(div().my(px(8.)).text_size(px(13.)).child(ui::i18n::t(
-                        "Download the latest weekly issue. Free for personal use.",
-                    )))
-                    .child(
-                        btn("install-twic", "Install latest issue")
-                            .compact()
-                            .on_click(install.listen(move |screen, window, cx| {
-                                screen.install_collection(true, window, cx)
-                            })),
-                    ),
-            );
-        }
         if let Some(error) = &self.collection_error {
             body = body.child(div().text_as(13., T.warn).child(error.clone()));
         }
         let act = this.clone();
-        body =
-            body.child(if busy {
-                h_flex()
-                    .justify_between()
-                    .child(mono(self.collection_progress.clone()).text_size(px(12.)))
-                    .child(
-                        btn("cancel-collection", "Cancel")
-                            .compact()
-                            .on_click(act.listen(move |screen, _, cx| {
-                                if let Some(control) = &screen.collection_control {
-                                    control.cancel();
-                                }
-                                cx.notify();
-                            })),
-                    )
-            } else {
-                h_flex().justify_end().child(
-                    btn("add-collection", "Add database")
-                        .primary()
-                        .on_click(act.listen(move |screen, window, cx| {
-                            screen.install_collection(false, window, cx)
+        body = body.child(if busy {
+            h_flex()
+                .justify_between()
+                .child(mono(self.collection_progress.clone()).text_size(px(12.)))
+                .child(
+                    btn("cancel-collection", "Cancel")
+                        .compact()
+                        .on_click(act.listen(move |screen, _, cx| {
+                            if let Some(control) = &screen.collection_control {
+                                control.cancel();
+                            }
+                            cx.notify();
                         })),
                 )
-            });
+        } else {
+            h_flex()
+                .justify_end()
+                .child(btn("add-collection", "Add database").primary().on_click(
+                    act.listen(move |screen, window, cx| screen.install_collection(window, cx)),
+                ))
+        });
         Some(dialog(
             "add-database-dialog",
             "Add database",

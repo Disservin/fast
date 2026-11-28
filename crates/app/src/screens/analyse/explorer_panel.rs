@@ -97,7 +97,8 @@ impl AnalyseScreen {
                 .child(ui::i18n::tf("Could not query database: {}", &[error]))
                 .into_any_element()
         } else if database.is_none() {
-            ui::widgets::note("Add a database in Settings › Databases.").into_any_element()
+            ui::widgets::note("Import a PGN on the Database screen to add a database.")
+                .into_any_element()
         } else if stats.is_empty() && (!loading || held.is_some()) {
             self.render_out_of_book(cx).into_any_element()
         } else {

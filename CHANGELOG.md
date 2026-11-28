@@ -4,6 +4,9 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.4
 
+- Database: Add database › Web offers free collections to download: The Week in Chess, Lichess Elite, Lichess broadcasts, PGN Mentor, TCEC and CCRL 40/15, each with a list of its files.
+- Database: imports read PGN.zst and 7z archives as well as PGN, PGN.gz and ZIP.
+- Analyse: with no database, the Explorer now says to import a PGN on the Database screen instead of pointing to Settings › Databases, which has no way to add one.
 - Demo: new Analyse tabs, including the one opened after closing the last tab, start on an empty board instead of repeating the sample game.
 - Analyse: add a local engine from the Engines panel with the same file picker as Settings.
 - Analyse: the scoresheet and board dividers highlight when you hover over them to resize.

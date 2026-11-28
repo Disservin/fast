@@ -282,9 +282,11 @@ names and previews duplicate or empty-game IDs on background workers. Cleanup us
 the existing deletion confirmation and transactional index/review cleanup; duplicates
 with different annotations remain distinct. Reference selection saves
 `config.explorer_default`. Whole-collection export ignores the table's active filters.
-`database_sources.rs` installs local PGN, gzip/ZIP archives and consistent read-only
-snapshots of Fast SQLite files. Web installation fetches an explicit HTTPS PGN URL or
-resolves the latest issue from the TWIC publisher. Streaming downloads and imports
+`database_sources.rs` installs local PGN, gzip, zstd, ZIP and 7z archives and consistent
+read-only snapshots of Fast SQLite files. Web installation fetches an explicit HTTPS URL
+or a file from `public_databases.rs`, which reads the download listings of TWIC, Lichess
+Elite, Lichess broadcasts, PGN Mentor, TCEC and CCRL 40/15 only after the user picks one
+of them in Add database › Web. Streaming downloads and imports
 report progress and accept cancellation; only a complete checkpointed temporary
 database is published to the database directory. Normal use stays offline until an
 installation is requested. `AppModel::remove_database` serves both Settings and the

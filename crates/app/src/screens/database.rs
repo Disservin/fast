@@ -49,6 +49,7 @@ mod import;
 mod left;
 mod management;
 mod preview;
+mod public_sources;
 mod query;
 mod review;
 mod table;

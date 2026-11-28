@@ -26,6 +26,8 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 tar = "0.4"
 flate2 = "1"
+zstd = { version = "0.14.5", default-features = false }
+sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["deflate", "ppmd"] }
 sha2 = "0.10"
 log.workspace = true
 env_logger.workspace = true
@@ -48,6 +50,8 @@ libc = "0.2"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects"] }
 
 [dev-dependencies]
+# Tests write 7z archives; the app itself only reads them.
+sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["compress"] }
 
 [build-dependencies]
 embed-resource = "3.0.12"

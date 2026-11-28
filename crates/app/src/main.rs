@@ -31,6 +31,7 @@ mod opening_books;
 mod opening_data;
 mod persistence;
 mod process_guard;
+mod public_databases;
 mod recovery;
 mod review;
 mod screens;

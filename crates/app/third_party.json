@@ -2070,6 +2070,12 @@
   "repository": "https://github.com/nical/lyon"
  },
  {
+  "name": "lzma-rust2",
+  "version": "0.26.0",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/hasenbanck/lzma-rust2/"
+ },
+ {
   "name": "mac",
   "version": "0.1.1",
   "license": "MIT/Apache-2.0",
@@ -2820,6 +2826,12 @@
   "repository": "https://github.com/jhpratt/powerfmt"
  },
  {
+  "name": "ppmd-rust",
+  "version": "1.5.2",
+  "license": "CC0-1.0 OR MIT-0",
+  "repository": "https://github.com/hasenbanck/ppmd-rust"
+ },
+ {
   "name": "ppv-lite86",
   "version": "0.2.21",
   "license": "MIT OR Apache-2.0",
@@ -3430,6 +3442,12 @@
   "version": "0.7.1",
   "license": "MIT/Apache-2.0",
   "repository": "https://github.com/nox/serde_urlencoded"
+ },
+ {
+  "name": "sevenz-rust2",
+  "version": "0.27.0",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/hasenbanck/sevenz-rust"
  },
  {
   "name": "sha1_smol",
@@ -5092,6 +5110,24 @@
   "version": "0.2.2",
   "license": "MIT",
   "repository": "https://github.com/z-galaxy/zruntime"
+ },
+ {
+  "name": "zstd",
+  "version": "0.14.5",
+  "license": "BSD-3-Clause",
+  "repository": "https://github.com/gyscos/zstd-rs"
+ },
+ {
+  "name": "zstd-safe",
+  "version": "8.4.0",
+  "license": "BSD-3-Clause",
+  "repository": "https://github.com/gyscos/zstd-rs"
+ },
+ {
+  "name": "zstd-sys",
+  "version": "2.2.0+zstd.1.6.0",
+  "license": "BSD-3-Clause AND BSD-2-Clause",
+  "repository": "https://github.com/gyscos/zstd-rs"
  },
  {
   "name": "zune-core",
