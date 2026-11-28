@@ -123,6 +123,8 @@ type MenuHandler = Box<dyn Fn(&mut Window, &mut gpui::App)>;
 /// The room right of the scoresheet below which the side panels stack under the board:
 /// a 340px board with its margins beside a 420px side column.
 const STACK_BELOW: f32 = 760.;
+/// The least width the board leaves for its column's padding and the panels beside it.
+const SIDE_ROOM: f32 = 340.;
 /// Width of the folded scoresheet.
 const SCORESHEET_RAIL: f32 = 44.;
 /// The height of the moves when they are moved beside the board.
@@ -939,7 +941,9 @@ impl Render for AnalyseScreen {
         // When the board and the side panels no longer fit side by side, the panels go
         // under the board.
         let stacked = viewport.width - px(scoresheet_width) < px(STACK_BELOW);
-        let side_room = if stacked { 80. } else { 420. };
+        // Room left beside the board for the board column's padding and the panels; the
+        // board can grow until the panels are about 280px wide.
+        let side_room = if stacked { 80. } else { SIDE_ROOM };
         let board_size = ui::board::snap_board_size(
             (viewport.height - px(416.))
                 .min(viewport.width - px(scoresheet_width + side_room))

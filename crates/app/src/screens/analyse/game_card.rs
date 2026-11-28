@@ -192,6 +192,8 @@ impl AnalyseScreen {
                     .px(px(16.))
                     .gap(px(6.))
                     .border_b_as(T.divider)
+                    // The moves' grip, at the left like every other panel's.
+                    .child(self.pane_grip(crate::config::AnalysePane::Moves, cx))
                     .child(section_label("Game"))
                     .child(
                         ui::widgets::badge(ui::i18n::t(result))

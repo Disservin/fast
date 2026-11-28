@@ -216,8 +216,6 @@ impl AnalyseScreen {
             .child(
                 self.render_game_card(
                     h_flex()
-                        .gap(px(2.))
-                        .child(self.pane_grip(crate::config::AnalysePane::Moves, cx))
                         // Folding to a strip only fits the column left of the board.
                         .when(!self.moves_beside, |actions| {
                             actions.child(
