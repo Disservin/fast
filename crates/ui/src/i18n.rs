@@ -360,6 +360,9 @@ pub fn translate(language: Language, text: &str) -> &str {
                 "Eine PGN-, PGN.gz-, PGN.zst-, ZIP-, 7z- oder Fast-SQLite-Datenbank wählen"
             }
             "Your own URL" => "Eigene URL",
+            "Download size" => "Downloadgröße",
+            "Checking…" => "Wird geprüft…",
+            "unknown, the server does not say" => "unbekannt, der Server gibt sie nicht an",
             "Name (optional)" => "Name (optional)",
             "Choose a file to download." => "Eine Datei zum Herunterladen wählen.",
             "Could not load the list of downloads: {}" => {

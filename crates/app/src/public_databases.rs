@@ -90,6 +90,26 @@ impl Catalog {
     }
 }
 
+/// The size of a download in bytes, from the server's answer to a HEAD request.
+/// `None` when the server does not say.
+pub fn download_size(url: &str) -> Option<u64> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .https_only(true)
+        .timeout_global(Some(Duration::from_secs(15)))
+        .build()
+        .into();
+    let response = agent.head(url).call().ok()?;
+    response
+        .headers()
+        .get("content-length")?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|bytes| *bytes > 0)
+}
+
 /// Reads a listing page with a short timeout.
 fn fetch(url: &str) -> Result<String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()

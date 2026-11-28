@@ -16,8 +16,23 @@ pub(super) struct PublicSource {
 pub(super) enum PublicFiles {
     None,
     Loading,
-    Ready(Vec<PublicFile>, TextSelect),
+    Ready(ReadyFiles),
     Failed(String),
+}
+
+/// A loaded file list, the file picker and the chosen file's download size.
+pub(super) struct ReadyFiles {
+    files: Vec<PublicFile>,
+    picker: TextSelect,
+    size: DownloadSize,
+    _subscription: Subscription,
+}
+
+/// How large the chosen file is, as far as its server says.
+enum DownloadSize {
+    Checking(String),
+    Known(u64),
+    Unknown,
 }
 
 /// The source picker's first entry, for a URL the user types.
@@ -53,15 +68,55 @@ impl PublicSource {
 
     /// The file chosen for download, if the list has loaded.
     pub(super) fn chosen(&self, cx: &gpui::App) -> Option<PublicFile> {
-        let PublicFiles::Ready(files, picker) = &self.files else {
+        let PublicFiles::Ready(ready) = &self.files else {
             return None;
         };
-        let row = picker.read(cx).selected_index(cx)?.row;
-        files.get(row).cloned()
+        let row = ready.picker.read(cx).selected_index(cx)?.row;
+        ready.files.get(row).cloned()
     }
 }
 
 impl DatabaseScreen {
+    /// Asks the server how large the chosen file is, in the background.
+    fn check_download_size(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(public) = self.add_database.as_mut().map(|add| &mut add.public) else {
+            return;
+        };
+        let Some(url) = public.chosen(cx).map(|file| file.url) else {
+            return;
+        };
+        let PublicFiles::Ready(ready) = &mut public.files else {
+            return;
+        };
+        if matches!(&ready.size, DownloadSize::Checking(checking) if *checking == url) {
+            return;
+        }
+        ready.size = DownloadSize::Checking(url.clone());
+        let task = cx.background_spawn({
+            let url = url.clone();
+            async move { crate::public_databases::download_size(&url) }
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let bytes = task.await;
+            let _ = this.update(cx, |screen, cx| {
+                let Some(PublicFiles::Ready(ready)) = screen
+                    .add_database
+                    .as_mut()
+                    .map(|add| &mut add.public.files)
+                else {
+                    return;
+                };
+                // Only the answer for the file still chosen counts.
+                if matches!(&ready.size, DownloadSize::Checking(checking) if *checking == url) {
+                    ready.size = bytes.map_or(DownloadSize::Unknown, DownloadSize::Known);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
     /// Switches the Web source and loads the collection's files in the background.
     fn choose_catalog(
         &mut self,
@@ -110,13 +165,26 @@ impl DatabaseScreen {
                             )
                             .searchable(true)
                         });
-                        PublicFiles::Ready(files, picker)
+                        let subscription = cx.subscribe_in(
+                            &picker,
+                            window,
+                            |screen, _, _: &SelectEvent<_>, window, cx| {
+                                screen.check_download_size(window, cx)
+                            },
+                        );
+                        PublicFiles::Ready(ReadyFiles {
+                            files,
+                            picker,
+                            size: DownloadSize::Unknown,
+                            _subscription: subscription,
+                        })
                     }
                     Err(err) => PublicFiles::Failed(ui::i18n::tf(
                         "Could not load the list of downloads: {}",
                         &[&err.to_string()],
                     )),
                 };
+                screen.check_download_size(window, cx);
                 cx.notify();
             });
         })
@@ -137,7 +205,7 @@ impl DatabaseScreen {
                     .child(ui::i18n::t("Loading…"))
                     .into_any_element(),
             ),
-            PublicFiles::Ready(_, picker) => Some(select_el(picker).into_any_element()),
+            PublicFiles::Ready(ready) => Some(select_el(&ready.picker).into_any_element()),
             PublicFiles::Failed(error) => Some(
                 div()
                     .h(px(34.))
@@ -168,6 +236,24 @@ impl DatabaseScreen {
                     .child(ui::i18n::t(catalog.description())),
             );
         }
+        if let PublicFiles::Ready(ready) = &public.files {
+            body = body.child(render_download_size(&ready.size));
+        }
         body.into_any_element()
+    }
+}
+
+/// "Download size 80.3 MB", or that the server did not say.
+fn render_download_size(size: &DownloadSize) -> gpui::Div {
+    let label = h_flex()
+        .gap(px(6.))
+        .text_as(13., T.muted)
+        .child(ui::i18n::t("Download size"));
+    match size {
+        DownloadSize::Checking(_) => label.child(ui::i18n::t("Checking…")),
+        DownloadSize::Known(bytes) => {
+            label.child(mono(crate::format::format_bytes(*bytes)).text_color(rgb(T.fg_2)))
+        }
+        DownloadSize::Unknown => label.child(ui::i18n::t("unknown, the server does not say")),
     }
 }
