@@ -39,8 +39,20 @@ fn result_shares(stat: &MoveStat) -> [f64; 4] {
         .map(|count| count as f64 / stat.games.max(1) as f64)
 }
 
+/// Roughly how wide a percentage label is in 10px Geist Mono, with a little room
+/// on each side.
+fn label_width(text: &str) -> f32 {
+    text.chars().count() as f32 * 6.2 + 6.
+}
+
 /// Shows White wins, draws and Black wins with exact percentages available on hover.
-pub(super) fn results_bar(stat: &MoveStat) -> gpui::AnyElement {
+/// A part shows its percentage only when it is wider than the label, given the bar's
+/// `width`. With `measure`, the bar reports its width to the screen as it paints.
+pub(super) fn results_bar(
+    stat: &MoveStat,
+    width: gpui::Pixels,
+    measure: Option<gpui::WeakEntity<AnalyseScreen>>,
+) -> gpui::AnyElement {
     let shares = result_shares(stat);
     let tooltip = ui::i18n::tf(
         "White wins: {}%, draws: {}%, Black wins: {}%, unfinished: {}%",
@@ -57,6 +69,7 @@ pub(super) fn results_bar(stat: &MoveStat) -> gpui::AnyElement {
         )))
         .flex_1()
         .min_w_0()
+        .relative()
         .h(px(20.))
         .border_as(T.border_strong)
         .rounded(px(4.))
@@ -85,18 +98,42 @@ pub(super) fn results_bar(stat: &MoveStat) -> gpui::AnyElement {
                         .justify_center()
                         .bg(rgb(bg))
                         .text_color(rgb(fg))
-                        .when(share >= 0.2, |part| {
-                            part.child(
-                                mono(if index == 3 {
-                                    "—".to_owned()
-                                } else {
-                                    format!("{:.1}%", share * 100.)
-                                })
-                                .text_size(px(10.)),
-                            )
+                        .map(|part| {
+                            let label = if index == 3 {
+                                "—".to_owned()
+                            } else {
+                                format!("{:.1}%", share * 100.)
+                            };
+                            let room = f32::from(width) * share as f32;
+                            if room >= label_width(&label) {
+                                part.child(mono(label).text_size(px(10.)).whitespace_nowrap())
+                            } else {
+                                part
+                            }
                         })
                 }),
         )
+        .children(measure.map(|screen| {
+            gpui::canvas(
+                move |bounds, _, cx| {
+                    let width = bounds.size.width;
+                    screen
+                        .update(cx, |screen, cx| {
+                            if (f32::from(screen.results_bar_width) - f32::from(width)).abs() >= 1.
+                            {
+                                screen.results_bar_width = width;
+                                cx.notify();
+                            }
+                        })
+                        .ok();
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+        }))
         .into_any_element()
 }
 

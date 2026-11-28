@@ -305,7 +305,11 @@ impl AnalyseScreen {
                             .child(self.games_link((id, index), stat.games, target))
                             .child(mono(format!("{share:.0}%")).text_as(11., T.muted)),
                     )
-                    .child(results_bar(stat))
+                    .child(results_bar(
+                        stat,
+                        self.results_bar_width,
+                        (index == 0).then(|| cx.entity().downgrade()),
+                    ))
                     .child(elo_cell(stat.avg_elo)),
             );
         }
@@ -324,7 +328,7 @@ impl AnalyseScreen {
                             .text_as(12., T.fg_2)
                             .whitespace_nowrap(),
                     )
-                    .child(results_bar(&total))
+                    .child(results_bar(&total, self.results_bar_width, None))
                     .child(div().col_w(56.)),
             );
         }

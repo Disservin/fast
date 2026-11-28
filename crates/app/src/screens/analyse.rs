@@ -213,6 +213,9 @@ pub struct AnalyseScreen {
     explorer_source: explorer_panel::ExplorerSource,
     /// The opening tree's database list is open, with its highlighted entry.
     explorer_menu: Option<usize>,
+    /// The width of the Explorer's results bars at the last paint, so a percentage is
+    /// only drawn where it fits its part of the bar.
+    results_bar_width: gpui::Pixels,
     explorer_focus: FocusHandle,
     /// Recent opening-tree answers, so stepping through a game does not query again.
     move_cache: crate::explorer::MoveCache,
@@ -468,6 +471,7 @@ impl AnalyseScreen {
             explorer_used: None,
             explorer_source: explorer_panel::ExplorerSource::Database,
             explorer_menu: None,
+            results_bar_width: px(0.),
             explorer_focus: cx.focus_handle().tab_stop(true),
             move_cache: crate::explorer::MoveCache::default(),
             visible: false,
