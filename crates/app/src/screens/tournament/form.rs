@@ -15,7 +15,7 @@ impl TournamentScreen {
         let this = cx.entity().downgrade();
         pick_path(
             self.model.clone(),
-            "Engine executable",
+            "tournament.engine_executable",
             None,
             cx,
             move |path, cx| {
@@ -97,9 +97,11 @@ impl TournamentScreen {
         let engines = self.model.read(cx).config.engines.clone();
         let mut list = v_flex().gap(px(6.));
         if engines.is_empty() && self.extra_engines.is_empty() {
-            list = list.child(div().text_as(13., T.muted).child(ui::i18n::t(
-                "No engines yet. Add them in Settings › Engines, or add an executable here.",
-            )));
+            list = list.child(
+                div()
+                    .text_as(13., T.muted)
+                    .child(ui::i18n::t("tournament.form.no_engines_yet_add_them")),
+            );
         }
         for engine in engines {
             let id = engine.id;
@@ -129,13 +131,15 @@ impl TournamentScreen {
                                         screen.toggle_engine(id, on, cx)
                                     })),
                             )
-                            .when(seed, |row| row.child(badge(ui::i18n::t("Seed")))),
+                            .when(seed, |row| {
+                                row.child(badge(ui::i18n::t("tournament.form.seed")))
+                            }),
                     )
                     .child(
                         btn(("selfplay-copy", id as usize), "Add selfplay copy")
                             .compact()
                             .tooltip(ui::i18n::t(
-                                "Run another process of this engine as an opponent",
+                                "tournament.form.run_another_process_engine_opponent",
                             ))
                             .on_click(selfplay.listen(move |screen, _, cx| {
                                 if !screen.selected.contains(&id) {
@@ -175,7 +179,7 @@ impl TournamentScreen {
                                 .h(24.)
                                 .w(24.)
                                 .pad(3.)
-                                .tooltip(ui::i18n::t("Remove"))
+                                .tooltip(ui::i18n::t("common.remove"))
                                 .on_click(this.listen(move |screen, _, cx| {
                                     screen.extra_engines.remove(index);
                                     cx.notify();
@@ -186,11 +190,11 @@ impl TournamentScreen {
         let add = cx.entity();
         v_flex()
             .gap(px(8.))
-            .child(section_label("Engines"))
+            .child(section_label("common.engines"))
             .child(list)
             .child(
                 h_flex().child(
-                    btn("tournament-add-exe", "Add executable…")
+                    btn("tournament-add-exe", "tournament.form.add_executable")
                         .on_click(add.listen(move |screen, _, cx| screen.add_executable(cx))),
                 ),
             )
@@ -225,7 +229,7 @@ impl TournamentScreen {
         v_flex()
             .gap(px(14.))
             .child(self.render_engines(cx))
-            .child(section_label("Time"))
+            .child(section_label("common.time"))
             .child(choice(
                 "tournament-limit",
                 Limit::ALL.map(|limit| (limit, limit.label())),
@@ -235,40 +239,44 @@ impl TournamentScreen {
             ))
             .child(match self.limit {
                 Limit::TimeControl => self.clock_input.render(),
-                Limit::MoveTime => self.move_time.render("Time per move"),
+                Limit::MoveTime => self.move_time.render("common.time_per_move"),
                 _ => field(self.limit.hint(), text_input(&self.limit_value).mono()),
             })
-            .child(section_label("Games"))
+            .child(section_label("common.games"))
             .child(pair(
-                field("Rounds", text_input(&self.rounds)),
-                field("Concurrency", text_input(&self.concurrency)),
+                field("common.rounds", text_input(&self.rounds)),
+                field("common.concurrency", text_input(&self.concurrency)),
             ))
             .child(field(
-                "Variant",
+                "tournament.form.variant",
                 choice(
                     "tournament-variant",
-                    [(false, "Standard"), (true, "Chess960")],
+                    [(false, "Standard"), (true, "common.chess960")],
                     self.chess960,
                     cx,
                     |screen, on| screen.chess960 = on,
                 ),
             ))
             .when(self.chess960, |column| {
-                column.child(div().text_as(12., T.muted).child(
-                    ui::i18n::t("Chess960 needs a book of Chess960 start positions."),
-                ))
+                column.child(div().text_as(12., T.muted).child(ui::i18n::t(
+                    "tournament.form.chess960_needs_book_chess960_start",
+                )))
             })
-            .child(field("Opening book", select_el(&self.book)))
-            .child(div().text_as(12., T.muted).child(
-                ui::i18n::t("Recommended: UHO_Lichess_4852_v1.epd. Stockfish books download on first use. Choose Custom file to use a local book.")
-            ))
+            .child(field("tournament.form.opening_book", select_el(&self.book)))
+            .child(div().text_as(12., T.muted).child(ui::i18n::t(
+                "tournament.form.recommended_uho_lichess_4852_v1",
+            )))
             .child(field(
-                "Custom book (.epd or .pgn)",
+                "tournament.form.custom_book_epd_pgn",
                 h_flex()
                     .gap(px(6.))
                     .child(div().flex_1().child(text_input(&self.openings)))
                     .child(
-                        btn("tournament-book", ui::i18n::t("Browse…")).on_click(cx.entity().listen(move |screen, window, cx| screen.browse_openings(window, cx))),
+                        btn("tournament-book", ui::i18n::t("common.browse")).on_click(
+                            cx.entity().listen(move |screen, window, cx| {
+                                screen.browse_openings(window, cx)
+                            }),
+                        ),
                     ),
             ))
             .child(toggle(
@@ -289,7 +297,7 @@ impl TournamentScreen {
                         field("beta", text_input(&self.beta)),
                     ))
                     .child(field(
-                        "Elo model",
+                        "tournament.form.elo_model",
                         choice(
                             "tournament-sprt-model",
                             [
@@ -327,7 +335,7 @@ impl TournamentScreen {
                 div()
                     .text_size(px(13.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(ui::i18n::t("Advanced settings")),
+                    .child(ui::i18n::t("tournament.form.advanced_settings")),
             )
             .child(
                 div()
@@ -349,13 +357,16 @@ impl TournamentScreen {
     fn render_pairing_settings(&self, cx: &mut Context<Self>) -> Div {
         v_flex()
             .gap(px(14.))
-            .child(section_label("Engines"))
+            .child(section_label("common.engines"))
             .child(pair(
-                field("Hash (MB)", text_input(&self.hash)),
-                field("Threads", text_input(&self.threads)),
+                field("common.hash_mb", text_input(&self.hash)),
+                field("common.threads", text_input(&self.threads)),
             ))
-            .child(field("Engine arguments", text_input(&self.engine_args)))
-            .child(section_label("Pairing"))
+            .child(field(
+                "tournament.form.engine_arguments",
+                text_input(&self.engine_args),
+            ))
+            .child(section_label("tournament.form.pairing"))
             .child(choice(
                 "tournament-type",
                 [(false, "Round robin"), (true, "Gauntlet")],
@@ -364,7 +375,7 @@ impl TournamentScreen {
                 |screen, gauntlet| screen.gauntlet = gauntlet,
             ))
             .child(field(
-                "Games per round",
+                "tournament.form.games_per_round",
                 choice(
                     "tournament-games",
                     [(1, "1"), (2, "2, colours swapped")],
@@ -379,30 +390,30 @@ impl TournamentScreen {
                     .child(toggle(
                         "tournament-noswap",
                         self.noswap,
-                        "Never swap colours",
+                        "tournament.form.never_swap_colours",
                         cx,
                         |screen, on| screen.noswap = on,
                     ))
                     .child(toggle(
                         "tournament-reverse",
                         self.reverse,
-                        "Reverse colours",
+                        "tournament.form.reverse_colours",
                         cx,
                         |screen, on| screen.reverse = on,
                     )),
             )
             .child(pair(
                 field(
-                    "Book order",
+                    "tournament.form.book_order",
                     choice(
                         "tournament-order",
-                        [(true, "Random"), (false, "Sequential")],
+                        [(true, "common.random"), (false, "Sequential")],
                         self.random_order,
                         cx,
                         |screen, random| screen.random_order = random,
                     ),
                 ),
-                field("Plies from book", text_input(&self.plies)),
+                field("tournament.form.plies_book", text_input(&self.plies)),
             ))
     }
 
@@ -410,7 +421,7 @@ impl TournamentScreen {
     fn render_adjudication_settings(&self, cx: &mut Context<Self>) -> Div {
         v_flex()
             .gap(px(14.))
-            .child(section_label("Adjudication"))
+            .child(section_label("tournament.form.adjudication"))
             .child(toggle(
                 "tournament-draw",
                 self.draw_adjudication,
@@ -420,9 +431,12 @@ impl TournamentScreen {
             ))
             .when(self.draw_adjudication, |column| {
                 column.child(triple(
-                    field("From move", text_input(&self.draw_movenumber)),
-                    field("For moves in a row", text_input(&self.draw_movecount)),
-                    field("Within ± cp", text_input(&self.draw_score)),
+                    field("tournament.form.move", text_input(&self.draw_movenumber)),
+                    field(
+                        "tournament.form.moves_row",
+                        text_input(&self.draw_movecount),
+                    ),
+                    field("tournament.form.within_cp", text_input(&self.draw_score)),
                 ))
             })
             .child(toggle(
@@ -435,8 +449,11 @@ impl TournamentScreen {
             .when(self.resign_adjudication, |column| {
                 column
                     .child(pair(
-                        field("For moves in a row", text_input(&self.resign_movecount)),
-                        field("Beyond cp", text_input(&self.resign_score)),
+                        field(
+                            "tournament.form.moves_row",
+                            text_input(&self.resign_movecount),
+                        ),
+                        field("tournament.form.beyond_cp", text_input(&self.resign_score)),
                     ))
                     .child(toggle(
                         "tournament-resign-twosided",
@@ -446,11 +463,11 @@ impl TournamentScreen {
                         |screen, on| screen.resign_twosided = on,
                     ))
             })
-            .child(field("Maximum moves", text_input(&self.maxmoves)))
+            .child(field("common.maximum_moves", text_input(&self.maxmoves)))
             .child(toggle(
                 "tournament-tb",
                 self.tb_adjudication,
-                "Tablebase adjudication",
+                "tournament.form.tablebase_adjudication",
                 cx,
                 |screen, on| screen.tb_adjudication = on,
             ))
@@ -458,7 +475,7 @@ impl TournamentScreen {
                 column
                     .child(pair(
                         field(
-                            "Syzygy folders",
+                            "tournament.form.syzygy_folders",
                             h_flex()
                                 .gap(px(6.))
                                 .child(div().flex_1().min_w_0().child(text_input(&self.tb_paths)))
@@ -466,18 +483,18 @@ impl TournamentScreen {
                                     "tournament-syzygy-browse",
                                     &self.model,
                                     &self.tb_paths,
-                                    "Syzygy folders",
+                                    "tournament.form.syzygy_folders",
                                     true,
                                 )),
                         ),
-                        field("Up to pieces", text_input(&self.tb_pieces)),
+                        field("tournament.form.up_pieces", text_input(&self.tb_pieces)),
                     ))
                     .child(choice(
                         "tournament-tb-adjudicate",
                         [
-                            ("BOTH", "Wins and draws"),
-                            ("WIN_LOSS", "Wins only"),
-                            ("DRAW", "Draws only"),
+                            ("BOTH", "tournament.form.wins_draws"),
+                            ("WIN_LOSS", "tournament.form.wins_only"),
+                            ("DRAW", "tournament.form.draws_only"),
                         ],
                         self.tb_adjudicate,
                         cx,
@@ -486,7 +503,7 @@ impl TournamentScreen {
                     .child(toggle(
                         "tournament-tb-ignore50",
                         self.tb_ignore50,
-                        "Ignore the 50-move rule",
+                        "tournament.form.ignore_50_move_rule",
                         cx,
                         |screen, on| screen.tb_ignore50 = on,
                     ))
@@ -497,9 +514,9 @@ impl TournamentScreen {
     fn render_saved_game_settings(&self, cx: &mut Context<Self>) -> Div {
         v_flex()
             .gap(px(14.))
-            .child(section_label("Saved games"))
+            .child(section_label("tournament.form.saved_games"))
             .child(field(
-                "Notation",
+                "common.notation",
                 choice(
                     "tournament-pgn-notation",
                     [("san", "SAN"), ("lan", "LAN"), ("uci", "UCI")],
@@ -512,51 +529,57 @@ impl TournamentScreen {
                 column.child(
                     div()
                         .text_as(12., T.warn)
-                        .child(ui::i18n::t("Games in LAN or UCI may not open in Analyse.")),
+                        .child(ui::i18n::t("tournament.form.games_lan_uci_may_not")),
                 )
             })
-            .child(field("Record with each move", {
+            .child(field("tournament.form.record_each_move", {
                 let mut grid = div().grid().grid_cols(3).gap(px(8.));
                 let flags: [PgnFlag; 8] = [
                     (
                         "tournament-pgn-nodes",
-                        "Nodes",
+                        "common.nodes",
                         self.pgn.nodes,
                         |pgn, on| pgn.nodes = on,
                     ),
                     (
                         "tournament-pgn-seldepth",
-                        "Selective depth",
+                        "tournament.form.selective_depth",
                         self.pgn.seldepth,
                         |pgn, on| pgn.seldepth = on,
                     ),
-                    ("tournament-pgn-nps", "Speed", self.pgn.nps, |pgn, on| {
-                        pgn.nps = on
-                    }),
+                    (
+                        "tournament-pgn-nps",
+                        "tournament.form.speed",
+                        self.pgn.nps,
+                        |pgn, on| pgn.nps = on,
+                    ),
                     (
                         "tournament-pgn-hashfull",
-                        "Hash usage",
+                        "tournament.form.hash_usage",
                         self.pgn.hashfull,
                         |pgn, on| pgn.hashfull = on,
                     ),
                     (
                         "tournament-pgn-tbhits",
-                        "Tablebase hits",
+                        "common.tablebase_hits",
                         self.pgn.tbhits,
                         |pgn, on| pgn.tbhits = on,
                     ),
-                    ("tournament-pgn-pv", "Full line", self.pgn.pv, |pgn, on| {
-                        pgn.pv = on
-                    }),
+                    (
+                        "tournament-pgn-pv",
+                        "tournament.form.full_line",
+                        self.pgn.pv,
+                        |pgn, on| pgn.pv = on,
+                    ),
                     (
                         "tournament-pgn-timeleft",
-                        "Time left",
+                        "tournament.form.time_left",
                         self.pgn.timeleft,
                         |pgn, on| pgn.timeleft = on,
                     ),
                     (
                         "tournament-pgn-latency",
-                        "Latency",
+                        "tournament.form.latency",
                         self.pgn.latency,
                         |pgn, on| pgn.latency = on,
                     ),
@@ -571,12 +594,12 @@ impl TournamentScreen {
             .child(toggle(
                 "tournament-pgn-min",
                 self.pgn.min,
-                "Minimal PGN",
+                "tournament.form.minimal_pgn",
                 cx,
                 |screen, on| screen.pgn.min = on,
             ))
             .child(field(
-                "Copy engine output matching",
+                "tournament.form.copy_engine_output_matching",
                 text_input(&self.pgn_match_line),
             ))
     }
@@ -585,7 +608,7 @@ impl TournamentScreen {
     fn render_other_settings(&self, cx: &mut Context<Self>) -> Div {
         v_flex()
             .gap(px(14.))
-            .child(section_label("Other"))
+            .child(section_label("common.other"))
             .child(toggle(
                 "tournament-recover",
                 self.recover,
@@ -594,10 +617,16 @@ impl TournamentScreen {
                 |screen, on| screen.recover = on,
             ))
             .child(pair(
-                field("Random seed", text_input(&self.seed)),
-                field("Delay between games (ms)", text_input(&self.wait)),
+                field("common.random_seed", text_input(&self.seed)),
+                field(
+                    "tournament.form.delay_between_games_ms",
+                    text_input(&self.wait),
+                ),
             ))
-            .child(field("Time margin (ms)", text_input(&self.time_margin)))
+            .child(field(
+                "tournament.form.time_margin_ms",
+                text_input(&self.time_margin),
+            ))
             .child(toggle(
                 "tournament-restart",
                 self.restart,
@@ -612,7 +641,10 @@ impl TournamentScreen {
                 cx,
                 |screen, on| screen.affinity = on,
             ))
-            .child(field("Extra fastchess options", text_input(&self.extra)))
+            .child(field(
+                "tournament.form.extra_fastchess_options",
+                text_input(&self.extra),
+            ))
     }
 }
 

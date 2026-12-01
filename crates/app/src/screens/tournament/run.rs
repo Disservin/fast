@@ -48,11 +48,11 @@ impl TournamentScreen {
             .or_insert_with(|| tournament_live::has_events(&program));
         let live_off = if !has_events {
             Some(ui::i18n::t(
-                "Live boards need a fastchess build with the -events option.",
+                "tournament.run.live_boards_need_fastchess_build",
             ))
         } else if tournament_live::has_own_events(&launch.args) {
             Some(ui::i18n::t(
-                "Live boards are off because this command sets its own -events option.",
+                "tournament.run.live_boards_off_because_command",
             ))
         } else {
             None
@@ -287,7 +287,7 @@ impl TournamentScreen {
         if let Some(run) = &self.run {
             let command = fastchess::display_command(&run.program.display().to_string(), &run.args);
             cx.write_to_clipboard(ClipboardItem::new_string(command));
-            self.model.toast("Command copied", cx);
+            self.model.toast("tournament.run.command_copied", cx);
         }
     }
 

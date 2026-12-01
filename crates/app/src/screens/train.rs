@@ -232,9 +232,9 @@ impl TrainScreen {
         let drill = self.current().cloned();
         let white = self.model.read(cx).repertoire.white;
         let side = if white {
-            ui::i18n::t("White")
+            ui::i18n::t("common.white")
         } else {
-            ui::i18n::t("Black")
+            ui::i18n::t("common.black")
         };
         let position = self.finished;
         let total = self.total.max(position);
@@ -261,7 +261,12 @@ impl TrainScreen {
                     .h(px(22.))
                     .mt(px(20.))
                     .gap(px(8.))
-                    .child(section_label(format!("{} {position}, {} {}", ui::i18n::t("Completed"), self.queue.len(), ui::i18n::t("remaining"))))
+                    .child(section_label(format!(
+                        "{} {position}, {} {}",
+                        ui::i18n::t("train.completed"),
+                        self.queue.len(),
+                        ui::i18n::t("train.remaining")
+                    )))
                     .child(badge(format!(
                         "{} due",
                         self.queue
@@ -322,39 +327,44 @@ impl TrainScreen {
                                 format!("Your move as {side}")
                             } else {
                                 ui::i18n::t(if self.finished > 0 {
-                                    "Session complete"
+                                    "train.session_complete"
                                 } else if self.model.read(cx).repertoire.positions() == 0 {
-                                    "Your repertoire is empty"
+                                    "train.repertoire_empty"
                                 } else {
-                                    "Nothing scheduled today"
-                                }).to_owned()
+                                    "train.nothing_scheduled_today"
+                                })
+                                .to_owned()
                             }),
                     )
-                    .children(
-                        context.map(|text| mono(text).text_as(14., T.muted)),
-                    ),
+                    .children(context.map(|text| mono(text).text_as(14., T.muted))),
             )
             .when(has_drill, |column| {
                 column.child(div().size(board_size).flex_none().child(self.board.clone()))
             })
-            .when(!has_drill, |column| column.child(
-                div().mt(px(12.)).text_color(rgb(T.fg_2)).child(ui::i18n::t(
+            .when(!has_drill, |column| {
+                column.child(div().mt(px(12.)).text_color(rgb(T.fg_2)).child(ui::i18n::t(
                     if self.finished > 0 {
-                        "All session positions completed. Come back when more are due, or add a line."
+                        "train.all_session_positions_completed_come"
                     } else if self.model.read(cx).repertoire.positions() == 0 {
-                        "Use Add line or Import PGN to prepare your first positions."
+                        "train.use_add_line_import_pgn"
                     } else {
-                        "Come back when positions are due, or use Add line to learn something new."
-                    }
-                ))
-            ))
-            .when(!has_drill, |column| column.child(
-                btn("train-add-line", "Add line").on_click(this.listen(move |screen, window, cx| {
+                        "train.come_back_when_positions_due"
+                    },
+                )))
+            })
+            .when(!has_drill, |column| {
+                column.child(
+                    btn("train-add-line", "train.add_line").on_click(this.listen(
+                        move |screen, window, cx| {
                             screen.adding = true;
-                            screen.add_line.update(cx, |input, cx| input.focus(window, cx));
+                            screen
+                                .add_line
+                                .update(cx, |input, cx| input.focus(window, cx));
                             cx.notify();
-                        }))
-            ))
+                        },
+                    )),
+                )
+            })
     }
 }
 
@@ -376,9 +386,9 @@ impl Render for TrainScreen {
         let mode = btn(
             "reply-mode",
             if self.every_reply {
-                "Mode: every prepared reply"
+                "train.mode_every_prepared_reply"
             } else {
-                "Mode: any prepared reply"
+                "train.mode_any_prepared_reply"
             },
         )
         .on_click(cx.entity().listen(move |this, _, cx| {
@@ -396,11 +406,9 @@ impl Render for TrainScreen {
                         .child(format!("{history} completed reviews")),
                 )
                 .child(
-                    btn("restart-study", "Start fresh")
+                    btn("restart-study", "train.start_fresh")
                         .compact()
-                        .tooltip(ui::i18n::t(
-                            "Discard this session and start the queue again",
-                        ))
+                        .tooltip(ui::i18n::t("train.discard_session_start_queue_again"))
                         .on_click(cx.entity().listen(move |this, _, cx| {
                             this.attempts.clear();
                             this.reload_queue(cx);

@@ -133,7 +133,7 @@ impl AnalyseScreen {
                     }))
                     .child(item(
                         0,
-                        ui::i18n::t("Delete from here"),
+                        ui::i18n::t("analyse.delete_here"),
                         Box::new(
                             this.listen(move |screen, window, cx| {
                                 screen.delete_from(id, window, cx)
@@ -142,7 +142,7 @@ impl AnalyseScreen {
                     ))
                     .child(item(
                         3,
-                        ui::i18n::t("Delete all sidelines"),
+                        ui::i18n::t("analyse.tree_edit.delete_all_sidelines"),
                         Box::new(this.listen(move |screen, window, cx| {
                             let selected = screen.tree.delete_all_sidelines(screen.current);
                             screen.context_menu = None;
@@ -155,17 +155,17 @@ impl AnalyseScreen {
                     ))
                     .child(item(
                         1,
-                        ui::i18n::t("Promote variation"),
+                        ui::i18n::t("analyse.promote_variation"),
                         Box::new(this.listen(move |screen, _, cx| screen.promote(id, cx))),
                     ))
                     .child(item(
                         2,
-                        ui::i18n::t("Copy PGN from here"),
+                        ui::i18n::t("analyse.tree_edit.copy_pgn_here"),
                         Box::new(this.listen(move |screen, _, cx| {
                             let text = write_pgn_from(&screen.annotated_tree(), id);
                             cx.write_to_clipboard(ClipboardItem::new_string(text));
                             screen.context_menu = None;
-                            screen.model.toast("PGN copied.", cx);
+                            screen.model.toast("analyse.pgn_copied", cx);
                         })),
                     )),
             ),

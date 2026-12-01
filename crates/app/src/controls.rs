@@ -254,7 +254,7 @@ pub fn browse_path(
 ) -> impl IntoElement + use<> {
     let model = model.clone();
     let input = input.clone();
-    ui::widgets::btn(id, "Browse…")
+    ui::widgets::btn(id, "common.browse")
         .compact()
         .on_click(move |window, cx| {
             let handle = window.window_handle();
@@ -286,9 +286,14 @@ impl TimeInput {
         Self {
             value: new_input(value, "0.1s", window, cx),
             unit: new_select(
-                ["Milliseconds", "Seconds", "Minutes", "Hours"]
-                    .map(SharedString::from)
-                    .to_vec(),
+                [
+                    "app.controls.milliseconds",
+                    "app.controls.seconds",
+                    "app.controls.minutes",
+                    "app.controls.hours",
+                ]
+                .map(SharedString::from)
+                .to_vec(),
                 unit,
                 window,
                 cx,
@@ -364,8 +369,8 @@ impl ClockInput {
     pub fn render(&self) -> Div {
         ui::widgets::v_flex()
             .gap(px(8.))
-            .child(self.base.render("Time"))
-            .child(self.increment.render("Increment"))
+            .child(self.base.render("common.time"))
+            .child(self.increment.render("app.controls.increment"))
     }
 }
 

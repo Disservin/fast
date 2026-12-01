@@ -20,20 +20,20 @@ pub struct Store {
 /// Every kind of data Fast saves, in the order Settings lists them.
 pub const STORES: [Store; 10] = [
     Store {
-        name: "Settings",
-        about: "Preferences, engines, shortcuts and panel sizes",
+        name: "common.settings",
+        about: "app.storage.preferences_engines_shortcuts_panel_sizes",
         entries: &["config.toml", "config.previous"],
         in_config: true,
     },
     Store {
-        name: "Databases",
-        about: "Imported games and My games",
+        name: "common.databases",
+        about: "app.storage.imported_games_my_games",
         entries: &["databases"],
         in_config: false,
     },
     Store {
-        name: "Analysis cache",
-        about: "Engine lines saved for positions you analysed",
+        name: "app.storage.analysis_cache",
+        about: "app.storage.engine_lines_saved_positions_analysed",
         entries: &[
             "analysis.sqlite",
             "analysis.sqlite-wal",
@@ -42,20 +42,20 @@ pub const STORES: [Store; 10] = [
         in_config: false,
     },
     Store {
-        name: "Repertoire",
-        about: "Training lines and review schedule",
+        name: "common.repertoire",
+        about: "app.storage.training_lines_review_schedule",
         entries: &["repertoire.json", "repertoire.previous"],
         in_config: false,
     },
     Store {
-        name: "Notes",
-        about: "Comments on positions",
+        name: "common.notes",
+        about: "app.storage.comments_positions",
         entries: &["notes.sqlite", "notes.sqlite-wal", "notes.sqlite-shm"],
         in_config: false,
     },
     Store {
-        name: "Recovery",
-        about: "Open games, restored after a crash",
+        name: "app.storage.recovery",
+        about: "app.storage.open_games_restored_after_crash",
         entries: &[
             "game-recovery.json",
             "game-recovery.previous",
@@ -66,26 +66,26 @@ pub const STORES: [Store; 10] = [
         in_config: false,
     },
     Store {
-        name: "Engines",
-        about: "Engines downloaded from the catalog",
+        name: "common.engines",
+        about: "app.storage.engines_downloaded_catalog",
         entries: &["engines"],
         in_config: false,
     },
     Store {
-        name: "Opening books",
-        about: "Downloaded books for Play and Tournament",
+        name: "app.storage.opening_books",
+        about: "app.storage.downloaded_books_play_tournament",
         entries: &["books", "opening-data.json", "opening-data.previous"],
         in_config: false,
     },
     Store {
-        name: "Tournaments",
-        about: "Saved tournament runs and their games",
+        name: "app.storage.tournaments",
+        about: "app.storage.saved_tournament_runs_their_games",
         entries: &["tournaments"],
         in_config: false,
     },
     Store {
-        name: "Tools",
-        about: "Fastchess, used to run tournaments",
+        name: "app.storage.tools",
+        about: "app.storage.fastchess_used_run_tournaments",
         entries: &["tools"],
         in_config: false,
     },
@@ -281,11 +281,11 @@ mod tests {
             let index = STORES.iter().position(|store| store.name == name).unwrap();
             usage.stores[index]
         };
-        assert_eq!(of("Settings"), 10);
-        assert_eq!(of("Databases"), 500);
-        assert_eq!(of("Analysis cache"), 40);
-        assert_eq!(of("Recovery"), 10);
-        assert_eq!(of("Engines"), 0);
+        assert_eq!(of("common.settings"), 10);
+        assert_eq!(of("common.databases"), 500);
+        assert_eq!(of("app.storage.analysis_cache"), 40);
+        assert_eq!(of("app.storage.recovery"), 10);
+        assert_eq!(of("common.engines"), 0);
         assert_eq!(usage.other, 5);
         assert_eq!(usage.total(), 565);
     }

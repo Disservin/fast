@@ -67,7 +67,7 @@ impl AnalyseScreen {
         } else {
             format!("{min}–{max}")
         };
-        Some(ui::i18n::t("depth {} per move").replace("{}", &depth))
+        Some(ui::i18n::t("analyse.review_card.depth_per_move").replace("{}", &depth))
     }
 
     /// One side's tile: swatch, accuracy and the counts of each kind of error.
@@ -112,7 +112,7 @@ impl AnalyseScreen {
                     .child(
                         div()
                             .text_as(10., T.faint)
-                            .child(ui::i18n::t("Accuracy").to_uppercase()),
+                            .child(ui::i18n::t("analyse.review_card.accuracy").to_uppercase()),
                     )
                     .child(div().flex_1())
                     .child(
@@ -132,11 +132,21 @@ impl AnalyseScreen {
                     .child(count(
                         T.q_inaccuracy,
                         review.counts[0],
-                        "inaccuracy",
-                        "inaccuracies",
+                        "analyse.review_card.inaccuracy",
+                        "analyse.review_card.inaccuracies",
                     ))
-                    .child(count(T.q_mistake, review.counts[1], "mistake", "mistakes"))
-                    .child(count(T.q_blunder, review.counts[2], "blunder", "blunders")),
+                    .child(count(
+                        T.q_mistake,
+                        review.counts[1],
+                        "analyse.review_card.mistake",
+                        "analyse.review_card.mistakes",
+                    ))
+                    .child(count(
+                        T.q_blunder,
+                        review.counts[2],
+                        "analyse.review_card.blunder",
+                        "analyse.review_card.blunders",
+                    )),
             )
     }
 
@@ -219,8 +229,8 @@ impl AnalyseScreen {
                     ticks: ui::graph::eval_ticks(),
                     height: Some(140.),
                     on_scrub,
-                    empty: "No evaluations yet. Analyse the game to see each side's accuracy and mistakes.",
-                    name: "Evaluation graph",
+                    empty: "analyse.review_card.no_evaluations_yet_analyse_game",
+                    name: "common.evaluation_graph",
                     sides: Some((
                         ui::board::piece_colour(theme, chess_core::Color::White),
                         ui::board::piece_colour(theme, chess_core::Color::Black),
@@ -257,7 +267,7 @@ impl AnalyseScreen {
                     height: None,
                     on_scrub,
                     empty: "No clock data. Games with [%clk] or [%emt] comments show time per move.",
-                    name: "Time graph",
+                    name: "analyse.review_card.time_graph",
                     sides: None,
                     marks: Vec::new(),
                     x_ticks,
@@ -282,7 +292,7 @@ impl AnalyseScreen {
                     height: None,
                     on_scrub,
                     empty: "No search depths yet.",
-                    name: "Depth graph",
+                    name: "analyse.review_card.depth_graph",
                     sides: None,
                     marks: Vec::new(),
                     x_ticks,
@@ -332,11 +342,11 @@ impl AnalyseScreen {
         let running = self.backward.is_some();
         let nodes = self.model.read(cx).config.backward_nodes;
         let label = if running {
-            "Stop"
+            "common.stop"
         } else if analysed {
-            "Re-analyse game"
+            "analyse.review_card.re_analyse_game"
         } else {
-            "Analyse game"
+            "analyse.review_card.analyse_game"
         };
         h_flex()
             .flex_none()
@@ -345,11 +355,14 @@ impl AnalyseScreen {
             .mt(px(14.))
             .mb(px(8.))
             .child(self.pane_grip(crate::config::AnalysePane::Review, cx))
-            .child(section_label("Game review"))
-            .children(
-                Self::review_source(depths)
-                    .map(|source| div().min_w_0().truncate().text_as(12., T.muted).child(source)),
-            )
+            .child(section_label("common.game_review"))
+            .children(Self::review_source(depths).map(|source| {
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .text_as(12., T.muted)
+                    .child(source)
+            }))
             .child(div().flex_1())
             .child(
                 btn("analyse-backward", label)
@@ -357,9 +370,7 @@ impl AnalyseScreen {
                     .when(!running, |button| button.primary())
                     .tooltip(format!(
                         "{} {}",
-                        ui::i18n::t(
-                            "Search every position from the last move to the first, nodes per position:"
-                        ),
+                        ui::i18n::t("analyse.review_card.search_every_position_last_move"),
                         engine::format_nodes(nodes)
                     ))
                     .on_click(
@@ -383,18 +394,18 @@ impl AnalyseScreen {
             .gap_y(px(2.))
             .mt(px(6.))
             .text_as(11., T.muted)
-            .child(ui::i18n::t("Click the graph to go to a move"))
+            .child(ui::i18n::t("analyse.review_card.click_graph_go_move"))
             .child(div().flex_1())
             .when(tab == GraphTab::Eval, |row| {
-                row.child(dot(T.q_inaccuracy, "Inaccuracy"))
-                    .child(dot(T.q_mistake, "Mistake"))
-                    .child(dot(T.q_blunder, "Blunder"))
+                row.child(dot(T.q_inaccuracy, "common.inaccuracy"))
+                    .child(dot(T.q_mistake, "common.mistake"))
+                    .child(dot(T.q_blunder, "common.blunder"))
             })
             .child(
                 h_flex()
                     .gap(px(4.))
                     .child(div().w(px(2.)).h(px(10.)).bg(rgb(T.accent)))
-                    .child(ui::i18n::t("Current move")),
+                    .child(ui::i18n::t("analyse.review_card.current_move")),
             )
     }
 }

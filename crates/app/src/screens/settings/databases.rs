@@ -32,10 +32,10 @@ impl SettingsScreen {
                             .gap(px(16.))
                             .child(mono(format_count(entry.games)).text_as(14., T.muted))
                             .child(
-                                btn(("remove-database", index), "Remove")
+                                btn(("remove-database", index), "common.remove")
                                     .compact()
                                     .disabled(!removable)
-                                    .tooltip(ui::i18n::t("Move to the removed folder"))
+                                    .tooltip(ui::i18n::t("common.move_removed_folder"))
                                     .on_click(this.listen(move |screen, _, cx| {
                                         screen.remove_database(path.clone(), cx)
                                     })),
@@ -49,7 +49,7 @@ impl SettingsScreen {
                     .py(px(10.))
                     .text_color(rgb(T.muted))
                     .child(ui::i18n::t(
-                        "No databases yet. Import a PGN from the Database screen.",
+                        "settings.databases.no_databases_yet_import_pgn",
                     )),
             );
         }
@@ -97,66 +97,77 @@ impl SettingsScreen {
                             .whitespace_nowrap()
                             .text_as(13., T.fg_2),
                     )
-                    .child(btn(("account-update", index), "Update").compact().on_click(
-                        move |_, cx| {
-                            if let Some(workspace) = update.upgrade() {
-                                workspace.update(cx, |workspace, cx| {
-                                    workspace.update_account(index, cx)
-                                });
-                            }
-                        },
-                    ))
-                    .child(btn(("account-forget", index), "Forget").compact().on_click(
-                        forget.listen(move |model, _, cx| {
-                            if index < model.config.accounts.len() {
-                                model.config.accounts.remove(index);
-                                model.save_config(cx);
-                            }
-                        }),
-                    )),
+                    .child(
+                        btn(("account-update", index), "settings.databases.update")
+                            .compact()
+                            .on_click(move |_, cx| {
+                                if let Some(workspace) = update.upgrade() {
+                                    workspace.update(cx, |workspace, cx| {
+                                        workspace.update_account(index, cx)
+                                    });
+                                }
+                            }),
+                    )
+                    .child(
+                        btn(("account-forget", index), "settings.databases.forget")
+                            .compact()
+                            .on_click(forget.listen(move |model, _, cx| {
+                                if index < model.config.accounts.len() {
+                                    model.config.accounts.remove(index);
+                                    model.save_config(cx);
+                                }
+                            })),
+                    ),
             );
         }
         if model.config.accounts.is_empty() {
-            accounts = accounts.child(div().py(px(10.)).text_as(13., T.muted).child(ui::i18n::t(
-                "No accounts yet. Use Import › Lichess or Chess.com on the Database screen.",
-            )));
+            accounts = accounts.child(
+                div()
+                    .py(px(10.))
+                    .text_as(13., T.muted)
+                    .child(ui::i18n::t("settings.databases.no_accounts_yet_use_import")),
+            );
         }
         v_flex()
             .gap(px(16.))
-            .child(page_title(ui::i18n::t("Databases")))
-            .child(section(ui::i18n::t("You")).child(option_row(
-                "Player name",
-                Some(ui::i18n::t(
-                    "How you appear in PGN headers. Used for My games and leak detection.",
-                )),
-                div().w(px(320.)).child(text_input(&self.player_name)),
-            )).child(option_row(
-                "Player aliases",
-                Some(ui::i18n::t("Other names for My games and leak detection. Separate names with semicolons.")),
-                div().w(px(320.)).child(text_input(&self.player_aliases)),
-            )))
+            .child(page_title(ui::i18n::t("common.databases")))
             .child(
-                section(ui::i18n::t("Accounts"))
+                section(ui::i18n::t("common.you"))
+                    .child(option_row(
+                        "settings.databases.player_name",
+                        Some(ui::i18n::t(
+                            "settings.databases.how_appear_pgn_headers_used",
+                        )),
+                        div().w(px(320.)).child(text_input(&self.player_name)),
+                    ))
+                    .child(option_row(
+                        "settings.databases.player_aliases",
+                        Some(ui::i18n::t("settings.databases.other_names_my_games_leak")),
+                        div().w(px(320.)).child(text_input(&self.player_aliases)),
+                    )),
+            )
+            .child(
+                section(ui::i18n::t("settings.accounts"))
                     .child(accounts)
                     .child(
                         div()
                             .mt(px(10.))
                             .text_as(13., T.muted)
-                            .child(ui::i18n::t(
-                                "Updates only run when you ask. Each one fetches the games played since the last.",
-                            )),
+                            .child(ui::i18n::t("settings.databases.updates_only_run_when_ask")),
                     ),
             )
             .child(
-                section(ui::i18n::t("Files")).child(rows).child(
-                    div().mt(px(10.)).text_as(13., T.muted)
-                        .child(ui::i18n::t("Removed databases are kept in the removed folder.")),
-                ).child(
-                    div()
-                        .mt(px(10.))
-                        .text_as(13., T.muted)
-                        .child(format!("Stored in {location}")),
-                ),
+                section(ui::i18n::t("settings.databases.files"))
+                    .child(rows)
+                    .child(div().mt(px(10.)).text_as(13., T.muted).child(ui::i18n::t(
+                        "settings.databases.removed_databases_kept_removed_folder",
+                    )))
+                    .child(
+                        div()
+                            .mt(px(10.))
+                            .text_as(13., T.muted)
+                            .child(format!("Stored in {location}")),
+                    ),
             )
     }
 }

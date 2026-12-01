@@ -177,10 +177,11 @@ impl AnalyseScreen {
                 let bar_label = match evals[0] {
                     Some(cp) => format!(
                         "{} {}",
-                        ui::i18n::t("Evaluation bar"),
+                        ui::i18n::t("analyse.board_column.evaluation_bar"),
                         Score::Cp(cp).display()
                     ),
-                    None => ui::i18n::t("Evaluation bar, no evaluation yet").to_owned(),
+                    None => ui::i18n::t("analyse.board_column.evaluation_bar_no_evaluation_yet")
+                        .to_owned(),
                 };
                 div()
                     .relative()
@@ -263,12 +264,12 @@ impl AnalyseScreen {
             .child(mono(rating).flex_none().text_as(12., T.muted))
             .when(!named, |row| {
                 row.child(
-                    btn(("add-name", side as usize), "Add name")
+                    btn(("add-name", side as usize), "analyse.board_column.add_name")
                         .mini()
                         .pad(4.)
                         .kind(ui::widgets::BtnKind::Ghost)
                         .color(T.accent)
-                        .tooltip("Name the players in the game's headers")
+                        .tooltip("analyse.board_column.name_players_games_headers")
                         .on_click(this.listen(move |screen, window, cx| {
                             screen.set_sheet_tab(SheetTab::Headers, window, cx)
                         })),

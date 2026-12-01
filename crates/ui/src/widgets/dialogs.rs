@@ -51,7 +51,7 @@ pub fn dialog(
             panel_header(title).child(
                 icon_btn(child("close"), "icons/x.svg")
                     .mini()
-                    .tooltip("Close")
+                    .tooltip("common.close")
                     .on_click(move |_, cx| close_button(cx)),
             ),
         )

@@ -242,7 +242,7 @@ impl AnalyseScreen {
         let fen = GameTree::fen_of(&self.analysed_pos());
         cx.write_to_clipboard(ClipboardItem::new_string(fen));
         self.copy_menu = false;
-        self.model.toast("FEN copied.", cx);
+        self.model.toast("analyse.files.fen_copied", cx);
     }
 
     /// The game with each analysed move's evaluation written into its comment as a
@@ -275,7 +275,7 @@ impl AnalyseScreen {
     pub(super) fn copy_pgn(&mut self, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(write_pgn(&self.annotated_tree())));
         self.copy_menu = false;
-        self.model.toast("PGN copied.", cx);
+        self.model.toast("analyse.pgn_copied", cx);
     }
 
     /// The copy button and, when open, its menu above it.
@@ -296,7 +296,11 @@ impl AnalyseScreen {
                 .cursor_pointer()
                 .hover(|style| style.bg(rgb(T.hover)))
                 .child(ui::i18n::t(label).to_owned())
-                .child(div().text_as(12., T.muted).child(hint))
+                .child(
+                    div()
+                        .text_as(12., T.muted)
+                        .child(ui::i18n::t(hint).to_owned()),
+                )
         };
         let menu = self.copy_menu.then(|| {
             deferred(
@@ -314,14 +318,17 @@ impl AnalyseScreen {
                     // Keeps the screen's click-away handler from closing it first.
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
-                        item("copy-fen", ui::i18n::t("Copy FEN"), "this position").on_click(
+                        item("copy-fen", ui::i18n::t("common.copy_fen"), "this position").on_click(
                             this.listen_event(move |screen, _, _, cx| screen.copy_fen(cx)),
                         ),
                     )
                     .child(
-                        item("copy-pgn", ui::i18n::t("Copy PGN"), "whole game").on_click(
-                            this.listen_event(move |screen, _, _, cx| screen.copy_pgn(cx)),
-                        ),
+                        item(
+                            "copy-pgn",
+                            ui::i18n::t("common.copy_pgn"),
+                            "analyse.files.whole_game",
+                        )
+                        .on_click(this.listen_event(move |screen, _, _, cx| screen.copy_pgn(cx))),
                     ),
             )
             .with_priority(1)
@@ -333,7 +340,7 @@ impl AnalyseScreen {
                 icon_btn("copy", "icons/copy.svg")
                     .w(width)
                     .selected(self.copy_menu)
-                    .tooltip(ui::i18n::t("Copy FEN or PGN"))
+                    .tooltip(ui::i18n::t("analyse.files.copy_fen_pgn"))
                     .on_click(this.listen(move |screen, _, cx| {
                         screen.copy_menu = !screen.copy_menu;
                         cx.notify();

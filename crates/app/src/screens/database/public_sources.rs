@@ -36,7 +36,7 @@ enum DownloadSize {
 }
 
 /// The source picker's first entry, for a URL the user types.
-const OWN_URL: &str = "Your own URL";
+const OWN_URL: &str = "database.public_sources.own_url";
 
 impl PublicSource {
     /// Starts on the user's own URL, so opening the dialog fetches nothing.
@@ -180,7 +180,7 @@ impl DatabaseScreen {
                         })
                     }
                     Err(err) => PublicFiles::Failed(ui::i18n::tf(
-                        "Could not load the list of downloads: {}",
+                        "database.public_sources.could_not_load_list_downloads",
                         &[&err.to_string()],
                     )),
                 };
@@ -223,10 +223,10 @@ impl DatabaseScreen {
                 .child(
                     div()
                         .w(px(200.))
-                        .child(field("Source", select_el(&public.picker))),
+                        .child(field("common.source", select_el(&public.picker))),
                 )
                 .when_some(files, |row, files| {
-                    row.child(div().flex_1().min_w_0().child(field("File", files)))
+                    row.child(div().flex_1().min_w_0().child(field("common.file", files)))
                 }),
         );
         if let Some(catalog) = public.catalog {
@@ -248,12 +248,14 @@ fn render_download_size(size: &DownloadSize) -> gpui::Div {
     let label = h_flex()
         .gap(px(6.))
         .text_as(13., T.muted)
-        .child(ui::i18n::t("Download size"));
+        .child(ui::i18n::t("database.public_sources.download_size"));
     match size {
-        DownloadSize::Checking(_) => label.child(ui::i18n::t("Checking…")),
+        DownloadSize::Checking(_) => label.child(ui::i18n::t("database.public_sources.checking")),
         DownloadSize::Known(bytes) => {
             label.child(mono(crate::format::format_bytes(*bytes)).text_color(rgb(T.fg_2)))
         }
-        DownloadSize::Unknown => label.child(ui::i18n::t("unknown, the server does not say")),
+        DownloadSize::Unknown => label.child(ui::i18n::t(
+            "database.public_sources.unknown_server_does_not_say",
+        )),
     }
 }

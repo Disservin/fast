@@ -373,10 +373,8 @@ impl DatabaseScreen {
             })
             .cloned()
         else {
-            self.model.toast(
-                "Choose an engine for batch review in Settings › Engines.",
-                cx,
-            );
+            self.model
+                .toast("database.review.choose_engine_batch_review_settings", cx);
             return;
         };
         if model.demo {
@@ -540,7 +538,7 @@ impl DatabaseScreen {
             None => div()
                 .text_as(13., T.warn)
                 .child(ui::i18n::t(
-                    "Choose an engine for batch review in Settings › Engines.",
+                    "database.review.choose_engine_batch_review_settings",
                 ))
                 .into_any_element(),
         };
@@ -557,9 +555,14 @@ impl DatabaseScreen {
         .flex_wrap();
         let side_control = choice(
             "review-side",
-            ["Filtered player", "White", "Black", "Both"]
-                .into_iter()
-                .enumerate(),
+            [
+                "database.review.filtered_player",
+                "common.white",
+                "common.black",
+                "database.review.both",
+            ]
+            .into_iter()
+            .enumerate(),
             self.review_side,
             cx,
             |screen, index| screen.review_side = index,
@@ -567,7 +570,10 @@ impl DatabaseScreen {
         .flex_wrap();
         let scope_control = choice(
             "review-scope",
-            [(false, "Filtered games"), (true, "Selected game")],
+            [
+                (false, "database.review.filtered_games"),
+                (true, "database.review.selected_game"),
+            ],
             self.review_selected_only,
             cx,
             |screen, selected_only| screen.review_selected_only = selected_only,
@@ -580,14 +586,24 @@ impl DatabaseScreen {
             .px(px(16.))
             .py(px(14.))
             .gap(px(12.))
-            .child(row("Engine", engine_control))
-            .child(row("Limit", limit_control.into_any_element()))
-            .child(row("Side", side_control.into_any_element()))
-            .child(row("Games", scope_control.into_any_element()))
-            .child(row("Engines at once", parallel.into_any_element()));
-        ui::widgets::dialog("review-settings", "Batch review", 560., body, move |cx| {
-            close.update(cx, |screen, cx| screen.set_review_settings_open(false, cx))
-        })
+            .child(row("common.engine", engine_control))
+            .child(row(
+                "database.review.limit",
+                limit_control.into_any_element(),
+            ))
+            .child(row("database.review.side", side_control.into_any_element()))
+            .child(row("common.games", scope_control.into_any_element()))
+            .child(row(
+                "database.review.engines_once",
+                parallel.into_any_element(),
+            ));
+        ui::widgets::dialog(
+            "review-settings",
+            "database.review.batch_review",
+            560.,
+            body,
+            move |cx| close.update(cx, |screen, cx| screen.set_review_settings_open(false, cx)),
+        )
         .into_any_element()
     }
 }

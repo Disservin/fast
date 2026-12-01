@@ -90,18 +90,18 @@ impl AnalyseScreen {
         let open = self.search_moves_open || !restricted.is_empty();
         // "Search moves" and, beside it in muted text, how many of the legal moves.
         let count = if restricted.is_empty() {
-            format!("{} {}", ui::i18n::t("all"), legal.len())
+            format!("{} {}", ui::i18n::t("analyse.panels.all"), legal.len())
         } else {
             format!(
                 "{}/{} {}",
                 restricted.len(),
                 legal.len(),
-                ui::i18n::t("selected")
+                ui::i18n::t("analyse.panels.selected")
             )
         };
         let summary = h_flex()
             .gap(px(8.))
-            .child(ui::i18n::t("Search moves").to_owned())
+            .child(ui::i18n::t("analyse.panels.search_moves").to_owned())
             .child(div().text_color(rgb(T.muted)).child(count));
         let mut search = v_flex()
             .px(px(16.))
@@ -114,7 +114,7 @@ impl AnalyseScreen {
                     .child(div().flex_1().text_as(13., T.fg_2).child(summary))
                     .when(!restricted.is_empty(), |row| {
                         row.child(
-                            btn("search-all-moves", ui::i18n::t("All moves"))
+                            btn("search-all-moves", ui::i18n::t("common.all_moves"))
                                 .compact()
                                 .on_click(this.listen(move |screen, _, cx| {
                                     screen.search_moves_open = false;
@@ -128,12 +128,16 @@ impl AnalyseScreen {
                         row.child(
                             btn(
                                 "search-moves-toggle",
-                                if open { "Hide" } else { "Restrict ›" },
+                                if open {
+                                    "analyse.panels.hide"
+                                } else {
+                                    "analyse.panels.restrict"
+                                },
                             )
                             .compact()
                             .kind(ui::widgets::BtnKind::Ghost)
                             .tooltip(ui::i18n::t(
-                                "Choose the moves the engine searches from this position",
+                                "analyse.panels.choose_moves_engine_searches_position",
                             ))
                             .on_click(this.listen(
                                 move |screen, _, cx| {
@@ -165,7 +169,7 @@ impl AnalyseScreen {
                                 .mono()
                                 .selected(restricted.contains(&uci))
                                 .tooltip(ui::i18n::t(
-                                    "Toggle this move in the engine's root search",
+                                    "analyse.panels.toggle_move_engines_root_search",
                                 ))
                                 .on_click(this.listen(move |screen, _, cx| {
                                     screen
@@ -208,22 +212,22 @@ impl AnalyseScreen {
                     .child(name),
             )
             .children(self.render_lines_control(cx))
-            .child(self.stepper(config, "Threads", "Threads", "", cx))
+            .child(self.stepper(config, "common.threads", "common.threads", "", cx))
             .child(self.stepper(config, "Hash", "Hash", " MB", cx))
             .child(div().flex_1())
             .child({
-                btn("restart-engine", "Restart engine")
+                btn("restart-engine", "analyse.panels.restart_engine")
                     .compact()
-                    .tooltip(ui::i18n::t("Quit this engine and start it again"))
+                    .tooltip(ui::i18n::t("analyse.panels.quit_engine_start_again"))
                     .on_click(this.listen(move |screen, _, cx| {
                         screen.live.update(cx, |live, cx| live.relaunch(id, cx));
                     }))
             })
             .child(
-                btn("all-options", "All options")
+                btn("all-options", "analyse.panels.all_options")
                     .compact()
                     .tooltip(ui::i18n::t(
-                        "Every option this engine offers, in Settings › Engines",
+                        "analyse.panels.every_option_engine_offers_settings",
                     ))
                     .on_click(move |window, cx| {
                         if let Some(workspace) = workspace.upgrade() {

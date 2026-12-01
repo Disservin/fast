@@ -119,7 +119,7 @@ fn move_cell(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> impl IntoE
                 .whitespace_nowrap()
                 .text_as(11., T.faint)
                 .font_family(SANS)
-                .child(crate::i18n::t("book"))
+                .child(crate::i18n::t("ui.scoresheet.book"))
                 .into_any_element()
         })
     });
@@ -290,27 +290,25 @@ fn left_theory(opening: &SharedString) -> Div {
             px(14.),
             T.muted,
         ))
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .child(format!("{} — {opening}", crate::i18n::t("Left theory"))),
-        )
+        .child(div().min_w_0().truncate().child(format!(
+            "{} — {opening}",
+            crate::i18n::t("ui.scoresheet.left_theory")
+        )))
 }
 
 /// The end of an unfinished game: a dashed note saying who plays after which move.
 fn unfinished_hint(tree: &GameTree, end: NodeId, props: &ScoresheetProps) -> Div {
     let node = tree.node(end);
     let side = if node.ply.is_multiple_of(2) {
-        crate::i18n::t("White")
+        crate::i18n::t("common.white")
     } else {
-        crate::i18n::t("Black")
+        crate::i18n::t("common.black")
     };
     let text = if end == GameTree::ROOT {
-        crate::i18n::t("Game unfinished, {} to play").replace("{}", side)
+        crate::i18n::t("ui.scoresheet.game_unfinished_play").replace("{}", side)
     } else {
         let san = display_san(&node.san, node.mv.as_ref(), props.notation);
-        crate::i18n::t("Game unfinished, {} to play after {}")
+        crate::i18n::t("ui.scoresheet.game_unfinished_play_after")
             .replacen("{}", side, 1)
             .replacen("{}", &chess_core::notation::numbered(node.ply, &san), 1)
     };

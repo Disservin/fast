@@ -98,10 +98,10 @@ impl DatabaseScreen {
     pub(super) fn summary_for(&self, filter: &Filter, cx: &gpui::App) -> SharedString {
         let mut parts = Vec::new();
         if filter.pawn_structure.is_some() {
-            parts.push(ui::i18n::t("Same pawn structure").to_owned());
+            parts.push(ui::i18n::t("database.same_pawn_structure").to_owned());
         }
         if filter.material.is_some() {
-            parts.push(ui::i18n::t("Same material").to_owned());
+            parts.push(ui::i18n::t("database.same_material").to_owned());
         }
         if let Some((_, label)) = self.reached_position.as_ref().filter(|_| self.reached) {
             parts.push(label.clone());
@@ -375,7 +375,12 @@ impl DatabaseScreen {
 
     /// Opens a field under the Filter heading to name the current search.
     pub(super) fn start_saving_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let input = new_input(self.summary.to_string(), "Name of the search", window, cx);
+        let input = new_input(
+            self.summary.to_string(),
+            "database.filter.name_search",
+            window,
+            cx,
+        );
         input.update(cx, |input, cx| input.focus(window, cx));
         self._saving_sub = Some(
             cx.subscribe_in(&input, window, |this, input, event, _, cx| match event {

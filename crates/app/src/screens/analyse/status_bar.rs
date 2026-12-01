@@ -40,13 +40,16 @@ impl AnalyseScreen {
                     .w(24.)
                     .pad(0.)
                     .kind(ui::widgets::BtnKind::Ghost)
-                    .tooltip("Copy FEN")
+                    .tooltip("common.copy_fen")
                     .on_click(this.listen(|screen, _, cx| screen.copy_fen(cx))),
             )
             .child(div().w(px(12.)))
-            .children(hint(&["prev_move", "next_move"], "Navigate"))
-            .children(hint(&["toggle_engine"], "Engines"))
-            .children(hint(&["pause_engine"], "Pause"))
-            .children(hint(&["flip_board"], "Flip"))
+            .children(hint(
+                &["prev_move", "next_move"],
+                "analyse.status_bar.navigate",
+            ))
+            .children(hint(&["toggle_engine"], "common.engines"))
+            .children(hint(&["pause_engine"], "common.pause"))
+            .children(hint(&["flip_board"], "analyse.status_bar.flip"))
     }
 }

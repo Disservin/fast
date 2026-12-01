@@ -342,9 +342,9 @@ impl LiveWall {
             .rounded(px(12.))
             .bg(rgb(T.tour_card))
             .border_as(T.tour_card_border)
-            .child(engine("White", &game.white, &game.white_search))
-            .child(engine("Black", &game.black, &game.black_search))
-            .child(text_block("Line", line))
+            .child(engine("common.white", &game.white, &game.white_search))
+            .child(engine("common.black", &game.black, &game.black_search))
+            .child(text_block("common.line", line))
             .child(eval_graph(game, &self.names, 160.))
             .child(
                 div()

@@ -65,7 +65,7 @@ impl SoundProfile {
 impl DisplayName for SoundProfile {
     fn name(&self) -> &'static str {
         match self {
-            Self::Classic => "Classic",
+            Self::Classic => "common.classic",
             Self::Wood => "Wood",
             Self::Futuristic => "Futuristic",
             Self::Nes => "NES",

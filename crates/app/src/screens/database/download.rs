@@ -26,7 +26,8 @@ impl DatabaseScreen {
         };
         let user = self.download_user.read(cx).value().trim().to_owned();
         if user.is_empty() {
-            self.download_error = Some(ui::i18n::t("Type a username first.").to_owned());
+            self.download_error =
+                Some(ui::i18n::t("database.download.type_username_first").to_owned());
             cx.notify();
             return;
         }
@@ -88,7 +89,7 @@ impl DatabaseScreen {
             .iter()
             .find(|entry| entry.path == database)
             .map_or_else(
-                || SharedString::from(ui::i18n::t("My games")),
+                || SharedString::from(ui::i18n::t("common.my_games")),
                 |entry| entry.name.clone(),
             );
         let request = DownloadRequest {
@@ -207,7 +208,7 @@ impl DatabaseScreen {
                             model.save_config(cx);
                         });
                         let mut text = ui::i18n::tf(
-                            "Downloaded {} new games ({} already in {})",
+                            "database.download.downloaded_new_games_already",
                             &[
                                 &format_count(summary.games),
                                 &format_count(summary.duplicates),
@@ -215,7 +216,7 @@ impl DatabaseScreen {
                             ],
                         );
                         if summary.cancelled {
-                            text = format!("{} {text}", ui::i18n::t("Download cancelled."));
+                            text = format!("{} {text}", ui::i18n::t("common.download_cancelled"));
                         }
                         Some(text)
                     }
@@ -233,7 +234,7 @@ impl DatabaseScreen {
                         if outcome.is_ok() {
                             model.toast_with_action(
                                 message,
-                                "Show games",
+                                "database.download.show_games",
                                 move |window, cx| {
                                     let database = database.clone();
                                     let _ = screen.update(cx, |screen, cx| {
@@ -298,9 +299,12 @@ impl DatabaseScreen {
             .child(
                 h_flex()
                     .gap(px(14.))
-                    .child(ui::widgets::figure("Games", format_count(running.games)))
                     .child(ui::widgets::figure(
-                        "Already stored",
+                        "common.games",
+                        format_count(running.games),
+                    ))
+                    .child(ui::widgets::figure(
+                        "database.download.already_stored",
                         format_count(running.duplicates),
                     )),
             )
@@ -308,7 +312,7 @@ impl DatabaseScreen {
             .child(div().text_as(13., T.fg).child(status))
             .children(running.months.map(|(done, total)| {
                 div().text_as(13., T.muted).child(ui::i18n::tf(
-                    "{} of {} months",
+                    "database.download.months",
                     &[&done.to_string(), &total.to_string()],
                 ))
             }))
@@ -323,7 +327,7 @@ impl DatabaseScreen {
         let this = cx.entity();
         let text = format!("{}: {}", running.user, running.status());
         let counts = ui::i18n::tf(
-            "{} new games, {} already stored",
+            "database.download.new_games_already_stored",
             &[
                 &format_count(running.games),
                 &format_count(running.duplicates),
@@ -350,7 +354,7 @@ impl DatabaseScreen {
                                     .child(mono(counts).text_as(12., T.fg_2)),
                             )
                             .child(
-                                btn("cancel-download", ui::i18n::t("Cancel"))
+                                btn("cancel-download", ui::i18n::t("common.cancel"))
                                     .compact()
                                     .disabled(running.control.is_cancelled())
                                     .on_click(this.listen(move |screen, _, cx| {

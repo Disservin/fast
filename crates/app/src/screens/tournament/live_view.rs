@@ -109,7 +109,11 @@ pub(super) fn player_row(game: &LiveGame, white: bool, names: &[String], to_move
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(SharedString::from(label)),
         )
-        .children(to_move.then(|| div().text_as(11., T.live_fg).child(ui::i18n::t("to move"))))
+        .children(to_move.then(|| {
+            div()
+                .text_as(11., T.live_fg)
+                .child(ui::i18n::t("tournament.live_view.move"))
+        }))
         .child(
             div()
                 .px(px(8.))
@@ -235,7 +239,7 @@ pub(crate) fn eval_graph(game: &LiveGame, names: &[String], height: f32) -> Div 
         height: Some(height),
         on_scrub: std::rc::Rc::new(|_, _, _| {}),
         empty: "No evaluations yet. Each engine's score appears after its move.",
-        name: "Evaluation graph",
+        name: "common.evaluation_graph",
         sides: None,
         marks: Vec::new(),
         x_ticks: Vec::new(),
@@ -247,7 +251,7 @@ pub(crate) fn eval_graph(game: &LiveGame, names: &[String], height: f32) -> Div 
                 .justify_between()
                 .items_center()
                 .gap(px(10.))
-                .child(section_label("Eval"))
+                .child(section_label("common.eval"))
                 .child(legend),
         )
         .child(graph)
@@ -309,15 +313,15 @@ pub(crate) fn search_stats(search: &Search) -> Div {
     h_flex()
         .gap(px(12.))
         .child(column(
-            "Eval",
+            "common.eval",
             search.score.map_or_else(dash, Score::format),
         ))
         .child(column(
-            "Depth",
+            "common.depth",
             search.depth.map_or_else(dash, |depth| depth.to_string()),
         ))
         .child(column(
-            "Nodes",
+            "common.nodes",
             search.nodes.map_or_else(dash, engine::format_nodes),
         ))
 }

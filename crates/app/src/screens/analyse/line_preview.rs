@@ -30,7 +30,9 @@ impl AnalyseScreen {
                                 // As tall as one line of moves, so the panel keeps its
                                 // height while a new position waits for lines.
                                 .line_height(px(26.))
-                                .child(ui::i18n::t("Select a row to see its engine line")),
+                                .child(ui::i18n::t(
+                                    "analyse.line_preview.select_row_see_engine_line",
+                                )),
                         )
                     })
                     .children(pv),
@@ -47,27 +49,27 @@ impl AnalyseScreen {
             .gap(px(6.))
             .flex_wrap()
             .child(
-                btn("play-line", "Play on board")
+                btn("play-line", "analyse.line_preview.play_board")
                     .compact()
                     .pad(9.)
                     .disabled(!has_row)
-                    .tooltip(ui::i18n::t("Play line on board"))
+                    .tooltip(ui::i18n::t("analyse.line_preview.play_line_board"))
                     .on_click(this.listen(move |screen, window, cx| screen.play_line(window, cx))),
             )
             .child(
-                btn("add-variation", "Add variation")
+                btn("add-variation", "analyse.line_preview.add_variation")
                     .compact()
                     .pad(9.)
                     .disabled(!has_row)
-                    .tooltip(ui::i18n::t("Add as variation"))
+                    .tooltip(ui::i18n::t("analyse.line_preview.add_as_variation"))
                     .on_click(this.listen(move |screen, _, cx| screen.add_variation(cx))),
             )
             .child(
-                btn("add-rep", "To repertoire")
+                btn("add-rep", "analyse.line_preview.repertoire")
                     .compact()
                     .pad(9.)
                     .disabled(!has_row)
-                    .tooltip(ui::i18n::t("Add to repertoire"))
+                    .tooltip(ui::i18n::t("analyse.add_repertoire"))
                     .on_click(this.listen(move |screen, _, cx| screen.add_to_repertoire(cx))),
             )
             .child(
@@ -76,7 +78,7 @@ impl AnalyseScreen {
                     .w(28.)
                     .pad(0.)
                     .disabled(!has_row)
-                    .tooltip(ui::i18n::t("Copy line"))
+                    .tooltip(ui::i18n::t("analyse.line_preview.copy_line"))
                     .on_click(this.listen(move |screen, _, cx| screen.copy_pv(cx))),
             )
     }

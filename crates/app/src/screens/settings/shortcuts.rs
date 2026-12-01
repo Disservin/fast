@@ -5,69 +5,75 @@ use super::*;
 /// The rebindable actions with their labels, grouped as Settings shows them.
 pub(super) const SHORTCUT_GROUPS: [(&str, &[(&str, &str)]); 5] = [
     (
-        "Navigation",
+        "settings.shortcuts.navigation",
         &[
-            ("prev_move", "Previous move"),
-            ("next_move", "Next move"),
-            ("first_move", "Start of game"),
-            ("last_move", "End of line"),
-            ("flip_board", "Flip board"),
+            ("prev_move", "common.previous_move"),
+            ("next_move", "common.next_move"),
+            ("first_move", "common.start_game"),
+            ("last_move", "common.end_line"),
+            ("flip_board", "common.flip_board"),
         ],
     ),
     (
-        "Game",
+        "common.game",
         &[
-            ("new_game", "New game"),
-            ("new_chess960", "New Chess960 game"),
-            ("open_game", "Open PGN or FEN"),
-            ("save_game", "Save to My games"),
-            ("save_pgn_as", "Save as PGN"),
-            ("paste_game", "Paste FEN or PGN"),
-            ("copy_fen", "Copy FEN"),
-            ("copy_pgn", "Copy PGN"),
+            ("new_game", "common.new_game"),
+            ("new_chess960", "common.new_chess960_game"),
+            ("open_game", "settings.shortcuts.open_pgn_fen"),
+            ("save_game", "common.save_my_games"),
+            ("save_pgn_as", "settings.shortcuts.save_pgn"),
+            ("paste_game", "common.paste_fen_pgn"),
+            ("copy_fen", "common.copy_fen"),
+            ("copy_pgn", "common.copy_pgn"),
         ],
     ),
     (
-        "Engine",
+        "common.engine",
         &[
-            ("toggle_engine", "Engine on / off"),
-            ("pause_engine", "Pause / resume"),
-            ("analyse_backward", "Analyse game backwards"),
-            ("more_lines", "More lines (MultiPV)"),
-            ("fewer_lines", "Fewer lines (MultiPV)"),
-            ("engine_output", "Engine output window"),
+            ("toggle_engine", "common.engine_off"),
+            ("pause_engine", "common.pause_resume"),
+            ("analyse_backward", "common.analyse_game_backwards"),
+            ("more_lines", "settings.shortcuts.more_lines_multipv"),
+            ("fewer_lines", "settings.shortcuts.fewer_lines_multipv"),
+            ("engine_output", "common.engine_output_window"),
         ],
     ),
     (
-        "Analysis display",
+        "settings.shortcuts.analysis_display",
         &[
-            ("all_moves", "All moves"),
-            ("quality_arrows", "Quality arrows"),
-            ("sort_lines", "Sort by eval / depth"),
-            ("next_explorer_db", "Next opening-tree database"),
-            ("next_graph", "Next graph"),
-            ("scoresheet_style", "Table / inline scoresheet"),
+            ("all_moves", "common.all_moves"),
+            ("quality_arrows", "common.quality_arrows"),
+            ("sort_lines", "settings.shortcuts.sort_eval_depth"),
+            (
+                "next_explorer_db",
+                "settings.shortcuts.next_opening_tree_database",
+            ),
+            ("next_graph", "settings.shortcuts.next_graph"),
+            (
+                "scoresheet_style",
+                "settings.shortcuts.table_inline_scoresheet",
+            ),
         ],
     ),
     (
-        "Window",
+        "common.window",
         &[
-            ("new_tab", "New tab"),
-            ("close_tab", "Close tab"),
-            ("reopen_tab", "Reopen closed tab"),
-            ("next_tab", "Next tab"),
-            ("prev_tab", "Previous tab"),
-            ("next_tab_alt", "Next tab, second key"),
-            ("prev_tab_alt", "Previous tab, second key"),
-            ("tab_back", "Go back"),
-            ("tab_forward", "Go forward"),
-            ("search", "Search"),
-            ("show_analyse", "Analyse"),
-            ("show_database", "Database"),
-            ("show_train", "Train"),
-            ("show_play", "Play"),
-            ("show_settings", "Settings"),
-            ("quit", "Quit"),
+            ("new_tab", "common.new_tab"),
+            ("close_tab", "common.close_tab"),
+            ("reopen_tab", "common.reopen_closed_tab"),
+            ("next_tab", "common.next_tab"),
+            ("prev_tab", "common.previous_tab"),
+            ("next_tab_alt", "settings.shortcuts.next_tab_second_key"),
+            ("prev_tab_alt", "settings.shortcuts.previous_tab_second_key"),
+            ("tab_back", "common.go_back"),
+            ("tab_forward", "common.go_forward"),
+            ("search", "settings.shortcuts.search"),
+            ("show_analyse", "common.analyse"),
+            ("show_database", "common.database"),
+            ("show_train", "common.train"),
+            ("show_play", "common.play"),
+            ("show_settings", "common.settings"),
+            ("quit", "common.quit"),
         ],
     ),
 ];
@@ -234,10 +240,13 @@ impl SettingsScreen {
         let mut page = v_flex().gap(px(16.)).child(
             h_flex()
                 .justify_between()
-                .child(page_title(ui::i18n::t("Keyboard shortcuts")))
+                .child(page_title(ui::i18n::t("settings.keyboard_shortcuts")))
                 .child(
-                    btn("reset-shortcuts", ui::i18n::t("Reset all"))
-                        .on_click(this.listen(move |screen, _, cx| screen.reset_all_shortcuts(cx))),
+                    btn(
+                        "reset-shortcuts",
+                        ui::i18n::t("settings.shortcuts.reset_all"),
+                    )
+                    .on_click(this.listen(move |screen, _, cx| screen.reset_all_shortcuts(cx))),
                 ),
         );
         let mut index = 0usize;
@@ -269,25 +278,30 @@ impl SettingsScreen {
                             h_flex()
                                 .gap(px(8.))
                                 .child(if capturing {
-                                    div()
-                                        .text_as(13., T.warn)
-                                        .child(ui::i18n::t("Press a key… (Esc cancels)"))
+                                    div().text_as(13., T.warn).child(ui::i18n::t(
+                                        "settings.shortcuts.press_key_esc_cancels",
+                                    ))
                                 } else if current.is_empty() {
-                                    div().text_as(13., T.muted).child(ui::i18n::t("None"))
+                                    div()
+                                        .text_as(13., T.muted)
+                                        .child(ui::i18n::t("common.none"))
                                 } else {
                                     keycaps(Some(&current))
                                 })
-                                .child(btn(("rebind", index), "Change").h(28.).pad(10.).on_click(
-                                    move |window, cx| {
-                                        capture_focus.focus(window, cx);
-                                        change_this.update(cx, |screen, cx| {
-                                            screen.capturing = Some(action);
-                                            cx.notify();
-                                        });
-                                    },
-                                ))
                                 .child(
-                                    btn(("clear-shortcut", index), "Clear")
+                                    btn(("rebind", index), "settings.shortcuts.change")
+                                        .h(28.)
+                                        .pad(10.)
+                                        .on_click(move |window, cx| {
+                                            capture_focus.focus(window, cx);
+                                            change_this.update(cx, |screen, cx| {
+                                                screen.capturing = Some(action);
+                                                cx.notify();
+                                            });
+                                        }),
+                                )
+                                .child(
+                                    btn(("clear-shortcut", index), "common.clear")
                                         .h(28.)
                                         .pad(10.)
                                         .disabled(current.is_empty())
@@ -296,12 +310,12 @@ impl SettingsScreen {
                                         })),
                                 )
                                 .child(
-                                    btn(("reset-shortcut", index), "Reset")
+                                    btn(("reset-shortcut", index), "common.reset")
                                         .h(28.)
                                         .pad(10.)
                                         .disabled(current == default)
                                         .tooltip(if default.is_empty() {
-                                            ui::i18n::t("No default").to_owned()
+                                            ui::i18n::t("settings.shortcuts.no_default").to_owned()
                                         } else {
                                             format!("Default: {default}")
                                         })
@@ -343,6 +357,6 @@ mod tests {
                 "{action}"
             );
         }
-        assert_eq!(shortcut_label("flip_board"), "Flip board");
+        assert_eq!(shortcut_label("flip_board"), "common.flip_board");
     }
 }

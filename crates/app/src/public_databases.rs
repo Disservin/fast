@@ -56,18 +56,12 @@ impl Catalog {
     /// What the games are, in one short sentence.
     pub fn description(self) -> &'static str {
         match self {
-            Catalog::Twic => {
-                "Weekly over-the-board games from recent events. Free for personal use."
-            }
-            Catalog::LichessElite => {
-                "Monthly Lichess games by players rated 2400+ against 2200+, without bullet."
-            }
-            Catalog::LichessBroadcasts => {
-                "Monthly over-the-board games relayed on Lichess, from club events to world championships."
-            }
-            Catalog::PgnMentor => "Games of one player, opening or event.",
-            Catalog::Tcec => "Every game of the Top Chess Engine Championship.",
-            Catalog::Ccrl => "Monthly engine games from the CCRL 40/15 rating list.",
+            Catalog::Twic => "app.public_databases.weekly_over_board_games_recent",
+            Catalog::LichessElite => "app.public_databases.monthly_lichess_games_players_rated",
+            Catalog::LichessBroadcasts => "app.public_databases.monthly_over_board_games_relayed",
+            Catalog::PgnMentor => "app.public_databases.games_one_player_opening_event",
+            Catalog::Tcec => "app.public_databases.every_game_top_chess_engine",
+            Catalog::Ccrl => "app.public_databases.monthly_engine_games_ccrl_40",
         }
     }
 

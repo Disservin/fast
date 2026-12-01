@@ -222,11 +222,17 @@ impl TournamentScreen {
                     .text_size(px(12.5))
                     .child(Textarea::new(&self.paste).appearance(false).h(px(300.))),
             )
-            .child(btn("tournament-load-config", "Load config file…").on_click(
-                load.listen(move |screen, window, cx| screen.load_config_file(window, cx)),
-            ))
+            .child(
+                btn(
+                    "tournament-load-config",
+                    "tournament.setup.load_config_file",
+                )
+                .on_click(
+                    load.listen(move |screen, window, cx| screen.load_config_file(window, cx)),
+                ),
+            )
             .child(field(
-                "Run a command line in folder (for its relative paths)",
+                "tournament.setup.run_command_line_folder_relative",
                 h_flex()
                     .gap(px(6.))
                     .child(div().flex_1().min_w_0().child(text_input(&self.paste_dir)))
@@ -234,7 +240,7 @@ impl TournamentScreen {
                         "tournament-run-folder",
                         &self.model,
                         &self.paste_dir,
-                        "Run a command line in folder (for its relative paths)",
+                        "tournament.setup.run_command_line_folder_relative",
                         true,
                     )),
             ))
@@ -255,7 +261,7 @@ impl TournamentScreen {
         }
         let mut list = v_flex()
             .gap(px(6.))
-            .child(section_label("Earlier tournaments"));
+            .child(section_label("tournament.setup.earlier_tournaments"));
         for (index, saved) in rows.into_iter().enumerate() {
             let this = cx.entity();
             let (dir, config) = (saved.dir.clone(), saved.config.clone());
@@ -294,7 +300,7 @@ impl TournamentScreen {
                             ),
                     )
                     .child(
-                        btn(("tournament-continue", index), "Continue")
+                        btn(("tournament-continue", index), "tournament.continue")
                             .disabled(busy)
                             .on_click(move |_, cx| {
                                 let (dir, config) = (dir.clone(), config.clone());
@@ -353,7 +359,7 @@ impl TournamentScreen {
                     .map(|error| div().text_as(13., T.warn).child(error)),
             )
             .child(
-                btn("tournament-start", "Start tournament")
+                btn("tournament-start", "tournament.setup.start_tournament")
                     .primary()
                     .full()
                     .h(38.)
@@ -365,7 +371,7 @@ impl TournamentScreen {
             );
         ui::widgets::dialog(
             "tournament-setup",
-            "New tournament",
+            "tournament.new_tournament",
             dialog_width,
             body,
             move |cx| close.update(cx, |screen, cx| screen.close_setup(cx)),

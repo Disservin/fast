@@ -87,17 +87,17 @@ impl SettingsPage {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::General => ui::i18n::t("General"),
-            Self::Board => ui::i18n::t("Board & pieces"),
-            Self::Engines => ui::i18n::t("Engines"),
-            Self::Analysis => ui::i18n::t("Analysis"),
-            Self::Databases => ui::i18n::t("Databases"),
-            Self::Shortcuts => ui::i18n::t("Keyboard shortcuts"),
-            Self::Accounts => ui::i18n::t("Accounts"),
-            Self::Data => ui::i18n::t("Data"),
-            Self::Licenses => ui::i18n::t("Licenses"),
-            Self::Thanks => ui::i18n::t("Thanks"),
-            Self::Changelog => ui::i18n::t("Changelog"),
+            Self::General => ui::i18n::t("settings.general"),
+            Self::Board => ui::i18n::t("settings.board_pieces"),
+            Self::Engines => ui::i18n::t("common.engines"),
+            Self::Analysis => ui::i18n::t("settings.analysis_title"),
+            Self::Databases => ui::i18n::t("common.databases"),
+            Self::Shortcuts => ui::i18n::t("settings.keyboard_shortcuts"),
+            Self::Accounts => ui::i18n::t("settings.accounts"),
+            Self::Data => ui::i18n::t("settings.data_title"),
+            Self::Licenses => ui::i18n::t("settings.licenses"),
+            Self::Thanks => ui::i18n::t("settings.thanks"),
+            Self::Changelog => ui::i18n::t("settings.changelog"),
         }
     }
 }
@@ -195,23 +195,23 @@ impl SettingsScreen {
                 .default_value(current_ms as f32)
         });
         let name = model.read(cx).config.player_name.clone();
-        let player_name = new_input(name, ui::i18n::t("Your name in game headers"), window, cx);
+        let player_name = new_input(name, ui::i18n::t("settings.name_game_headers"), window, cx);
         let player_aliases = new_input(
             model.read(cx).config.player_aliases.join("; "),
-            ui::i18n::t("Separate names with semicolons"),
+            ui::i18n::t("settings.separate_names_semicolons"),
             window,
             cx,
         );
-        let new_tag = new_input("", "New tag", window, cx);
+        let new_tag = new_input("", "settings.new_tag", window, cx);
         let nodes = model.read(cx).config.backward_nodes;
         let backward_nodes = new_input(nodes.to_string(), "e.g. 500000 or 500k", window, cx);
         let path_input = cx.new(|cx| InputState::new(window, cx));
         let name_input = cx.new(|cx| InputState::new(window, cx));
         let profile_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(ui::i18n::t("Profile name, e.g. BT2"))
+            InputState::new(window, cx).placeholder(ui::i18n::t("settings.profile_name_e_g_bt2"))
         });
         let license_filter = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(ui::i18n::t("Filter by name or licence"))
+            InputState::new(window, cx).placeholder(ui::i18n::t("settings.filter_name_licence"))
         });
         let subscriptions = vec![
             cx.subscribe(
@@ -424,7 +424,7 @@ impl SettingsScreen {
                 div()
                     .px(px(12.))
                     .mb(px(14.))
-                    .child(section_label("Settings")),
+                    .child(section_label("common.settings")),
             )
             .child(nav)
     }

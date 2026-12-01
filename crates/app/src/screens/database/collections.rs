@@ -89,7 +89,7 @@ impl DatabaseScreen {
     ) {
         let rename = name.trim().is_empty();
         let name = if rename {
-            ui::i18n::t("New database").to_owned()
+            ui::i18n::t("database.collections.new_database").to_owned()
         } else {
             name.trim().to_owned()
         };
@@ -134,7 +134,10 @@ impl DatabaseScreen {
                     }
                 }
                 Err(err) => this.model.toast(
-                    format!("{}: {err}", ui::i18n::t("Could not create the database")),
+                    format!(
+                        "{}: {err}",
+                        ui::i18n::t("database.collections.could_not_create_database")
+                    ),
                     cx,
                 ),
             });
@@ -149,7 +152,7 @@ impl DatabaseScreen {
         let Some(entry) = model.databases.iter().find(|entry| entry.path == path) else {
             return;
         };
-        let name = format!("{} {}", entry.name, ui::i18n::t("copy"));
+        let name = format!("{} {}", entry.name, ui::i18n::t("common.copy_lowercase"));
         let dir = model.paths.databases_dir();
         let stem = path
             .file_stem()
@@ -290,7 +293,7 @@ impl DatabaseScreen {
             .py(px(10.))
             .bg(rgb(T.surface))
             .border_b_as(T.border)
-            .child(section_label("Database"))
+            .child(section_label("common.database"))
             .child(
                 div()
                     .w(px(280.))
@@ -314,8 +317,12 @@ impl DatabaseScreen {
                                 gpui_component::select::Select::new(&self.collection_picker)
                                     .h(px(34.))
                                     .text_size(px(13.5))
-                                    .placeholder(ui::i18n::t("Choose database"))
-                                    .search_placeholder(ui::i18n::t("Search databases")),
+                                    .placeholder(ui::i18n::t(
+                                        "database.collections.choose_database",
+                                    ))
+                                    .search_placeholder(ui::i18n::t(
+                                        "database.collections.search_databases",
+                                    )),
                             )
                             .into_any_element()
                     }),
@@ -323,14 +330,14 @@ impl DatabaseScreen {
             .child(
                 mono(self.db_snapshot.as_ref().map_or_else(
                     || "—".to_owned(),
-                    |entry| ui::i18n::tf("{} games", &[&format_count(entry.games)]),
+                    |entry| ui::i18n::tf("common.games_count", &[&format_count(entry.games)]),
                 ))
                 .text_as(13., T.muted)
                 .whitespace_nowrap(),
             )
             .child(div().flex_1())
             .child({
-                btn("add-database", "Add database")
+                btn("add-database", "database.add_database")
                     .compact()
                     .primary()
                     .disabled(busy && self.collection_control.is_none())
@@ -339,7 +346,7 @@ impl DatabaseScreen {
                     )
             })
             .child({
-                btn("manage-database", "Manage")
+                btn("manage-database", "database.collections.manage")
                     .compact()
                     .disabled(self.selected_db.is_none() || busy)
                     .on_click(
@@ -372,11 +379,9 @@ impl DatabaseScreen {
                     .py(px(14.))
                     .gap(px(4.))
                     .child(div().text_size(px(14.)).child(question))
-                    .child(
-                        div()
-                            .text_as(13., T.muted)
-                            .child(ui::i18n::t("Their reviews go too. This cannot be undone.")),
-                    ),
+                    .child(div().text_as(13., T.muted).child(ui::i18n::t(
+                        "database.collections.their_reviews_go_too_cannot",
+                    ))),
             )
             .child(
                 h_flex()
@@ -385,22 +390,24 @@ impl DatabaseScreen {
                     .px(px(16.))
                     .py(px(12.))
                     .border_t_as(T.border)
-                    .child(btn("delete-cancel", "Cancel").on_click(cancel.listen(
-                        move |screen, _, cx| {
-                            screen.confirm_delete = None;
-                            cx.notify();
-                        },
-                    )))
-                    .child(btn("delete-confirm", "Delete").primary().on_click(
+                    .child(
+                        btn("delete-cancel", "common.cancel").on_click(cancel.listen(
+                            move |screen, _, cx| {
+                                screen.confirm_delete = None;
+                                cx.notify();
+                            },
+                        )),
+                    )
+                    .child(btn("delete-confirm", "common.delete").primary().on_click(
                         confirm.listen(move |screen, _, cx| screen.delete_confirmed(cx)),
                     )),
             );
         Some(dialog(
             "confirm-delete",
             if ids.len() == 1 {
-                "Delete game"
+                "database.collections.delete_game"
             } else {
-                "Delete games"
+                "database.collections.delete_games"
             },
             420.,
             body.into_any_element(),

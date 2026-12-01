@@ -60,7 +60,7 @@ impl TrainScreen {
     pub(super) fn find_gaps(&mut self, cx: &mut Context<Self>) {
         let gaps = self.model.read(cx).repertoire.gaps();
         let text = match gaps.first() {
-            None => ui::i18n::t("No gaps: every line ends on an answered move.").to_owned(),
+            None => ui::i18n::t("train.lines.no_gaps_every_line_ends").to_owned(),
             Some(first) => format!(
                 "{} positions need an answer, for example after {}.",
                 gaps.len(),
@@ -78,7 +78,7 @@ impl TrainScreen {
         let this = cx.entity().downgrade();
         pick_path(
             self.model.clone(),
-            "Add lines from PGN",
+            "train.lines.add_lines_pgn",
             None,
             cx,
             move |path, cx| {
@@ -147,7 +147,7 @@ impl TrainScreen {
             let path = &self.current().unwrap().path;
             list = list.child(
                 mono(if path.is_empty() {
-                    ui::i18n::t("Starting position").to_owned()
+                    ui::i18n::t("common.starting_position").to_owned()
                 } else {
                     format_pv(0, path)
                 })
@@ -162,10 +162,10 @@ impl TrainScreen {
                     && row.status == RepStatus::Due
             });
             let (tag, color) = match row.status {
-                RepStatus::Known => ("Known", T.good),
-                RepStatus::Learning => ("Learning", T.fg_2),
-                RepStatus::Due => ("Due", T.warn),
-                RepStatus::New => ("New", T.muted),
+                RepStatus::Known => ("train.lines.known", T.good),
+                RepStatus::Learning => ("train.lines.learning", T.fg_2),
+                RepStatus::Due => ("train.lines.due", T.warn),
+                RepStatus::New => ("train.lines.new", T.muted),
             };
             list = list.child(
                 h_flex()
@@ -195,7 +195,7 @@ impl TrainScreen {
                             .text_size(px(12.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(color))
-                            .child(tag),
+                            .child(ui::i18n::t(tag)),
                     ),
             );
         }
@@ -219,7 +219,7 @@ impl TrainScreen {
                     .px(px(18.))
                     .pt(px(16.))
                     .pb(px(10.))
-                    .child(section_label("Repertoire").mb(px(9.)))
+                    .child(section_label("common.repertoire").mb(px(9.)))
                     .child(
                         h_flex()
                             .justify_between()
@@ -271,8 +271,8 @@ impl TrainScreen {
                         h_flex()
                             .px(px(18.))
                             .gap(px(6.))
-                            .child(btn("add-line", "Add line").compact().on_click(this.listen(
-                                move |screen, window, cx| {
+                            .child(btn("add-line", "train.add_line").compact().on_click(
+                                this.listen(move |screen, window, cx| {
                                     screen.adding = !screen.adding;
                                     if screen.adding {
                                         screen.add_line.update(cx, |input, cx| {
@@ -280,14 +280,16 @@ impl TrainScreen {
                                         });
                                     }
                                     cx.notify();
-                                },
-                            )))
+                                }),
+                            ))
                             .child(
-                                btn("find-gaps", "Find gaps").compact().on_click(
-                                    this.listen(move |screen, _, cx| screen.find_gaps(cx)),
-                                ),
+                                btn("find-gaps", "train.lines.find_gaps")
+                                    .compact()
+                                    .on_click(
+                                        this.listen(move |screen, _, cx| screen.find_gaps(cx)),
+                                    ),
                             )
-                            .child(btn("import-pgn", "Import PGN").compact().on_click(
+                            .child(btn("import-pgn", "common.import_pgn").compact().on_click(
                                 move |window, cx| {
                                     import_this
                                         .update(cx, |screen, cx| screen.prompt_open(window, cx));

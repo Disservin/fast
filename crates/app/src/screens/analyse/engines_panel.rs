@@ -28,7 +28,7 @@ impl AnalyseScreen {
         if engines.is_empty() {
             return body
                 .child(ui::widgets::note(
-                    "No engines yet. Use + to add a UCI engine executable.",
+                    "analyse.engines_panel.no_engines_yet_use_add",
                 ))
                 .into_any_element();
         }
@@ -96,14 +96,14 @@ impl AnalyseScreen {
             .gap(px(4.))
             .border_b_as(T.border)
             .child(self.pane_grip(crate::config::AnalysePane::Engines, cx))
-            .child(section_label("Engines"))
+            .child(section_label("common.engines"))
             .child(div().flex_1())
             .child(
                 icon_btn("analyse-add-engine", "icons/plus.svg")
                     .mini()
                     .w(24.)
                     .pad(0.)
-                    .tooltip("Add engine")
+                    .tooltip("common.add_engine")
                     .on_click(move |_, cx| {
                         if let Some(workspace) = workspace.upgrade() {
                             let settings = workspace.read(cx).settings.clone();
@@ -112,7 +112,7 @@ impl AnalyseScreen {
                     }),
             )
             .child(
-                btn("online-toggle", "Online")
+                btn("online-toggle", "analyse.engines_panel.online")
                     .mini()
                     .icon("icons/cloud.svg")
                     .selected(self.online.open)
@@ -123,11 +123,11 @@ impl AnalyseScreen {
                     .on_click(this.listen(move |screen, _, cx| screen.toggle_online(cx))),
             )
             .child(
-                btn("log-toggle", "Log")
+                btn("log-toggle", "common.log")
                     .mini()
                     .icon("icons/terminal.svg")
                     .selected(self.log_panel_open)
-                    .tooltip("What the engines send and receive")
+                    .tooltip("analyse.engines_panel.what_engines_send_receive")
                     .on_click(this.listen(move |screen, _, cx| {
                         screen.log_panel_open = !screen.log_panel_open;
                         cx.notify();
@@ -139,7 +139,7 @@ impl AnalyseScreen {
                     .w(24.)
                     .pad(0.)
                     .selected(self.engine_settings_open)
-                    .tooltip("Lines, search limit, threads and hash")
+                    .tooltip("analyse.engines_panel.lines_search_limit_threads_hash")
                     .on_click(this.listen(move |screen, _, cx| {
                         screen.engine_settings_open = !screen.engine_settings_open;
                         cx.notify();
@@ -158,9 +158,9 @@ impl AnalyseScreen {
                 .w(24.)
                 .pad(0.)
                 .tooltip(if running {
-                    "Pause all engines"
+                    "analyse.engines_panel.pause_all_engines"
                 } else {
-                    "Start all engines"
+                    "analyse.engines_panel.start_all_engines"
                 })
                 .on_click(this.listen(move |screen, _, cx| {
                     if screen.live_on(cx) {
@@ -201,7 +201,7 @@ impl AnalyseScreen {
                     .py(px(8.))
                     .border_t_as(T.divider)
                     .child(
-                        btn("quality-arrows", "Quality arrows")
+                        btn("quality-arrows", "common.quality_arrows")
                             .compact()
                             .selected(quality_arrows)
                             .tooltip(
@@ -217,14 +217,19 @@ impl AnalyseScreen {
                     .child(div().flex_1())
                     .when_some(chosen_id.filter(|_| cached), |row, id| {
                         row.child(
-                            btn("replace-cached-analysis", "Replace cached analysis")
-                                .compact()
-                                .tooltip("Discard this saved result and run a fresh search")
-                                .on_click(this.listen(move |screen, _, cx| {
+                            btn(
+                                "replace-cached-analysis",
+                                "analyse.engines_panel.replace_cached_analysis",
+                            )
+                            .compact()
+                            .tooltip("analyse.engines_panel.discard_saved_result_run_fresh")
+                            .on_click(this.listen(
+                                move |screen, _, cx| {
                                     screen
                                         .live
                                         .update(cx, |live, cx| live.replace_cached(id, cx));
-                                })),
+                                },
+                            )),
                         )
                     }),
             )
@@ -240,14 +245,14 @@ impl AnalyseScreen {
                             .flex_1()
                             .min_w(px(90.))
                             .text_as(13., T.fg_2)
-                            .child(ui::i18n::t("Search limit")),
+                            .child(ui::i18n::t("common.search_limit")),
                     )
                     .child(self.limit_controls.clone())
                     .child(
-                        btn("infinite-search", "Infinite")
+                        btn("infinite-search", "analyse.infinite")
                             .compact()
                             .selected(infinite)
-                            .tooltip("Search until stopped, instead of up to the search limit")
+                            .tooltip("analyse.engines_panel.search_until_stopped_instead_up")
                             .on_click(this.listen(move |screen, _, cx| {
                                 screen.live.update(cx, |live, cx| live.toggle_infinite(cx));
                             })),
@@ -271,13 +276,13 @@ impl AnalyseScreen {
             .gap(px(8.))
             .bg(rgb(T.surface_2))
             .border_b_as(T.divider)
-            .child(caption(Some(COL_EVAL), "Eval"))
+            .child(caption(Some(COL_EVAL), "common.eval"))
             .when(self.show_wdl, |row| {
-                row.child(caption(Some(COL_WDL), "WDL"))
+                row.child(caption(Some(COL_WDL), "analyse.engines_panel.wdl"))
             })
-            .child(caption(None, "Line"))
+            .child(caption(None, "common.line"))
             .when(self.online.open, |row| {
-                row.child(caption(Some(COL_CLOUD), "Cloud"))
+                row.child(caption(Some(COL_CLOUD), "analyse.engines_panel.cloud"))
             })
             .child(div().col_w(COL_ADD))
     }
@@ -308,13 +313,13 @@ impl AnalyseScreen {
                 .iter()
                 .any(|option| option.name == "UCI_Chess960");
         let summary: Vec<String> = if !config.use_analysis {
-            vec![ui::i18n::t("off").to_owned()]
+            vec![ui::i18n::t("analyse.engines_panel.off").to_owned()]
         } else if unsupported {
-            vec![ui::i18n::t("No Chess960 support").to_owned()]
+            vec![ui::i18n::t("common.no_chess960_support").to_owned()]
         } else if stale {
-            vec![ui::i18n::t("stale").to_owned()]
+            vec![ui::i18n::t("analyse.engines_panel.stale").to_owned()]
         } else if cached {
-            vec![ui::i18n::t("cached").to_owned()]
+            vec![ui::i18n::t("analyse.engines_panel.cached").to_owned()]
         } else {
             stats.as_ref().map_or_else(
                 || vec!["—".to_owned()],
@@ -338,12 +343,16 @@ impl AnalyseScreen {
             ];
             if let Some(stats) = &stats {
                 if let Some(sel) = stats.seldepth {
-                    lines.push(format!("{} {}/{sel}", ui::i18n::t("Depth"), stats.depth));
+                    lines.push(format!(
+                        "{} {}/{sel}",
+                        ui::i18n::t("common.depth"),
+                        stats.depth
+                    ));
                 }
                 if let Some(hits) = stats.tbhits.filter(|hits| *hits > 0) {
                     lines.push(format!(
                         "{} {}",
-                        ui::i18n::t("Tablebase hits"),
+                        ui::i18n::t("common.tablebase_hits"),
                         engine::format_nodes(hits)
                     ));
                 }
@@ -421,7 +430,7 @@ impl AnalyseScreen {
                             .pad(0.)
                             .kind(ui::widgets::BtnKind::Ghost)
                             .selected(chosen)
-                            .tooltip("Lines, threads and hash for this engine")
+                            .tooltip("analyse.engines_panel.lines_threads_hash_engine")
                             .on_click(this.listen(move |screen, _, cx| {
                                 let open = !(screen.engine_settings_open
                                     && screen.panel_engine == Some(id));
@@ -480,7 +489,7 @@ impl AnalyseScreen {
                 .child(row().text_as(12., T.muted).child(ui::i18n::t(if searching {
                     "Waiting for engine lines…"
                 } else {
-                    "Stopped"
+                    "common.stopped"
                 })))
                 .children((1..reserved).map(|_| row()));
         }
@@ -577,9 +586,9 @@ impl AnalyseScreen {
                                 .when_some(wdl, |cell, [w, d, l]| {
                                     let text = SharedString::from(format!(
                                         "{} {w:.0}%, {} {d:.0}%, {} {l:.0}%",
-                                        ui::i18n::t("White wins"),
+                                        ui::i18n::t("analyse.engines_panel.white_wins"),
                                         ui::i18n::t("draw"),
-                                        ui::i18n::t("Black wins"),
+                                        ui::i18n::t("analyse.engines_panel.black_wins"),
                                     ));
                                     cell.tooltip(move |window, cx| {
                                         gpui_component::tooltip::Tooltip::new(text.clone())
@@ -615,7 +624,11 @@ impl AnalyseScreen {
                                 .w(20.)
                                 .pad(0.)
                                 .kind(ui::widgets::BtnKind::Ghost)
-                                .tooltip(ui::i18n::t(if expanded { "Collapse" } else { "Expand" }))
+                                .tooltip(ui::i18n::t(if expanded {
+                                    "analyse.engines_panel.collapse"
+                                } else {
+                                    "analyse.engines_panel.expand"
+                                }))
                                 .on_click(this.listen(
                                     move |screen, _, cx| {
                                         cx.stop_propagation();
@@ -652,10 +665,12 @@ impl AnalyseScreen {
                                     .w(24.)
                                     .pad(0.)
                                     .kind(ui::widgets::BtnKind::Ghost)
-                                    .tooltip("Add this line to the game")
+                                    .tooltip("analyse.engines_panel.add_line_game")
                                     .on_click(this.listen(move |screen, _, cx| {
                                         screen.add_line(&add);
-                                        screen.model.toast("Line added to the game", cx);
+                                        screen
+                                            .model
+                                            .toast("analyse.engines_panel.line_added_game", cx);
                                         cx.notify();
                                     })),
                             ),
@@ -678,7 +693,7 @@ impl AnalyseScreen {
                     .child(ui::i18n::t(if searching {
                         "Waiting for engine lines…"
                     } else {
-                        "Stopped"
+                        "common.stopped"
                     })),
             );
         }

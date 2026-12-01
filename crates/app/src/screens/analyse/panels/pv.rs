@@ -303,10 +303,10 @@ impl AnalyseScreen {
                         .mt(px(6.))
                         .gap(px(10.))
                         .child(div().flex_1().text_as(12., T.muted).child(ui::i18n::t(
-                            "Drag across moves to highlight. Ctrl+C copies, Esc returns.",
+                            "analyse.panels.drag_across_moves_highlight_ctrl",
                         )))
                         .child(
-                            btn("pv-back", "Back to game").compact().on_click(
+                            btn("pv-back", "common.back_game").compact().on_click(
                                 cx.entity()
                                     .listen(move |screen, _, cx| screen.exit_pv_preview(cx)),
                             ),
@@ -656,7 +656,7 @@ impl AnalyseScreen {
             },
         };
         cx.write_to_clipboard(ClipboardItem::new_string(text));
-        self.model.toast("Line copied.", cx);
+        self.model.toast("analyse.panels.line_copied", cx);
     }
 
     /// The kibitz engine's view of the previewed position, apart from the main analysis:
@@ -675,7 +675,7 @@ impl AnalyseScreen {
             .map(|line| format_pv(ply, &line.sans))
             .unwrap_or_else(|| {
                 if kibitz.running {
-                    ui::i18n::t("Searching…").to_owned()
+                    ui::i18n::t("common.searching").to_owned()
                 } else {
                     "—".to_owned()
                 }
@@ -686,15 +686,18 @@ impl AnalyseScreen {
                 .gap(px(14.))
                 .items_center()
                 .child(
-                    v_flex().flex_none().child(section_label("Kibitz")).child(
-                        div()
-                            .text_as(12., T.muted)
-                            .whitespace_nowrap()
-                            .child(kibitz.name.clone()),
-                    ),
+                    v_flex()
+                        .flex_none()
+                        .child(section_label("analyse.panels.kibitz"))
+                        .child(
+                            div()
+                                .text_as(12., T.muted)
+                                .whitespace_nowrap()
+                                .child(kibitz.name.clone()),
+                        ),
                 )
-                .child(ui::widgets::figure("Eval", score))
-                .child(ui::widgets::figure("Depth", depth))
+                .child(ui::widgets::figure("common.eval", score))
+                .child(ui::widgets::figure("common.depth", depth))
                 .child(
                     mono(best)
                         .flex_1()

@@ -192,7 +192,7 @@ impl AnalyseScreen {
             true
         } else if keystroke.key == "c" && keystroke.modifiers.secondary(cx) {
             cx.write_to_clipboard(ClipboardItem::new_string(selection.text(&self.log_lines)));
-            self.model.toast("Selection copied.", cx);
+            self.model.toast("analyse.panels.selection_copied", cx);
             true
         } else {
             false
@@ -216,17 +216,19 @@ impl AnalyseScreen {
             .gap(px(10.))
             .border_b_as(T.border)
             .child(self.pane_grip(crate::config::AnalysePane::Log, cx))
-            .child(section_label("Log"))
+            .child(section_label("common.log"))
             .child(self.render_log_engine_picker(cx))
             .when(holding, |row| {
-                row.child(div().text_as(12., T.warn).child(ui::i18n::t(
-                    "Held while selected. Ctrl+C copies, Esc releases.",
-                )))
+                row.child(
+                    div()
+                        .text_as(12., T.warn)
+                        .child(ui::i18n::t("analyse.panels.held_while_selected_ctrl_c")),
+                )
             })
             .child(div().flex_1())
             .child(
                 div().col_w(64.).child(
-                    check("log-info", self.log_show_info, "Info")
+                    check("log-info", self.log_show_info, "analyse.panels.info")
                         .text(13.)
                         .on_change(this.listen_with(move |screen, value, _, cx| {
                             screen.log_selection = None;
@@ -237,7 +239,7 @@ impl AnalyseScreen {
             )
             .child(
                 div().col_w(80.).child(
-                    check("log-follow", self.log_follow, "Follow")
+                    check("log-follow", self.log_follow, "common.follow")
                         .text(13.)
                         .on_change(this.listen_with(move |screen, value, _, cx| {
                             screen.log_follow = value;
@@ -246,14 +248,15 @@ impl AnalyseScreen {
                 ),
             )
             .child(
-                btn("log-copy", ui::i18n::t("Copy"))
+                btn("log-copy", ui::i18n::t("common.copy"))
                     .compact()
                     .on_click(this.listen(move |screen, _, cx| {
                         // The selection if there is one, else the whole log.
                         let (text, message) = match screen.log_selection {
-                            Some(selection) => {
-                                (selection.text(&screen.log_lines), "Selection copied.")
-                            }
+                            Some(selection) => (
+                                selection.text(&screen.log_lines),
+                                "analyse.panels.selection_copied",
+                            ),
                             None => (
                                 screen
                                     .log_lines
@@ -261,7 +264,7 @@ impl AnalyseScreen {
                                     .map(|line| line.text.as_str())
                                     .collect::<Vec<_>>()
                                     .join("\n"),
-                                "Log copied.",
+                                "analyse.panels.log_copied",
                             ),
                         };
                         cx.write_to_clipboard(ClipboardItem::new_string(text));
@@ -269,11 +272,9 @@ impl AnalyseScreen {
                     })),
             )
             .child(
-                btn("log-window", ui::i18n::t("Window"))
+                btn("log-window", ui::i18n::t("common.window"))
                     .compact()
-                    .tooltip(ui::i18n::t(
-                        "Follow this engine's raw output in its own window",
-                    ))
+                    .tooltip(ui::i18n::t("common.follow_engines_raw_output_own"))
                     .on_click({
                         let this = cx.entity();
                         this.listen(move |screen, _, cx| match screen.log_engine_config(cx) {
@@ -285,7 +286,7 @@ impl AnalyseScreen {
                     }),
             )
             .child(
-                btn("log-clear", ui::i18n::t("Clear"))
+                btn("log-clear", ui::i18n::t("common.clear"))
                     .compact()
                     .on_click(this.listen(move |screen, _, cx| {
                         screen.log_selection = None;
@@ -309,8 +310,7 @@ impl AnalyseScreen {
             .max_by_key(|(_, line)| line.text.len())
             .map(|(index, _)| index);
         let body: AnyElement = if count == 0 {
-            ui::widgets::note("Nothing logged yet. Start the engine to see its UCI traffic.")
-                .into_any_element()
+            ui::widgets::note("analyse.panels.nothing_logged_yet_start_engine").into_any_element()
         } else {
             uniform_list(
                 "engine-log",
@@ -375,7 +375,7 @@ impl AnalyseScreen {
         let Some(current) = chosen else {
             return div()
                 .text_as(12., T.muted)
-                .child(ui::i18n::t("No engine"))
+                .child(ui::i18n::t("common.no_engine"))
                 .into_any_element();
         };
         let running: Vec<EngineId> = self
@@ -390,7 +390,7 @@ impl AnalyseScreen {
             .text(12.)
             .trailing_icon("icons/chevron-down.svg")
             .selected(self.log_engine_menu)
-            .tooltip(ui::i18n::t("Choose whose log to show"))
+            .tooltip(ui::i18n::t("analyse.panels.choose_whose_log_show"))
             .on_click(this.listen(move |screen, _, cx| {
                 screen.log_engine_menu = !screen.log_engine_menu;
                 cx.notify();
@@ -443,7 +443,7 @@ impl AnalyseScreen {
                                 div()
                                     .flex_none()
                                     .text_as(12., T.faint)
-                                    .child(ui::i18n::t("not running")),
+                                    .child(ui::i18n::t("analyse.panels.not_running")),
                             )
                         }),
                 );

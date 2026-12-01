@@ -47,8 +47,8 @@ fn windows_script(title: &str, save_name: Option<&str>, directory: bool, multipl
     let dialog = if save_name.is_some_and(|name| name.to_ascii_lowercase().ends_with(".pgn")) {
         let filter = format!(
             "{} (*.pgn)|*.pgn|{} (*.*)|*.*",
-            ui::i18n::t("PGN files"),
-            ui::i18n::t("All files")
+            ui::i18n::t("app.file_dialog.pgn_files"),
+            ui::i18n::t("app.file_dialog.all_files")
         )
         .replace('\'', "''");
         format!(

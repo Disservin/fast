@@ -5,16 +5,16 @@ use super::*;
 
 /// The headers the form edits, with their labels, in the order shown.
 const FORM_TAGS: [(&str, &str); 10] = [
-    ("White", "White"),
-    ("WhiteElo", "White Elo"),
-    ("Black", "Black"),
-    ("BlackElo", "Black Elo"),
-    ("Event", "Event"),
-    ("Site", "Site"),
-    ("Date", "Date"),
-    ("Round", "Round"),
-    ("TimeControl", "Time control"),
-    ("Result", "Result"),
+    ("White", "common.white"),
+    ("WhiteElo", "analyse.game_card.white_elo"),
+    ("Black", "common.black"),
+    ("BlackElo", "analyse.game_card.black_elo"),
+    ("Event", "common.event"),
+    ("Site", "analyse.game_card.site"),
+    ("Date", "common.date"),
+    ("Round", "common.round"),
+    ("TimeControl", "common.time_control"),
+    ("Result", "common.result"),
 ];
 
 /// Headers that every PGN carries; an empty one is written as the PGN's unknown value.
@@ -39,7 +39,7 @@ pub(super) fn result_label(result: Option<&str>) -> &'static str {
         Some("1-0") => "1-0",
         Some("0-1") => "0-1",
         Some("1/2-1/2") | Some("½-½") => "½-½",
-        _ => "Unfinished",
+        _ => "analyse.unfinished",
     }
 }
 
@@ -145,7 +145,7 @@ impl AnalyseScreen {
                             .child(name.to_owned()),
                         None => el
                             .text_color(rgb(T.muted))
-                            .child(ui::i18n::t("Name not set")),
+                            .child(ui::i18n::t("analyse.game_card.name_not_set")),
                     }),
             )
             .child(
@@ -194,13 +194,15 @@ impl AnalyseScreen {
                     .border_b_as(T.divider)
                     // The moves' grip, at the left like every other panel's.
                     .child(self.pane_grip(crate::config::AnalysePane::Moves, cx))
-                    .child(section_label("Game"))
+                    .child(section_label("common.game"))
                     .child(
                         ui::widgets::badge(ui::i18n::t(result))
-                            .when(result != "Unfinished", |badge| badge.font_family(MONO)),
+                            .when(result != "analyse.unfinished", |badge| {
+                                badge.font_family(MONO)
+                            }),
                     )
                     .when(self.tree.variant == chess_core::Variant::Chess960, |row| {
-                        row.child(ui::widgets::badge("Chess960"))
+                        row.child(ui::widgets::badge("common.chess960"))
                     })
                     .child(div().flex_1())
                     .child(
@@ -209,7 +211,9 @@ impl AnalyseScreen {
                             .w(24.)
                             .pad(0.)
                             .selected(self.sheet_tab == SheetTab::Headers)
-                            .tooltip(ui::i18n::t("Edit players, event and other headers"))
+                            .tooltip(ui::i18n::t(
+                                "analyse.game_card.edit_players_event_other_headers",
+                            ))
                             .on_click(this.listen(move |screen, window, cx| {
                                 let tab = if screen.sheet_tab == SheetTab::Headers {
                                     SheetTab::Moves
@@ -233,9 +237,9 @@ impl AnalyseScreen {
                         h_flex()
                             .mt(px(6.))
                             .gap(px(10.))
-                            .child(figure("Event", "Event"))
-                            .child(figure("Date", "Date"))
-                            .child(figure("Time control", "TimeControl")),
+                            .child(figure("common.event", "common.event"))
+                            .child(figure("common.date", "common.date"))
+                            .child(figure("common.time_control", "TimeControl")),
                     )
                     .child(
                         h_flex()
@@ -259,7 +263,7 @@ impl AnalyseScreen {
                                 None => row.child(
                                     div()
                                         .text_as(13., T.muted)
-                                        .child(ui::i18n::t("Starting position")),
+                                        .child(ui::i18n::t("common.starting_position")),
                                 ),
                             }),
                     ),
@@ -293,11 +297,15 @@ impl AnalyseScreen {
         Some(
             v_flex()
                 .child(list)
-                .child(h_flex().px(px(16.)).pb(px(12.)).justify_end().child(
-                    btn("headers-done", "Done").compact().on_click(this.listen(
-                        move |screen, window, cx| screen.set_sheet_tab(SheetTab::Moves, window, cx),
-                    )),
-                ))
+                .child(
+                    h_flex().px(px(16.)).pb(px(12.)).justify_end().child(
+                        btn("headers-done", "analyse.done")
+                            .compact()
+                            .on_click(this.listen(move |screen, window, cx| {
+                                screen.set_sheet_tab(SheetTab::Moves, window, cx)
+                            })),
+                    ),
+                )
                 .into_any_element(),
         )
     }
@@ -323,8 +331,8 @@ mod tests {
     fn results_read_as_a_score_or_unfinished() {
         assert_eq!(result_label(Some("1-0")), "1-0");
         assert_eq!(result_label(Some("1/2-1/2")), "½-½");
-        assert_eq!(result_label(Some("*")), "Unfinished");
-        assert_eq!(result_label(None), "Unfinished");
+        assert_eq!(result_label(Some("*")), "analyse.unfinished");
+        assert_eq!(result_label(None), "analyse.unfinished");
         assert_eq!(empty_value("Date"), "????.??.??");
         assert_eq!(empty_value("WhiteElo"), "");
     }

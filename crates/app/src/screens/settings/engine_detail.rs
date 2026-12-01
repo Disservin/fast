@@ -6,28 +6,34 @@ use super::*;
 pub(super) fn option_label(name: &str) -> (String, Option<&'static str>) {
     match name {
         "Threads" => (
-            ui::i18n::t("Threads").to_owned(),
-            Some(ui::i18n::t("CPU cores to use")),
+            ui::i18n::t("common.threads").to_owned(),
+            Some(ui::i18n::t("settings.engine_detail.cpu_cores_use")),
         ),
         "Hash" => (
             "Hash".to_owned(),
-            Some(ui::i18n::t("Memory for the transposition table")),
+            Some(ui::i18n::t(
+                "settings.engine_detail.memory_transposition_table",
+            )),
         ),
         "MultiPV" => (
             "MultiPV".to_owned(),
-            Some(ui::i18n::t("Lines shown in Moves from here")),
+            Some(ui::i18n::t("settings.engine_detail.lines_shown_moves_here")),
         ),
         "SyzygyPath" => (
-            ui::i18n::t("Syzygy path").to_owned(),
-            Some(ui::i18n::t("Endgame tablebases, 3–6 pieces")),
+            ui::i18n::t("settings.engine_detail.syzygy_path").to_owned(),
+            Some(ui::i18n::t(
+                "settings.engine_detail.endgame_tablebases_3_6_pieces",
+            )),
         ),
         "UCI_ShowWDL" => (
-            ui::i18n::t("Show WDL").to_owned(),
-            Some(ui::i18n::t("Win / draw / loss odds next to the eval")),
+            ui::i18n::t("settings.engine_detail.show_wdl").to_owned(),
+            Some(ui::i18n::t(
+                "settings.engine_detail.win_draw_loss_odds_next",
+            )),
         ),
         "WeightsFile" => (
-            ui::i18n::t("Weights file").to_owned(),
-            Some(ui::i18n::t("Lc0 network file")),
+            ui::i18n::t("settings.engine_detail.weights_file").to_owned(),
+            Some(ui::i18n::t("settings.engine_detail.lc0_network_file")),
         ),
         other => (other.to_owned(), None),
     }
@@ -289,8 +295,8 @@ impl SettingsScreen {
         let status = self.model.read(cx).engine_status.get(&config.id).copied();
         let body = v_flex()
             .child(detail_row(
-                "Name",
-                Some(ui::i18n::t("Shown in tables and menus")),
+                "common.name",
+                Some(ui::i18n::t("settings.engine_detail.shown_tables_menus")),
                 div().w(px(320.)).child(text_input(&self.name_input)),
             ))
             .child(detail_row(
@@ -300,17 +306,19 @@ impl SettingsScreen {
                     .w_full()
                     .gap(px(8.))
                     .child(div().flex_1().min_w_0().child(text_input(&self.path_input)))
-                    .child(btn("browse-executable", ui::i18n::t("Browse…")).on_click(
-                        this.listen(move |screen, _, cx| {
-                            screen.choose_engine_path(None, false, cx)
-                        }),
-                    )),
+                    .child(
+                        btn("browse-executable", ui::i18n::t("common.browse")).on_click(
+                            this.listen(move |screen, _, cx| {
+                                screen.choose_engine_path(None, false, cx)
+                            }),
+                        ),
+                    ),
             ))
             .child(self.render_profiles(config, cx))
             .child(detail_row(
-                "Arrow colour",
+                "settings.engine_detail.arrow_colour",
                 Some(ui::i18n::t(
-                    "Overrides move-quality colours for this engine",
+                    "settings.engine_detail.overrides_move_quality_colours_engine",
                 )),
                 h_flex().gap(px(6.)).children(
                     std::iter::once(None)
@@ -319,7 +327,11 @@ impl SettingsScreen {
                         .map(|(index, color)| {
                             btn(
                                 ("engine-arrow-color", index),
-                                if color.is_none() { "Auto" } else { "●" },
+                                if color.is_none() {
+                                    "settings.engine_detail.auto"
+                                } else {
+                                    "●"
+                                },
                             )
                             .selected(config.arrow_color == color)
                             .on_click(this.listen(move |screen, _, cx| {
@@ -336,16 +348,16 @@ impl SettingsScreen {
             .gap(px(12.))
             .mb(px(4.))
             .child(
-                check("engine-debug", debug, "Debug")
+                check("engine-debug", debug, "settings.engine_detail.debug")
                     .text(13.)
                     .on_change(this.listen_with(move |screen, on, _, cx| screen.set_debug(on, cx))),
             )
             .child(div().text_as(12., T.muted).child(ui::i18n::t(
-                "Sends debug on and shows the raw engine output in its own window",
+                "settings.engine_detail.sends_debug_shows_raw_engine",
             )))
             .when(debug, |row| {
                 row.child(
-                    btn("debug-window", "Open output window")
+                    btn("debug-window", "settings.engine_detail.open_output_window")
                         .compact()
                         .on_click(this.listen(move |screen, _, cx| screen.open_debug_window(cx))),
                 )
@@ -402,11 +414,11 @@ impl SettingsScreen {
                     screen.choose_icon(cx);
                 }
             }))
-            .child(if has_icon {
-                "Use the default rook"
+            .child(ui::i18n::t(if has_icon {
+                "settings.engine_detail.use_default_rook"
             } else {
-                "Choose an icon"
-            });
+                "settings.engine_detail.choose_icon"
+            }));
         h_flex()
             .gap(px(12.))
             .child(
@@ -433,25 +445,23 @@ impl SettingsScreen {
         let this = cx.entity();
         let model = self.model.clone();
         let name = config.name.clone();
-        let duplicate_tip = ui::i18n::t(
-            "Another entry for this binary with its own options, e.g. Lc0 with another network",
-        );
+        let duplicate_tip = ui::i18n::t("settings.engine_detail.another_entry_binary_own_options");
         h_flex()
             .gap(px(12.))
             .when(status == Some(EngineStatus::Error), |row| {
                 row.child(
-                    btn("restart-engine", "Restart")
+                    btn("restart-engine", "settings.engine_detail.restart")
                         .h(32.)
                         .on_click(this.listen(move |screen, _, cx| screen.restart_engine(cx))),
                 )
             })
             .child(
-                btn("benchmark", "Run benchmark")
+                btn("benchmark", "settings.engine_detail.run_benchmark")
                     .h(32.)
                     .on_click(this.listen(move |screen, _, cx| screen.run_benchmark(cx))),
             )
             .child(
-                btn("check-update", "Check for update")
+                btn("check-update", "settings.engine_detail.check_update")
                     .h(32.)
                     .on_click(move |_, cx| {
                         model.toast(
@@ -464,7 +474,7 @@ impl SettingsScreen {
                     }),
             )
             .child(
-                btn("duplicate-engine", "Duplicate")
+                btn("duplicate-engine", "settings.engine_detail.duplicate")
                     .h(32.)
                     .tooltip(duplicate_tip)
                     .on_click(
@@ -472,9 +482,11 @@ impl SettingsScreen {
                     ),
             )
             .child(
-                btn("remove-engine", ui::i18n::t("Remove")).h(32.).on_click(
-                    this.listen(move |screen, window, cx| screen.remove_engine(window, cx)),
-                ),
+                btn("remove-engine", ui::i18n::t("common.remove"))
+                    .h(32.)
+                    .on_click(
+                        this.listen(move |screen, window, cx| screen.remove_engine(window, cx)),
+                    ),
             )
     }
 
@@ -497,7 +509,7 @@ impl SettingsScreen {
                 div()
                     .col_w(236.)
                     .font_weight(FontWeight::MEDIUM)
-                    .child(ui::i18n::t("Use this engine for")),
+                    .child(ui::i18n::t("settings.engine_detail.use_engine")),
             )
             .child(
                 h_flex()
@@ -505,18 +517,21 @@ impl SettingsScreen {
                     .child(usage_check(
                         "use-analysis",
                         config.use_analysis,
-                        "Live analysis",
+                        "settings.engine_detail.live_analysis",
                         |c, v| c.use_analysis = v,
                     ))
                     .child(usage_check(
                         "use-review",
                         config.use_review,
-                        "Batch game review",
+                        "settings.engine_detail.batch_game_review",
                         |c, v| c.use_review = v,
                     ))
-                    .child(usage_check("use-play", config.use_play, "Play", |c, v| {
-                        c.use_play = v
-                    })),
+                    .child(usage_check(
+                        "use-play",
+                        config.use_play,
+                        "common.play",
+                        |c, v| c.use_play = v,
+                    )),
             )
     }
 
@@ -616,16 +631,21 @@ impl SettingsScreen {
                             )
                             .when(can_browse, |row| {
                                 row.child(
-                                    btn(SharedString::from(format!("browse-{name}")), "Browse…")
-                                        .h(30.)
-                                        .pad(6.)
-                                        .on_click(this.listen(move |screen, _, cx| {
+                                    btn(
+                                        SharedString::from(format!("browse-{name}")),
+                                        "common.browse",
+                                    )
+                                    .h(30.)
+                                    .pad(6.)
+                                    .on_click(this.listen(
+                                        move |screen, _, cx| {
                                             screen.choose_engine_path(
                                                 Some(name.clone()),
                                                 directory,
                                                 cx,
                                             )
-                                        })),
+                                        },
+                                    )),
                                 )
                             })
                             .into_any_element()
@@ -728,12 +748,18 @@ impl SettingsScreen {
             );
         }
         if config.profiles.is_empty() {
-            chips = chips.child(div().text_as(13., T.muted).child(ui::i18n::t("None yet")));
+            chips = chips.child(
+                div()
+                    .text_as(13., T.muted)
+                    .child(ui::i18n::t("settings.engine_detail.none_yet")),
+            );
         }
         let save_this = this;
         detail_row(
-            "Profiles",
-            Some(ui::i18n::t("Preset option sets for this engine")),
+            "settings.engine_detail.profiles",
+            Some(ui::i18n::t(
+                "settings.engine_detail.preset_option_sets_engine",
+            )),
             h_flex().gap(px(12.)).flex_wrap().child(chips).child(
                 h_flex()
                     .gap(px(6.))
@@ -743,7 +769,7 @@ impl SettingsScreen {
                             .child(text_input(&self.profile_input).height(30.)),
                     )
                     .child(
-                        btn("profile-save", "Save current")
+                        btn("profile-save", "settings.engine_detail.save_current")
                             .h(30.)
                             .pad(10.)
                             .on_click(

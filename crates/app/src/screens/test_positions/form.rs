@@ -263,7 +263,7 @@ impl TestPositionsScreen {
         }
         v_flex()
             .gap(px(8.))
-            .child(section_label("Engines"))
+            .child(section_label("common.engines"))
             .child(list)
     }
 
@@ -297,8 +297,8 @@ impl TestPositionsScreen {
             .child(choice(
                 "test-goal",
                 [
-                    (TestGoal::BestMove, "Best move", running),
-                    (TestGoal::Mate, "Mate", running),
+                    (TestGoal::BestMove, "test_positions.form.best_move", running),
+                    (TestGoal::Mate, "test_positions.form.mate", running),
                 ],
                 self.settings.goal,
                 cx,
@@ -306,13 +306,13 @@ impl TestPositionsScreen {
             ))
             .children(mate_note)
             .child(self.render_engines(cx))
-            .child(section_label("Search limit"))
+            .child(section_label("common.search_limit"))
             .child(segmented(
                 "test-limit",
                 [
-                    (TestLimitKind::Depth, "Depth", running),
-                    (TestLimitKind::Nodes, "Nodes", running),
-                    (TestLimitKind::Time, "Time", running),
+                    (TestLimitKind::Depth, "common.depth", running),
+                    (TestLimitKind::Nodes, "common.nodes", running),
+                    (TestLimitKind::Time, "common.time", running),
                 ],
                 self.settings.limit,
                 cx.entity().listen_with(move |screen, limit, window, cx| {
@@ -329,7 +329,7 @@ impl TestPositionsScreen {
             .child(field(limit_hint, text_input(&self.limit_value)))
             .child(section_label("Hash"))
             .child(field(
-                "Hash (MB)",
+                "common.hash_mb",
                 text_input(&self.hash).suffix(Some(crate::controls::hash_suffix(
                     &self.hash.read(cx).value(),
                 ))),
@@ -379,7 +379,7 @@ impl TestPositionsScreen {
                         .gap(px(6.))
                         .child(div().flex_1().child(text_input(&self.syzygy_path)))
                         .child(
-                            btn("test-syzygy-browse", ui::i18n::t("Browse…")).on_click(
+                            btn("test-syzygy-browse", ui::i18n::t("common.browse")).on_click(
                                 browse.listen(move |screen, window, cx| {
                                     screen.choose_syzygy(window, cx)
                                 }),
@@ -393,7 +393,7 @@ impl TestPositionsScreen {
                     .map(|err| div().text_as(12.5, T.danger_fg).child(err)),
             )
             .child(if running {
-                btn("test-stop", ui::i18n::t("Stop"))
+                btn("test-stop", ui::i18n::t("common.stop"))
                     .h(38.)
                     .full()
                     .on_click(stop.listen(move |screen, _, cx| screen.stop(cx)))

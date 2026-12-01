@@ -168,12 +168,12 @@ impl AnalyseScreen {
             .focus_visible(|style| style.border_2().border_color(rgb(T.accent)))
             .role(gpui::Role::Button)
             .aria_label(ui::i18n::tf(
-                "Move the {} panel",
+                "analyse.pane_layout.move_panel",
                 &[ui::i18n::t(pane.name())],
             ))
             .tooltip(|window, cx| {
                 gpui_component::tooltip::Tooltip::new(ui::i18n::t(
-                    "Drag to move this panel, or press the up and down arrows",
+                    "analyse.pane_layout.drag_move_panel_press_up",
                 ))
                 .build(window, cx)
             })
@@ -268,9 +268,9 @@ impl AnalyseScreen {
     ) -> Option<AnyElement> {
         self.pane_drag(cx)?;
         let label = match zone {
-            PaneZone::Left => "Drop here to move the panel left of the board",
-            PaneZone::Below => "Drop here to move the panel under the board",
-            PaneZone::Right => "Drop here to move the panel beside the board",
+            PaneZone::Left => "analyse.pane_layout.drop_here_move_panel_left",
+            PaneZone::Below => "analyse.pane_layout.drop_here_move_panel_under",
+            PaneZone::Right => "analyse.pane_layout.drop_here_move_panel_beside",
         };
         Some(
             div()

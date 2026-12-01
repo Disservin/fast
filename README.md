@@ -60,7 +60,8 @@ cargo build --release -p fast
 - `python3 scripts/update_openings.py` refreshes the bundled Lichess opening data.
 - Engine download entries live in [config/engines.json](config/engines.json)
   ([guide](config/README.md), [schema](config/engines.schema.json)).
-- Translations live in `crates/ui/src/i18n.rs`.
+- Translations live in `crates/ui/locales/<language>.toml`, keyed by screen, file and a
+  short name (`analyse.engines_panel.expand`); `en.toml` is the reference.
 - Release packaging: [packaging/README.md](packaging/README.md). The Release workflow
   builds Windows, macOS and Linux packages and publishes a tagged release.
 - Documentation site: [website/README.md](website/README.md).

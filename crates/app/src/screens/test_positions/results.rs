@@ -194,7 +194,7 @@ impl TestPositionsScreen {
             .h(px(32.))
             .px(px(12.))
             .gap(px(8.))
-            .child(col_heading(px(W_LINE), "Line"))
+            .child(col_heading(px(W_LINE), "common.line"))
             .child(col_heading(px(W_ID), "ID"))
             .child(col_heading(px(W_EXPECT), "Expected"));
         for name in &engines {

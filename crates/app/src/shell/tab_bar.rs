@@ -26,34 +26,32 @@ impl Workspace {
             (
                 Mode::Analyse,
                 "icons/microscope.svg",
-                ui::i18n::t("Analyse"),
-                ui::i18n::t(
-                    "A board, engine analysis and the move list for a new position or game.",
-                ),
+                ui::i18n::t("common.analyse"),
+                ui::i18n::t("shell.tab_bar.board_engine_analysis_move_list"),
             ),
             (
                 Mode::Play,
                 "icons/swords.svg",
-                ui::i18n::t("Play"),
-                ui::i18n::t("Play a game against an engine, with clocks."),
+                ui::i18n::t("common.play"),
+                ui::i18n::t("shell.tab_bar.play_game_against_engine_clocks"),
             ),
             (
                 Mode::Database,
                 "icons/database.svg",
-                ui::i18n::t("Database"),
-                ui::i18n::t("Browse, search and import your game collections."),
+                ui::i18n::t("common.database"),
+                ui::i18n::t("shell.tab_bar.browse_search_import_game_collections"),
             ),
             (
                 Mode::Train,
                 "icons/graduation-cap.svg",
-                ui::i18n::t("Train"),
-                ui::i18n::t("Drill your repertoire with spaced repetition."),
+                ui::i18n::t("common.train"),
+                ui::i18n::t("shell.tab_bar.drill_repertoire_spaced_repetition"),
             ),
             (
                 Mode::Tournament,
                 "icons/trophy.svg",
-                ui::i18n::t("Tournament"),
-                ui::i18n::t("Engine-vs-engine matches run with fastchess."),
+                ui::i18n::t("common.tournament"),
+                ui::i18n::t("shell.tab_bar.engine_vs_engine_matches_run"),
             ),
             (
                 Mode::TestPositions,
@@ -125,14 +123,14 @@ impl Workspace {
                                 div()
                                     .text_as(22., T.fg)
                                     .font_weight(FontWeight::BOLD)
-                                    .child(ui::i18n::t("New tab")),
+                                    .child(ui::i18n::t("common.new_tab")),
                             )
                             .child(
                                 btn("new-tab-picker-close", "×")
                                     .h(28.)
                                     .w(28.)
                                     .pad(4.)
-                                    .tooltip(ui::i18n::t("Close"))
+                                    .tooltip(ui::i18n::t("common.close"))
                                     .on_click(close.listen(move |this, _, cx| {
                                         this.new_tab_menu_open = false;
                                         cx.notify();
@@ -150,7 +148,7 @@ impl Workspace {
                                 ),
                             )
                             .child(
-                                btn("new-960-random", "Random")
+                                btn("new-960-random", "common.random")
                                     .icon("icons/dices.svg")
                                     .compact()
                                     .on_click(random.listen(move |this, window, cx| {
@@ -170,28 +168,30 @@ impl Workspace {
                                     .ok()
                                     .filter(|n| *n < 960)
                                     .map_or_else(
-                                        || ui::i18n::t("Enter a number from 0 to 959").to_owned(),
+                                        || ui::i18n::t("common.enter_number_0_959").to_owned(),
                                         |n| format!("#{n} {}", chess_core::chess960::back_rank(n)),
                                     ),
                             ))
-                            .child(btn("new-960", "New Chess960 game…").compact().on_click(
-                                cx.entity().listen(move |this, window, cx| {
-                                    let Some(n) = this
-                                        .chess960_number
-                                        .read(cx)
-                                        .value()
-                                        .trim()
-                                        .parse::<u16>()
-                                        .ok()
-                                        .filter(|n| *n < 960)
-                                    else {
-                                        this.model.toast("Enter a number from 0 to 959", cx);
-                                        return;
-                                    };
-                                    this.new_tab_menu_open = false;
-                                    this.new_chess960(n, window, cx);
-                                }),
-                            ))
+                            .child(
+                                btn("new-960", "shell.tab_bar.new_chess960_game")
+                                    .compact()
+                                    .on_click(cx.entity().listen(move |this, window, cx| {
+                                        let Some(n) = this
+                                            .chess960_number
+                                            .read(cx)
+                                            .value()
+                                            .trim()
+                                            .parse::<u16>()
+                                            .ok()
+                                            .filter(|n| *n < 960)
+                                        else {
+                                            this.model.toast("common.enter_number_0_959", cx);
+                                            return;
+                                        };
+                                        this.new_tab_menu_open = false;
+                                        this.new_chess960(n, window, cx);
+                                    })),
+                            )
                     }),
             )
     }
@@ -358,23 +358,26 @@ impl Workspace {
                     .h(24.)
                     .w(24.)
                     .pad(3.)
-                    .tooltip(ui::i18n::t("Close tab; reopen with Ctrl/Cmd+Shift+T"))
+                    .tooltip(ui::i18n::t("shell.tab_bar.close_tab_reopen_ctrl_cmd"))
                     .on_click(close.listen(move |this, window, cx| this.close_tab(id, window, cx))),
             )
             .context_menu(move |menu, _, _| {
                 let rename = rename.clone();
                 let menu = menu.item(
-                    PopupMenuItem::new(ui::i18n::t("Rename tab")).on_click(rename.listen_event(
-                        move |this, _, window, cx| this.start_rename(id, window, cx),
-                    )),
+                    PopupMenuItem::new(ui::i18n::t("shell.tab_bar.rename_tab")).on_click(
+                        rename.listen_event(move |this, _, window, cx| {
+                            this.start_rename(id, window, cx)
+                        }),
+                    ),
                 );
                 let close_all = close_all.clone();
-                let menu =
-                    menu.item(PopupMenuItem::new(ui::i18n::t("Close all tabs")).on_click(
+                let menu = menu.item(
+                    PopupMenuItem::new(ui::i18n::t("shell.tab_bar.close_all_tabs")).on_click(
                         close_all.listen_event(move |this, _, window, cx| {
                             this.close_all_tabs(window, cx)
                         }),
-                    ));
+                    ),
+                );
                 if !analysis {
                     return menu;
                 }
@@ -419,8 +422,10 @@ impl Workspace {
             .text_size(px(13.))
             .text_color(rgb(if active { T.fg } else { T.muted }))
             .tooltip(|window, cx| {
-                gpui_component::tooltip::Tooltip::new(ui::i18n::t("Double-click to rename"))
-                    .build(window, cx)
+                gpui_component::tooltip::Tooltip::new(ui::i18n::t(
+                    "shell.tab_bar.double_click_rename",
+                ))
+                .build(window, cx)
             })
             .on_click(
                 select.listen_event(move |this, event: &gpui::ClickEvent, window, cx| {
@@ -463,11 +468,11 @@ impl Workspace {
             Some(key) if !key.is_empty() => {
                 format!(
                     "{} ({})",
-                    ui::i18n::t("Open a new tab"),
+                    ui::i18n::t("shell.open_new_tab"),
                     crate::screens::settings::key_names(key).join("+")
                 )
             }
-            _ => ui::i18n::t("Open a new tab").to_owned(),
+            _ => ui::i18n::t("shell.open_new_tab").to_owned(),
         };
         let open = self.new_tab_menu_open;
         h_flex()
@@ -506,6 +511,6 @@ impl Workspace {
                 px(14.),
                 if open { T.fg } else { T.muted },
             ))
-            .child(ui::i18n::t("New tab"))
+            .child(ui::i18n::t("common.new_tab"))
     }
 }

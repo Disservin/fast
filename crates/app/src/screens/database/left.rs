@@ -26,11 +26,11 @@ impl DatabaseScreen {
                     .justify_between()
                     .items_center()
                     .mb(px(6.))
-                    .child(section_label("Filter"))
+                    .child(section_label("database.left.filter"))
                     .child(
-                        btn("save-search", "Save search")
+                        btn("save-search", "database.left.save_search")
                             .mini()
-                            .tooltip("Save these filters under a name")
+                            .tooltip("database.left.save_filters_under_name")
                             .on_click(this.listen(move |screen, window, cx| {
                                 screen.start_saving_search(window, cx)
                             })),
@@ -63,13 +63,13 @@ impl DatabaseScreen {
                     .grid_cols(2)
                     .gap_x(px(10.))
                     .mb(px(7.))
-                    .child(field("Colour", select_el(&self.colour)))
-                    .child(field("Result", select_el(&self.result))),
+                    .child(field("common.colour", select_el(&self.colour)))
+                    .child(field("common.result", select_el(&self.result))),
             )
             .child(
                 div()
                     .mb(px(10.))
-                    .child(field("Date", self.render_dates(cx))),
+                    .child(field("common.date", self.render_dates(cx))),
             )
             .child(
                 div().mb(px(8.)).child(
@@ -86,7 +86,7 @@ impl DatabaseScreen {
                     .mb(px(6.))
                     .ml(px(-10.))
                     .child(
-                        btn("more-filters", "More filters")
+                        btn("more-filters", "database.left.more_filters")
                             .kind(ui::widgets::BtnKind::Ghost)
                             .compact()
                             .icon(if self.more_filters {
@@ -137,7 +137,7 @@ impl DatabaseScreen {
                 dates.child(
                     div()
                         .text_as(12., T.warn)
-                        .child(ui::i18n::t("Use 2020, 2020.05 or 2020.05.17")),
+                        .child(ui::i18n::t("database.left.use_2020_2020_05_2020")),
                 )
             })
     }
@@ -166,7 +166,7 @@ impl DatabaseScreen {
                             .full()
                             .left()
                             .icon("icons/search.svg")
-                            .tooltip("Right-click to delete")
+                            .tooltip("database.left.right_click_delete")
                             .on_click(apply.listen(move |screen, window, cx| {
                                 screen.apply_saved_search(index, window, cx)
                             })),
@@ -174,14 +174,13 @@ impl DatabaseScreen {
                     .context_menu(move |menu, _, _| {
                         let delete = delete.clone();
                         menu.item(
-                            PopupMenuItem::new(ui::i18n::t("Delete saved search")).on_click(
-                                delete.listen_event(move |model, _, _, cx| {
+                            PopupMenuItem::new(ui::i18n::t("database.left.delete_saved_search"))
+                                .on_click(delete.listen_event(move |model, _, _, cx| {
                                     if index < model.config.saved_filters.len() {
                                         model.config.saved_filters.remove(index);
                                         model.save_config(cx);
                                     }
-                                }),
-                            ),
+                                })),
                         )
                     }),
             );
@@ -211,20 +210,32 @@ impl DatabaseScreen {
                     .grid_cols(2)
                     .gap_x(px(10.))
                     .gap_y(px(7.))
-                    .child(field("ECO", text_input(&self.eco)))
-                    .child(field("Time control", select_el(&self.time_control)))
-                    .child(field("Opp. rating ≥", text_input(&self.opp_rating)))
-                    .child(field("Rating", pair(&self.min_rating, &self.max_rating))),
+                    .child(field("database.eco", text_input(&self.eco)))
+                    .child(field("common.time_control", select_el(&self.time_control)))
+                    .child(field(
+                        "database.left.opp_rating",
+                        text_input(&self.opp_rating),
+                    ))
+                    .child(field(
+                        "database.left.rating",
+                        pair(&self.min_rating, &self.max_rating),
+                    )),
             )
-            .child(field("Moves", pair(&self.min_moves, &self.max_moves)))
-            .child(field("Event or site", text_input(&self.event)))
+            .child(field(
+                "common.moves",
+                pair(&self.min_moves, &self.max_moves),
+            ))
+            .child(field("database.event_site", text_input(&self.event)))
             .child(
-                check("only-annotated", only_annotated, "Only annotated games").on_change(
-                    this.listen_with(move |screen, value, _, cx| {
-                        screen.only_annotated = value;
-                        screen.schedule_filter(cx);
-                    }),
-                ),
+                check(
+                    "only-annotated",
+                    only_annotated,
+                    "database.left.only_annotated_games",
+                )
+                .on_change(this.listen_with(move |screen, value, _, cx| {
+                    screen.only_annotated = value;
+                    screen.schedule_filter(cx);
+                })),
             )
             .child(
                 check(
@@ -268,8 +279,12 @@ impl DatabaseScreen {
             let _ = this.update(cx, |screen, cx| {
                 screen.pattern_control = None;
                 match result {
-                    Ok(true) => screen.model.toast("Structure index ready", cx),
-                    Ok(false) => screen.model.toast("Structure indexing cancelled", cx),
+                    Ok(true) => screen
+                        .model
+                        .toast("database.left.structure_index_ready", cx),
+                    Ok(false) => screen
+                        .model
+                        .toast("database.left.structure_indexing_cancelled", cx),
                     Err(err) => screen
                         .model
                         .toast(format!("Could not build structure index: {err}"), cx),
@@ -289,7 +304,7 @@ impl DatabaseScreen {
         let mut body = v_flex()
             .gap(px(8.))
             .mt(px(12.))
-            .child(section_label("Position patterns"))
+            .child(section_label("database.left.position_patterns"))
             .child(text_input(&self.pattern_fen).mono())
             .when(
                 !valid && !self.pattern_fen.read(cx).value().is_empty(),
@@ -297,32 +312,38 @@ impl DatabaseScreen {
                     body.child(
                         div()
                             .text_as(13., T.warn)
-                            .child(ui::i18n::t("Enter a valid reference FEN")),
+                            .child(ui::i18n::t("database.left.enter_valid_reference_fen")),
                     )
                 },
             )
             .child({
                 let this = this.clone();
-                check("pattern-pawns", self.pattern_pawns, "Same pawn structure").on_change(
-                    this.listen_with(move |screen, value, _, cx| {
-                        screen.pattern_pawns = value;
-                        screen.schedule_filter(cx);
-                    }),
+                check(
+                    "pattern-pawns",
+                    self.pattern_pawns,
+                    "database.same_pawn_structure",
                 )
+                .on_change(this.listen_with(move |screen, value, _, cx| {
+                    screen.pattern_pawns = value;
+                    screen.schedule_filter(cx);
+                }))
             })
             .child({
                 let this = this.clone();
-                check("pattern-material", self.pattern_material, "Same material").on_change(
-                    this.listen_with(move |screen, value, _, cx| {
-                        screen.pattern_material = value;
-                        screen.schedule_filter(cx);
-                    }),
+                check(
+                    "pattern-material",
+                    self.pattern_material,
+                    "database.same_material",
                 )
+                .on_change(this.listen_with(move |screen, value, _, cx| {
+                    screen.pattern_material = value;
+                    screen.schedule_filter(cx);
+                }))
             })
             .child(
                 div()
                     .text_as(13., T.muted)
-                    .child(ui::i18n::t("Exact matches, either side to move")),
+                    .child(ui::i18n::t("database.left.exact_matches_either_side_move")),
             );
         if self.pattern_control.is_some() {
             let (done, total) = self.pattern_progress;
@@ -331,14 +352,16 @@ impl DatabaseScreen {
                     h_flex()
                         .gap(px(8.))
                         .child(mono(format!("{done} / {total}")))
-                        .child(btn("cancel-structure-index", "Cancel").compact().on_click(
-                            cancel.listen(move |screen, _, cx| {
-                                if let Some(control) = &screen.pattern_control {
-                                    control.cancel();
-                                }
-                                cx.notify();
-                            }),
-                        )),
+                        .child(
+                            btn("cancel-structure-index", "common.cancel")
+                                .compact()
+                                .on_click(cancel.listen(move |screen, _, cx| {
+                                    if let Some(control) = &screen.pattern_control {
+                                        control.cancel();
+                                    }
+                                    cx.notify();
+                                })),
+                        ),
                 )
                 .child(
                     div().h(px(2.)).w_full().bg(rgb(T.divider)).child(
@@ -357,10 +380,10 @@ impl DatabaseScreen {
                 .child(
                     div()
                         .text_as(13., T.warn)
-                        .child(ui::i18n::t("Build the structure index to search")),
+                        .child(ui::i18n::t("database.left.build_structure_index_search")),
                 )
                 .child(
-                    btn("build-structure-index", "Build structure index")
+                    btn("build-structure-index", "database.build_structure_index")
                         .compact()
                         .on_click(
                             build.listen(move |screen, _, cx| screen.build_pattern_index(cx)),

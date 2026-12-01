@@ -29,8 +29,8 @@ impl Limit {
         match self {
             Self::TimeControl => "Clock",
             Self::MoveTime => "Per move",
-            Self::Nodes => "Nodes",
-            Self::Depth => "Depth",
+            Self::Nodes => "common.nodes",
+            Self::Depth => "common.depth",
         }
     }
 
@@ -256,9 +256,9 @@ impl Setup {
                 );
                 format!("tc={value}")
             }
-            Limit::MoveTime => format!("st={}", number::<f64>(value, "Time per move")?),
-            Limit::Nodes => format!("nodes={}", number::<u64>(value, "Nodes")?),
-            Limit::Depth => format!("depth={}", number::<u32>(value, "Depth")?),
+            Limit::MoveTime => format!("st={}", number::<f64>(value, "common.time_per_move")?),
+            Limit::Nodes => format!("nodes={}", number::<u64>(value, "common.nodes")?),
+            Limit::Depth => format!("depth={}", number::<u32>(value, "common.depth")?),
         };
         push(&[
             "-each".into(),
@@ -266,7 +266,7 @@ impl Setup {
             format!("option.Hash={}", number::<u32>(&self.hash, "Hash")?),
             format!(
                 "option.Threads={}",
-                number::<u32>(&self.threads, "Threads")?
+                number::<u32>(&self.threads, "common.threads")?
             ),
         ]);
         if !self.time_margin.trim().is_empty() {
@@ -291,7 +291,7 @@ impl Setup {
         if !self.seed.trim().is_empty() {
             push(&[
                 "-srand".into(),
-                number::<u64>(&self.seed, "Random seed")?.to_string(),
+                number::<u64>(&self.seed, "common.random_seed")?.to_string(),
             ]);
         }
         if !self.wait.trim().is_empty() {
@@ -303,7 +303,7 @@ impl Setup {
         if self.affinity {
             push(&["-use-affinity".into()]);
         }
-        let rounds = number::<u64>(&self.rounds, "Rounds")?;
+        let rounds = number::<u64>(&self.rounds, "common.rounds")?;
         ensure!(rounds > 0, "Rounds must be at least 1");
         push(&["-rounds".into(), rounds.to_string()]);
         if self.games_per_round == 2 {
@@ -311,7 +311,7 @@ impl Setup {
         } else {
             push(&["-games".into(), "1".into()]);
         }
-        let concurrency = number::<u32>(&self.concurrency, "Concurrency")?;
+        let concurrency = number::<u32>(&self.concurrency, "common.concurrency")?;
         ensure!(concurrency > 0, "Concurrency must be at least 1");
         push(&["-concurrency".into(), concurrency.to_string()]);
         if self.gauntlet {
@@ -419,7 +419,7 @@ impl Setup {
         if !self.maxmoves.trim().is_empty() {
             push(&[
                 "-maxmoves".into(),
-                number::<u32>(&self.maxmoves, "Maximum moves")?.to_string(),
+                number::<u32>(&self.maxmoves, "common.maximum_moves")?.to_string(),
             ]);
         }
         let tb_paths = self.tb_paths.trim();

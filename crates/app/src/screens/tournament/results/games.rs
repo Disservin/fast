@@ -68,22 +68,22 @@ impl TournamentScreen {
                     )
                     .child(div().flex_1().min_w_0().child(self.sort_header(
                         GameSort::White,
-                        "White",
+                        "common.white",
                         cx,
                     )))
                     .child(div().flex_1().min_w_0().child(self.sort_header(
                         GameSort::Black,
-                        "Black",
+                        "common.black",
                         cx,
                     )))
-                    .child(
-                        div()
-                            .w(px(96.))
-                            .child(self.sort_header(GameSort::Result, "Result", cx)),
-                    )
+                    .child(div().w(px(96.)).child(self.sort_header(
+                        GameSort::Result,
+                        "common.result",
+                        cx,
+                    )))
                     .child(div().flex_1().min_w_0().child(self.sort_header(
                         GameSort::Termination,
-                        "Termination",
+                        "tournament.results.termination",
                         cx,
                     )))
                     .child(div().w(px(96.)).child("")),
@@ -141,7 +141,7 @@ impl TournamentScreen {
                             div()
                                 .w(px(96.))
                                 .text_color(rgb(T.engine_a))
-                                .child(ui::i18n::t("Analyse →")),
+                                .child(ui::i18n::t("tournament.results.analyse")),
                         ),
                 );
             }

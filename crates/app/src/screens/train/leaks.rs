@@ -34,7 +34,7 @@ impl TrainScreen {
             })
             .collect();
         if drills.is_empty() {
-            self.message = Some(ui::i18n::t("No leaks to drill.").into());
+            self.message = Some(ui::i18n::t("train.leaks.no_leaks_drill").into());
             cx.notify();
             return;
         }
@@ -61,13 +61,11 @@ impl TrainScreen {
         // Without a word the click can look like it did nothing, since the queue may
         // already start with these positions.
         let text = match (already_next, count) {
-            (true, 1) => {
-                ui::i18n::t("This leak is already the next position in the session.").to_owned()
-            }
+            (true, 1) => ui::i18n::t("train.leaks.leak_already_next_position_session").to_owned(),
             (true, _) => {
                 format!("These {count} leaks are already the next positions in the session.")
             }
-            (false, 1) => ui::i18n::t("The leak is now the next position to drill.").to_owned(),
+            (false, 1) => ui::i18n::t("train.leaks.leak_now_next_position_drill").to_owned(),
             (false, _) => format!("The {count} leaks are now the next positions to drill."),
         };
         self.model.toast(text, cx);
@@ -126,7 +124,10 @@ impl TrainScreen {
                 ),
                 None => {
                     let start = leak.path.len().saturating_sub(2);
-                    format!("After {}", format_pv(start as u32, &leak.path[start..]))
+                    ui::i18n::tf(
+                        "common.after",
+                        &[&format_pv(start as u32, &leak.path[start..])],
+                    )
                 }
             };
             body = body.child(row(title, subtitle, leak.games, true));
@@ -142,7 +143,7 @@ impl TrainScreen {
             let title = format_pv(start as u32, &gap.path[start..]);
             body = body.child(row(
                 title,
-                ui::i18n::t("Not in repertoire yet").to_owned(),
+                ui::i18n::t("train.leaks.not_repertoire_yet").to_owned(),
                 gap.games,
                 false,
             ));
@@ -155,9 +156,7 @@ impl TrainScreen {
                     .py(px(12.))
                     .border_t_as(T.border)
                     .text_as(13., T.muted)
-                    .child(
-                        "No leaks found. Import your games to see where you leave the repertoire.",
-                    ),
+                    .child(ui::i18n::t("train.leaks.no_leaks_found_import_games")),
             );
         }
         panel()
@@ -172,12 +171,12 @@ impl TrainScreen {
                         div()
                             .text_size(px(16.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(ui::i18n::t("Leaks from your games")),
+                            .child(ui::i18n::t("train.leaks.leaks_games")),
                     )
                     .child(
                         div()
                             .text_as(12., T.muted)
-                            .child(ui::i18n::t("Where you left the repertoire")),
+                            .child(ui::i18n::t("train.leaks.where_left_repertoire")),
                     ),
             )
             .child(body)
@@ -187,10 +186,10 @@ impl TrainScreen {
                     .py(px(12.))
                     .border_t_as(T.border)
                     .child(
-                        btn("drill-leaks", "Drill these lines")
+                        btn("drill-leaks", "train.leaks.drill_lines")
                             .primary()
                             .tooltip(ui::i18n::t(
-                                "Practise the repertoire move in each position above, next in this session",
+                                "train.leaks.practise_repertoire_move_each_position",
                             ))
                             .disabled(
                                 !shown_leaks(&model.leaks).any(|leak| leak.prepared.is_some()),

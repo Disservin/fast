@@ -159,8 +159,8 @@ enum TabActivity {
 impl TabActivity {
     fn mark(self) -> impl IntoElement {
         let tip = match self {
-            Self::Paused => "Analysis paused",
-            Self::Searching => "Engines are searching in this tab",
+            Self::Paused => "shell.analysis_paused",
+            Self::Searching => "shell.engines_searching_tab",
         };
         div()
             .id(tip)
@@ -228,12 +228,24 @@ impl TabContent {
     /// The tab's screen and, where it has one, what that screen is showing.
     fn title(&self, cx: &App) -> (&'static str, Option<SharedString>) {
         match self {
-            Self::Analyse(screen) => (ui::i18n::t("Analyse"), Some(screen.read(cx).breadcrumb())),
-            Self::Database(screen) => (ui::i18n::t("Database"), Some(screen.read(cx).breadcrumb())),
-            Self::Train(_) => (ui::i18n::t("Train"), None),
-            Self::Settings(_) => (ui::i18n::t("Settings"), None),
-            Self::Play(screen) => (ui::i18n::t("Play"), Some(screen.read(cx).breadcrumb())),
-            Self::Tournament(screen) => (ui::i18n::t("Tournament"), screen.read(cx).tab_detail()),
+            Self::Analyse(screen) => (
+                ui::i18n::t("common.analyse"),
+                Some(screen.read(cx).breadcrumb()),
+            ),
+            Self::Database(screen) => (
+                ui::i18n::t("common.database"),
+                Some(screen.read(cx).breadcrumb()),
+            ),
+            Self::Train(_) => (ui::i18n::t("common.train"), None),
+            Self::Settings(_) => (ui::i18n::t("common.settings"), None),
+            Self::Play(screen) => (
+                ui::i18n::t("common.play"),
+                Some(screen.read(cx).breadcrumb()),
+            ),
+            Self::Tournament(screen) => (
+                ui::i18n::t("common.tournament"),
+                screen.read(cx).tab_detail(),
+            ),
             Self::TestPositions(screen) => {
                 (ui::i18n::t("Test positions"), screen.read(cx).tab_detail())
             }
@@ -371,7 +383,7 @@ impl Workspace {
         let settings = cx.new(|cx| SettingsScreen::new(model.clone(), this.clone(), window, cx));
         let search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(ui::i18n::t("Search positions, games, openings"))
+                .placeholder(ui::i18n::t("shell.search_positions_games_openings"))
         });
         let chess960_number = crate::controls::new_input(
             model.read(cx).config.chess960_number.min(959).to_string(),
@@ -644,7 +656,7 @@ impl Render for Workspace {
         let typing = stack.iter().any(|context| {
             [
                 "Input",
-                ui::i18n::t("Select"),
+                ui::i18n::t("shell.select"),
                 "Popover",
                 "Menu",
                 "List",

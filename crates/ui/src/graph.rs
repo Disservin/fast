@@ -428,7 +428,7 @@ pub fn graph(props: GraphProps) -> impl IntoElement {
         x_ticks,
     } = props;
     let description = match current {
-        Some(index) if count > 0 => crate::i18n::t("{}, {} moves, at move {}")
+        Some(index) if count > 0 => crate::i18n::t("ui.graph.moves_move")
             .replacen("{}", crate::i18n::t(name), 1)
             .replacen("{}", &count.to_string(), 1)
             .replacen("{}", &(index + 1).to_string(), 1),
@@ -573,7 +573,7 @@ pub fn graph(props: GraphProps) -> impl IntoElement {
                             .text_center()
                             .text_as(12., T.muted)
                             .line_height(px(16.))
-                            .child(empty),
+                            .child(crate::i18n::t(empty)),
                     ),
             )
         })

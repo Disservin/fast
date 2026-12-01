@@ -285,15 +285,15 @@ impl AnalyseScreen {
             .w(cell)
             .h(cell)
             .selected(editor.brush.is_none())
-            .tooltip(ui::i18n::t("Erase (or right-click a square)"))
+            .tooltip(ui::i18n::t("analyse.editor.erase_right_click_square"))
             .on_click(this.listen(move |screen, _, cx| {
                 screen.edit_position(cx, |editor| editor.brush = None);
             }));
         let side = |color: Color| {
             let label = if color.is_white() {
-                ui::i18n::t("White")
+                ui::i18n::t("common.white")
             } else {
-                ui::i18n::t("Black")
+                ui::i18n::t("common.black")
             };
             btn(("editor-turn", color as u32), label)
                 .h(30.)
@@ -335,17 +335,21 @@ impl AnalyseScreen {
             .child(
                 h_flex()
                     .gap(px(16.))
-                    .child(div().text_as(13., T.muted).child(ui::i18n::t("Castling")))
                     .child(
-                        check("editor-chess960", editor.is_chess960(), "Chess960")
+                        div()
+                            .text_as(13., T.muted)
+                            .child(ui::i18n::t("analyse.editor.castling")),
+                    )
+                    .child(
+                        check("editor-chess960", editor.is_chess960(), "common.chess960")
                             .text(13.)
                             .on_change(this.listen_with(move |screen, value, _, cx| {
                                 screen.edit_position(cx, |editor| editor.set_chess960(value));
                             })),
                     ),
             )
-            .child(castle_row(ui::i18n::t("White"), 0))
-            .child(castle_row(ui::i18n::t("Black"), 2));
+            .child(castle_row(ui::i18n::t("common.white"), 0))
+            .child(castle_row(ui::i18n::t("common.black"), 2));
         let status = match editor.position() {
             Ok(pos) => (GameTree::fen_of(&pos), T.muted),
             Err(reason) => (reason, T.warn),
@@ -376,7 +380,7 @@ impl AnalyseScreen {
                         div()
                             .text_as(13., T.muted)
                             .mr(px(4.))
-                            .child(ui::i18n::t("To move")),
+                            .child(ui::i18n::t("analyse.editor.move")),
                     )
                     .child(side(Color::White))
                     .child(side(Color::Black)),
@@ -403,7 +407,7 @@ impl AnalyseScreen {
                         },
                     )))
                     .child(
-                        tool("editor-clear", ui::i18n::t("Clear")).on_click(this.listen(
+                        tool("editor-clear", ui::i18n::t("common.clear")).on_click(this.listen(
                             move |screen, _, cx| {
                                 screen.edit_position(cx, |editor| {
                                     editor.board = Board::empty();
@@ -414,12 +418,18 @@ impl AnalyseScreen {
                     )
                     .child(div().flex_1())
                     .child(
-                        tool("editor-cancel", ui::i18n::t("Cancel"))
+                        tool("editor-cancel", ui::i18n::t("common.cancel"))
                             .on_click(this.listen(move |screen, _, cx| screen.close_editor(cx))),
                     )
-                    .child(tool("editor-done", ui::i18n::t("Done")).primary().on_click(
-                        this.listen(move |screen, window, cx| screen.apply_editor(window, cx)),
-                    )),
+                    .child(
+                        tool("editor-done", ui::i18n::t("analyse.done"))
+                            .primary()
+                            .on_click(
+                                this.listen(move |screen, window, cx| {
+                                    screen.apply_editor(window, cx)
+                                }),
+                            ),
+                    ),
             )
             .into_any_element()
     }

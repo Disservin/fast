@@ -158,8 +158,13 @@ decoration is kept to a minimum.
 
 ### Writing
 
-- Wrap all interface text in `ui::i18n::t()`. English is the key, and other languages
-  (currently German) live in `i18n.rs`. `btn`, `check` and `section_label` already translate their labels.
+- Wrap all interface text in `ui::i18n::t()` with a structured key, not English: `screen.file.name`
+  (`analyse.engines_panel.expand`), `screen.name` for text shared within a screen, `common.name`
+  across screens, `app.file.name` for files outside `screens`, and `ui.file.name` in the `ui` crate.
+  Add each key to `crates/ui/locales/en.toml` and to every other language there (currently
+  `de.toml`); a missing translation falls back to English. Placeholders are `{}`, filled by `tf()`.
+  `btn`, `check`, `section_label` and the other widgets take a key and translate it. Keep PGN tag
+  names, UCI option names and stored data (default tag and database names) in English.
 - Use sentence case for labels and buttons ("Replace cached analysis", not "Replace Cached
   Analysis"). The only uppercase text is section labels and tiny column captions.
 - Keep text short and plain. Name things the way a chess player would, and write button labels as verbs.

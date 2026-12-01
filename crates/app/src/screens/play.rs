@@ -191,7 +191,7 @@ impl EngineTime {
             },
             unlimited: saved.unlimited,
             kind: new_select(
-                vec!["Depth".into(), "Nodes".into()],
+                vec!["common.depth".into(), "common.nodes".into()],
                 saved.limit_kind.min(1),
                 window,
                 cx,
@@ -377,11 +377,11 @@ impl PlayScreen {
         let black = choice(other, true, |screen| &mut screen.black, cx);
         let start_from = new_select(
             [
-                "Starting position",
-                "Current Analyse position",
-                "Repertoire line",
+                "common.starting_position",
+                "play.current_analyse_position",
+                "play.repertoire_line",
                 "FEN",
-                "Chess960",
+                "common.chess960",
             ]
             .map(SharedString::from)
             .to_vec(),
@@ -393,7 +393,7 @@ impl PlayScreen {
         let engine_times = saved_times
             .each_ref()
             .map(|saved| EngineTime::new(saved, window, cx));
-        let book_path = new_input("", "Opening book (.pgn or .epd)", window, cx);
+        let book_path = new_input("", "play.opening_book_pgn_epd", window, cx);
         let custom_time = crate::controls::ClockInput::new("5", 2, "3", window, cx);
         let chess960_number = new_input(
             model.read(cx).config.chess960_number.min(959).to_string(),
@@ -401,7 +401,7 @@ impl PlayScreen {
             window,
             cx,
         );
-        let start_fen = new_input("", "Paste a FEN", window, cx);
+        let start_fen = new_input("", "play.paste_fen", window, cx);
         subscriptions.extend([
             cx.subscribe(
                 &chess960_number,
@@ -555,7 +555,7 @@ impl PlayScreen {
                 ..
             }) => format!("{} vs {opponent_name}, {label}", white.name).into(),
             Some(game) => format!("vs {}, {}", game.opponent_name, game.label).into(),
-            None => ui::i18n::t("New game").into(),
+            None => ui::i18n::t("common.new_game").into(),
         }
     }
 
@@ -744,14 +744,16 @@ impl Render for PlayScreen {
                             .child(
                                 h_flex()
                                     .gap(px(6.))
-                                    .child(btn("new-engine-game", "New game").compact().on_click(
-                                        this.listen(move |screen, _, cx| {
-                                            screen.new_engine_game(cx)
-                                        }),
-                                    ))
+                                    .child(
+                                        btn("new-engine-game", "common.new_game")
+                                            .compact()
+                                            .on_click(this.listen(move |screen, _, cx| {
+                                                screen.new_engine_game(cx)
+                                            })),
+                                    )
                                     .child({
                                         let this = cx.entity();
-                                        btn("stop-self-play", "Stop")
+                                        btn("stop-self-play", "common.stop")
                                             .compact()
                                             .disabled(!in_game)
                                             .on_click(
@@ -760,7 +762,7 @@ impl Render for PlayScreen {
                                     })
                                     .child({
                                         let this = cx.entity();
-                                        btn("analyse-game", "Analyse this game")
+                                        btn("analyse-game", "play.analyse_game")
                                             .compact()
                                             .disabled(self.game.is_none())
                                             .on_click(this.listen(move |screen, window, cx| {

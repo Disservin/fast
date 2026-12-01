@@ -77,5 +77,5 @@ pub(super) fn icon_x(id: impl Into<gpui::ElementId>) -> ui::widgets::Btn {
         .w(22.)
         .h(28.)
         .pad(0.)
-        .tooltip(ui::i18n::t("Delete"))
+        .tooltip(ui::i18n::t("common.delete"))
 }

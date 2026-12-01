@@ -60,7 +60,7 @@ pub(super) fn window_controls(window: &Window) -> impl IntoElement {
                 control(
                     "window-minimize",
                     "icons/minus.svg",
-                    ui::i18n::t("Minimize"),
+                    ui::i18n::t("shell.chrome.minimize"),
                 )
                 .on_click(|window, _| window.minimize_window()),
             ))
@@ -72,9 +72,9 @@ pub(super) fn window_controls(window: &Window) -> impl IntoElement {
                     "window-maximize",
                     "icons/square.svg",
                     if maximized {
-                        ui::i18n::t("Restore")
+                        ui::i18n::t("shell.chrome.restore")
                     } else {
-                        ui::i18n::t("Maximize")
+                        ui::i18n::t("shell.chrome.maximize")
                     },
                 )
                 .on_click(|window, _| window.zoom_window()),
@@ -82,7 +82,7 @@ pub(super) fn window_controls(window: &Window) -> impl IntoElement {
         })
         .child(system_control(
             WindowControlArea::Close,
-            control("window-close", "icons/x.svg", ui::i18n::t("Close"))
+            control("window-close", "icons/x.svg", ui::i18n::t("common.close"))
                 .on_click(|window, _| window.remove_window()),
         ))
 }

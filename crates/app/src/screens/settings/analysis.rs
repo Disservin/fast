@@ -72,12 +72,18 @@ impl SettingsScreen {
             .map(|engine| (engine.id, engine.name.clone()))
             .collect();
         let this = cx.entity();
-        let toggle = check("kibitz-on", kibitz.enabled, "Analyse with a kibitz engine").on_change(
-            this.listen_with(move |screen, value, _, cx| {
-                screen.update_kibitz(cx, |kibitz| kibitz.enabled = value)
-            }),
-        );
-        let mut choices = vec![(None, SharedString::from("First analysis engine"))];
+        let toggle = check(
+            "kibitz-on",
+            kibitz.enabled,
+            "settings.analysis.analyse_kibitz_engine",
+        )
+        .on_change(this.listen_with(move |screen, value, _, cx| {
+            screen.update_kibitz(cx, |kibitz| kibitz.enabled = value)
+        }));
+        let mut choices = vec![(
+            None,
+            SharedString::from("settings.analysis.first_analysis_engine"),
+        )];
         choices.extend(
             engines
                 .into_iter()
@@ -120,9 +126,9 @@ impl SettingsScreen {
         };
         let threads = kibitz.threads.max(1);
         let hash = kibitz.hash_mb.max(1);
-        section(ui::i18n::t("Kibitz engine"))
+        section(ui::i18n::t("settings.analysis.kibitz_engine"))
             .child(option_row(
-                ui::i18n::t("Line previews"),
+                ui::i18n::t("settings.analysis.line_previews"),
                 Some(ui::i18n::t(
                     "Clicking a move in Line preview analyses that position with a second \
                      engine, shown below the line, while the main analysis keeps searching \
@@ -130,9 +136,13 @@ impl SettingsScreen {
                 )),
                 toggle,
             ))
-            .child(option_row(ui::i18n::t("Engine"), None, engine_choice))
             .child(option_row(
-                ui::i18n::t("Threads"),
+                ui::i18n::t("common.engine"),
+                None,
+                engine_choice,
+            ))
+            .child(option_row(
+                ui::i18n::t("common.threads"),
                 None,
                 stepper(
                     "kibitz-threads",
@@ -161,7 +171,7 @@ impl SettingsScreen {
         let model = self.model.read(cx);
         let mut choices = vec![(
             None,
-            SharedString::from(ui::i18n::t("First analysis engine")),
+            SharedString::from(ui::i18n::t("settings.analysis.first_analysis_engine")),
         )];
         choices.extend(
             model
@@ -223,13 +233,13 @@ impl SettingsScreen {
             );
         v_flex()
             .gap(px(16.))
-            .child(page_title(ui::i18n::t("Analysis")))
+            .child(page_title(ui::i18n::t("settings.analysis_title")))
             .child(self.render_kibitz(cx))
             .child(self.render_note_tags(cx))
             .child(
-                section(ui::i18n::t("Backwards analysis"))
+                section(ui::i18n::t("settings.analysis.backwards_analysis"))
                     .child(option_row(
-                        ui::i18n::t("Review engine"),
+                        ui::i18n::t("settings.analysis.review_engine"),
                         Some(ui::i18n::t(
                             "The engine that analyses the game for the game review. Only \
                              engines turned on in Analyse can review.",
@@ -237,7 +247,7 @@ impl SettingsScreen {
                         self.render_backward_engine(cx),
                     ))
                     .child(option_row(
-                        ui::i18n::t("Nodes per position"),
+                        ui::i18n::t("settings.analysis.nodes_per_position"),
                         Some(ui::i18n::t(
                             "The review engine searches this many nodes in every position, \
                              from the last move back to the first. A fixed node count gives \

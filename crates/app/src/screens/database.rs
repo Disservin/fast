@@ -88,13 +88,24 @@ impl GameEditor {
     }
 }
 
-const COLOURS: [&str; 3] = ["Any", "White", "Black"];
+const COLOURS: [&str; 3] = ["database.any", "common.white", "common.black"];
 /// Result choices with a player set, and without one.
-const PLAYER_RESULTS: [&str; 4] = ["Any", "Win", "Draw", "Loss"];
-const BOARD_RESULTS: [&str; 4] = ["Any", "1–0", "½–½", "0–1"];
+const PLAYER_RESULTS: [&str; 4] = [
+    "database.any",
+    "database.win",
+    "common.draw",
+    "database.loss",
+];
+const BOARD_RESULTS: [&str; 4] = ["database.any", "1–0", "½–½", "0–1"];
 /// How long typing must pause before the filter runs.
 const FILTER_DELAY: std::time::Duration = std::time::Duration::from_millis(200);
-const TIME_CONTROLS: [&str; 5] = ["Any", "Rapid + Classical", "Classical", "Rapid", "Blitz"];
+const TIME_CONTROLS: [&str; 5] = [
+    "database.any",
+    "Rapid + Classical",
+    "Classical",
+    "Rapid",
+    "Blitz",
+];
 /// Rows fetched per page as the table scrolls.
 const PAGE: usize = 200;
 const ROW_H: f32 = 37.5;
@@ -150,11 +161,11 @@ impl Downloading {
     /// Reports a waiting or cancellation state immediately, including before the first game.
     fn status(&self) -> String {
         if self.control.is_cancelled() {
-            return ui::i18n::t("Cancelling download…").to_owned();
+            return ui::i18n::t("database.cancelling_download").to_owned();
         }
         if let Some(seconds) = self.waiting {
             return ui::i18n::tf(
-                "{} asks us to wait. Retrying in {} s.",
+                "database.asks_us_wait_retrying_s",
                 &[self.site.name(), &seconds.to_string()],
             );
         }
@@ -425,19 +436,19 @@ impl DatabaseScreen {
         let eco = new_input(if demo { "B90–B99" } else { "" }, "A00–E99", window, cx);
         let opp_rating = new_input(
             if demo { "1900" } else { "" },
-            ui::i18n::t("Any"),
+            ui::i18n::t("database.any"),
             window,
             cx,
         );
         let time_control = translated_select(&TIME_CONTROLS, usize::from(demo), window, cx);
         let result = translated_select(&BOARD_RESULTS, 0, window, cx);
-        let date_from = new_input("", "From", window, cx);
-        let date_to = new_input("", "To", window, cx);
-        let event = new_input("", "Event or site", window, cx);
-        let min_rating = new_input("", "Min", window, cx);
-        let max_rating = new_input("", "Max", window, cx);
-        let min_moves = new_input("", "Min", window, cx);
-        let max_moves = new_input("", "Max", window, cx);
+        let date_from = new_input("", "database.from", window, cx);
+        let date_to = new_input("", "database.to", window, cx);
+        let event = new_input("", "database.event_site", window, cx);
+        let min_rating = new_input("", "database.min", window, cx);
+        let max_rating = new_input("", "common.max", window, cx);
+        let min_moves = new_input("", "database.min", window, cx);
+        let max_moves = new_input("", "common.max", window, cx);
         let preview_board = cx.new(|_| BoardView::new("preview-board").read_only());
         let prefs = model.read(cx).config.board.prefs();
         preview_board.update(cx, |board, cx| board.set_prefs(prefs, cx));
@@ -464,7 +475,7 @@ impl DatabaseScreen {
             } else {
                 ""
             },
-            "Reference FEN",
+            "database.reference_fen",
             window,
             cx,
         );
@@ -480,7 +491,7 @@ impl DatabaseScreen {
             .iter()
             .find(|engine| engine.enabled && engine.use_review)
             .map(|engine| engine.id);
-        let download_user = new_input("", ui::i18n::t("Username"), window, cx);
+        let download_user = new_input("", ui::i18n::t("database.username"), window, cx);
         let mut this = Self {
             model,
             workspace,

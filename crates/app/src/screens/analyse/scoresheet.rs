@@ -58,7 +58,7 @@ impl AnalyseScreen {
             .child(
                 icon_btn("sheet-expand", "icons/chevron-right.svg")
                     .compact()
-                    .tooltip(ui::i18n::t("Show the scoresheet"))
+                    .tooltip(ui::i18n::t("analyse.scoresheet.show_scoresheet"))
                     .on_click(
                         expand.listen(move |screen, _, cx| {
                             screen.set_scoresheet_collapsed(false, cx)
@@ -68,9 +68,17 @@ impl AnalyseScreen {
             .when_some(self.db_game.as_ref(), |rail, origin| {
                 let dirty = self.db_game_dirty();
                 let tip = if dirty {
-                    format!("{}: {}", origin.name, ui::i18n::t("Unsaved changes"))
+                    format!(
+                        "{}: {}",
+                        origin.name,
+                        ui::i18n::t("analyse.scoresheet.unsaved_changes")
+                    )
                 } else {
-                    format!("{}: {}", origin.name, ui::i18n::t("Saved in this database"))
+                    format!(
+                        "{}: {}",
+                        origin.name,
+                        ui::i18n::t("analyse.scoresheet.saved_database")
+                    )
                 };
                 rail.child(
                     icon_btn("sheet-rail-save", "icons/database.svg")
@@ -116,19 +124,19 @@ impl AnalyseScreen {
                                     .text_size(px(12.))
                                     .text_color(rgb(if dirty { T.warn } else { T.muted }))
                                     .child(if dirty {
-                                        ui::i18n::t("Unsaved changes")
+                                        ui::i18n::t("analyse.scoresheet.unsaved_changes")
                                     } else {
-                                        ui::i18n::t("Saved in this database")
+                                        ui::i18n::t("analyse.scoresheet.saved_database")
                                     }),
                             ),
                     )
                     .child(
-                        btn("db-game-save", "Save")
+                        btn("db-game-save", "common.save")
                             .compact()
                             .when(dirty, |button| button.primary())
                             .disabled(!dirty)
                             .tooltip(ui::i18n::t(
-                                "Save moves, comments and variations to the database (Ctrl+S)",
+                                "analyse.scoresheet.save_moves_comments_variations_database",
                             ))
                             .on_click(this.listen(move |screen, _, cx| screen.save_game(cx))),
                     ),
@@ -143,7 +151,7 @@ impl AnalyseScreen {
                     format!(
                         "{}, {} {}",
                         mark.loss,
-                        ui::i18n::t("engine line"),
+                        ui::i18n::t("analyse.scoresheet.engine_line"),
                         mark.best
                     )
                 };
@@ -161,7 +169,9 @@ impl AnalyseScreen {
                     .on_click(this.listen(move |screen, window, cx| screen.jump(node, window, cx))),
                 );
             }
-            strip = strip.child(section_label("Review findings")).child(chips);
+            strip = strip
+                .child(section_label("common.review_findings"))
+                .child(chips);
         }
         Some(strip.into_any_element())
     }
@@ -194,7 +204,7 @@ impl AnalyseScreen {
                 });
             }),
             book: self.book_line(),
-            unfinished: game_card::result_label(self.tree.header("Result")) == "Unfinished",
+            unfinished: game_card::result_label(self.tree.header("Result")) == "analyse.unfinished",
         };
         let style = self.model.read(cx).config.view.scoresheet;
         let sheet = match self.sheet_tab {
@@ -223,7 +233,7 @@ impl AnalyseScreen {
                                     .mini()
                                     .w(24.)
                                     .pad(0.)
-                                    .tooltip(ui::i18n::t("Hide the scoresheet"))
+                                    .tooltip(ui::i18n::t("analyse.scoresheet.hide_scoresheet"))
                                     .on_click(this.listen(move |screen, _, cx| {
                                         screen.set_scoresheet_collapsed(true, cx)
                                     })),
@@ -262,7 +272,7 @@ impl AnalyseScreen {
                         .border_t_as(T.border)
                         .child(gpui_component::input::Textarea::new(&comment).h(px(80.)))
                         .child(
-                            btn("comment-save", "Save comment")
+                            btn("comment-save", "analyse.scoresheet.save_comment")
                                 .primary()
                                 .h(30.)
                                 .on_click(save.listen(move |screen, _, cx| {

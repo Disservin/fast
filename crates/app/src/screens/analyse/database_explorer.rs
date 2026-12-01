@@ -55,7 +55,7 @@ pub(super) fn results_bar(
 ) -> gpui::AnyElement {
     let shares = result_shares(stat);
     let tooltip = ui::i18n::tf(
-        "White wins: {}%, draws: {}%, Black wins: {}%, unfinished: {}%",
+        "analyse.database_explorer.white_wins_draws_black_wins",
         &shares
             .map(|share| format!("{:.1}", share * 100.))
             .iter()
@@ -258,7 +258,10 @@ impl AnalyseScreen {
             .as_ref()
             .is_some_and(|path| !known.contains(path));
         if removed && let Some(entry) = self.explorer_database(cx) {
-            let message = ui::i18n::tf("Opening tree now uses {}", &[&entry.name]);
+            let message = ui::i18n::tf(
+                "analyse.database_explorer.opening_tree_now_uses",
+                &[&entry.name],
+            );
             self.model.toast(message, cx);
         }
         self.query_databases(cx);
@@ -419,7 +422,7 @@ impl AnalyseScreen {
     ) -> gpui::AnyElement {
         let this = cx.entity();
         let name = self.explorer_database(cx).map_or_else(
-            || ui::i18n::t("Reference").to_owned(),
+            || ui::i18n::t("analyse.database_explorer.reference").to_owned(),
             |entry| explorer_label(&entry.name),
         );
         let open = self.explorer_menu;
@@ -442,7 +445,7 @@ impl AnalyseScreen {
             .when(open.is_none(), |button| {
                 button.tooltip(|window, cx| {
                     gpui_component::tooltip::Tooltip::new(ui::i18n::t(
-                        "Choose the database for the opening tree",
+                        "analyse.database_explorer.choose_database_opening_tree",
                     ))
                     .build(window, cx)
                 })
@@ -524,11 +527,9 @@ impl AnalyseScreen {
                                 .py(px(4.))
                                 .child(div().truncate().child(entry.name.clone()))
                                 .when(is_game_db, |cell| {
-                                    cell.child(
-                                        div()
-                                            .text_as(11., T.muted)
-                                            .child(ui::i18n::t("This game's database")),
-                                    )
+                                    cell.child(div().text_as(11., T.muted).child(ui::i18n::t(
+                                        "analyse.database_explorer.games_database",
+                                    )))
                                 }),
                         )
                         .child(

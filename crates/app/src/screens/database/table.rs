@@ -20,7 +20,7 @@ impl DatabaseScreen {
                     .gap(px(10.))
                     .child(
                         mono(ui::i18n::tf(
-                            "{} matching games",
+                            "database.table.matching_games",
                             &[&format_count(self.stats.games)],
                         ))
                         .text_size(px(14.))
@@ -30,9 +30,12 @@ impl DatabaseScreen {
                         btn(
                             "toggle-filters",
                             if filtered > 0 {
-                                ui::i18n::tf("Filters ({})", &[&filtered.to_string()])
+                                ui::i18n::tf(
+                                    "database.table.filters_count",
+                                    &[&filtered.to_string()],
+                                )
                             } else {
-                                ui::i18n::t("Filters").to_owned()
+                                ui::i18n::t("database.table.filters").to_owned()
                             },
                         )
                         .compact()
@@ -43,9 +46,13 @@ impl DatabaseScreen {
                         }))
                     })
                     .when(filtered > 0, |row| {
-                        row.child(btn("clear-filters", "Clear filters").compact().on_click(
-                            this.listen(move |screen, window, cx| screen.clear_filters(window, cx)),
-                        ))
+                        row.child(
+                            btn("clear-filters", "database.table.clear_filters")
+                                .compact()
+                                .on_click(this.listen(move |screen, window, cx| {
+                                    screen.clear_filters(window, cx)
+                                })),
+                        )
                     }),
             )
             .child(
@@ -53,9 +60,13 @@ impl DatabaseScreen {
                     .gap(px(6.))
                     .children(self.render_review_progress(cx))
                     .child({
-                        btn("import-games", "Import games").compact().on_click(
-                            this.listen(move |screen, window, cx| screen.prompt_import(window, cx)),
-                        )
+                        btn("import-games", "database.import_games")
+                            .compact()
+                            .on_click(
+                                this.listen(move |screen, window, cx| {
+                                    screen.prompt_import(window, cx)
+                                }),
+                            )
                     })
                     .child(self.render_more_actions(cx)),
             )
@@ -71,7 +82,7 @@ impl DatabaseScreen {
                 .when(reviewing.engines == 1, |row| {
                     row.child(
                         mono(ui::i18n::tf(
-                            "Position {} / {}",
+                            "database.table.position",
                             &[&reviewing.ply.to_string(), &reviewing.plies.to_string()],
                         ))
                         .text_size(px(12.)),
@@ -79,7 +90,7 @@ impl DatabaseScreen {
                 })
                 .child(
                     mono(ui::i18n::tf(
-                        "Review {} / {}",
+                        "database.table.review",
                         &[
                             &reviewing
                                 .finished
@@ -95,9 +106,9 @@ impl DatabaseScreen {
                     btn(
                         "review-pause",
                         if reviewing.paused.load(std::sync::atomic::Ordering::Relaxed) {
-                            "Resume"
+                            "database.table.resume"
                         } else {
-                            "Pause"
+                            "common.pause"
                         },
                     )
                     .compact()
@@ -135,21 +146,23 @@ impl DatabaseScreen {
             .map(|(index, account)| (index, account.site, account.name.clone()))
             .collect();
         Button::new("database-more-actions")
-            .label(ui::i18n::t("More actions"))
+            .label(ui::i18n::t("common.more_actions"))
             .compact()
             .h(px(28.))
             .dropdown_menu(move |menu, _, _| {
                 let rename_path = selected.clone();
                 let duplicate_path = selected.clone();
                 let mut menu = menu
-                    .item(PopupMenuItem::new(ui::i18n::t("Review settings")).on_click(
-                        this.listen_event(move |screen, _, _, cx| {
-                            screen.set_review_settings_open(true, cx)
-                        }),
-                    ))
+                    .item(
+                        PopupMenuItem::new(ui::i18n::t("database.table.review_settings")).on_click(
+                            this.listen_event(move |screen, _, _, cx| {
+                                screen.set_review_settings_open(true, cx)
+                            }),
+                        ),
+                    )
                     .item(
                         PopupMenuItem::new(ui::i18n::t(if review_running {
-                            "Stop review"
+                            "database.table.stop_review"
                         } else {
                             "Analyse all"
                         }))
@@ -159,14 +172,14 @@ impl DatabaseScreen {
                         ),
                     )
                     .item(
-                        PopupMenuItem::new(ui::i18n::t("Export matching games"))
+                        PopupMenuItem::new(ui::i18n::t("database.table.export_matching_games"))
                             .disabled(selected.is_none())
                             .on_click(
                                 this.listen_event(move |screen, _, _, cx| screen.export_pgn(cx)),
                             ),
                     )
                     .item(
-                        PopupMenuItem::new(ui::i18n::t("Rename database"))
+                        PopupMenuItem::new(ui::i18n::t("database.table.rename_database"))
                             .disabled(!renamable)
                             .on_click(this.listen_event(move |screen, _, window, cx| {
                                 if let Some(path) = &rename_path {
@@ -175,7 +188,7 @@ impl DatabaseScreen {
                             })),
                     )
                     .item(
-                        PopupMenuItem::new(ui::i18n::t("Duplicate database"))
+                        PopupMenuItem::new(ui::i18n::t("database.table.duplicate_database"))
                             .disabled(selected.is_none())
                             .on_click(this.listen_event(move |screen, _, _, cx| {
                                 if let Some(path) = &duplicate_path {
@@ -186,7 +199,7 @@ impl DatabaseScreen {
                 if let Some(target) = &reimport {
                     let target = target.clone();
                     menu = menu.item(
-                        PopupMenuItem::new(ui::i18n::t("Re-import from file…")).on_click(
+                        PopupMenuItem::new(ui::i18n::t("database.table.re_import_file")).on_click(
                             this.listen_event(move |screen, _, _, cx| {
                                 screen.confirm_reimport = Some(target.clone());
                                 cx.notify();
@@ -196,12 +209,16 @@ impl DatabaseScreen {
                 }
                 for (index, site, name) in &accounts {
                     let index = *index;
-                    menu = menu.item(
-                        PopupMenuItem::new(ui::i18n::tf("Update {} from {}", &[name, site.name()]))
-                            .on_click(this.listen_event(move |screen, _, _, cx| {
-                                screen.update_account(index, cx)
-                            })),
-                    );
+                    menu =
+                        menu.item(
+                            PopupMenuItem::new(ui::i18n::tf(
+                                "database.table.update",
+                                &[name, site.name()],
+                            ))
+                            .on_click(this.listen_event(
+                                move |screen, _, _, cx| screen.update_account(index, cx),
+                            )),
+                        );
                 }
                 menu
             })
@@ -217,7 +234,7 @@ impl DatabaseScreen {
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .child(section_label("Score"))
+                    .child(section_label("common.score"))
                     .child(mono(if self.stats.games == 0 {
                         "—".to_owned()
                     } else {
@@ -276,14 +293,14 @@ impl DatabaseScreen {
             .px(px(12.))
             .children(busy)
             .child(self.sort_heading(SortKey::FileOrder, "#", Some(W_NUMBER), cx))
-            .child(self.sort_heading(SortKey::White, "White", None, cx))
-            .child(self.sort_heading(SortKey::Black, "Black", None, cx))
-            .child(self.sort_heading(SortKey::Result, "Result", Some(W_RESULT), cx))
-            .child(col_heading(px(W_LEFT), "Left rep."))
-            .child(self.sort_heading(SortKey::Moves, "Moves", Some(W_MOVES), cx))
-            .child(self.sort_heading(SortKey::Date, "Date", Some(W_DATE), cx))
-            .child(self.sort_heading(SortKey::Source, "Source", Some(W_SOURCE), cx))
-            .child(self.sort_heading(SortKey::Accuracy, "Acc.", Some(W_ACC), cx));
+            .child(self.sort_heading(SortKey::White, "common.white", None, cx))
+            .child(self.sort_heading(SortKey::Black, "common.black", None, cx))
+            .child(self.sort_heading(SortKey::Result, "common.result", Some(W_RESULT), cx))
+            .child(col_heading(px(W_LEFT), "database.table.left_rep"))
+            .child(self.sort_heading(SortKey::Moves, "common.moves", Some(W_MOVES), cx))
+            .child(self.sort_heading(SortKey::Date, "common.date", Some(W_DATE), cx))
+            .child(self.sort_heading(SortKey::Source, "common.source", Some(W_SOURCE), cx))
+            .child(self.sort_heading(SortKey::Accuracy, "database.table.acc", Some(W_ACC), cx));
         let count = self.ids.len();
         let list = uniform_list(
             "games-table",
@@ -345,20 +362,28 @@ impl DatabaseScreen {
             .context_menu({
                 let shown = self.ids.len();
                 move |menu, _, _| {
-                    menu.item(PopupMenuItem::new(ui::i18n::t("Open in Analyse")).on_click(
-                        this.listen_event(move |screen, _, window, cx| {
-                            screen.open_game_in_analyse(id, window, cx)
-                        }),
-                    ))
-                    .item(PopupMenuItem::new(ui::i18n::t("Edit game…")).on_click(
-                        this.listen_event(move |screen, _, window, cx| {
-                            screen.open_editor(id, window, cx)
-                        }),
-                    ))
+                    menu.item(
+                        PopupMenuItem::new(ui::i18n::t("database.open_analyse")).on_click(
+                            this.listen_event(move |screen, _, window, cx| {
+                                screen.open_game_in_analyse(id, window, cx)
+                            }),
+                        ),
+                    )
+                    .item(
+                        PopupMenuItem::new(ui::i18n::t("database.table.edit_game")).on_click(
+                            this.listen_event(move |screen, _, window, cx| {
+                                screen.open_editor(id, window, cx)
+                            }),
+                        ),
+                    )
                     .separator()
-                    .item(PopupMenuItem::new(ui::i18n::t("Delete game…")).on_click(
-                        this.listen_event(move |screen, _, _, cx| screen.ask_delete(vec![id], cx)),
-                    ))
+                    .item(
+                        PopupMenuItem::new(ui::i18n::t("database.table.delete_game")).on_click(
+                            this.listen_event(move |screen, _, _, cx| {
+                                screen.ask_delete(vec![id], cx)
+                            }),
+                        ),
+                    )
                     .when(shown > 1, |menu| {
                         menu.item(
                             PopupMenuItem::new(format!(
@@ -417,7 +442,7 @@ impl DatabaseScreen {
                             ))
                             .tooltip(|window, cx| {
                                 gpui_component::tooltip::Tooltip::new(ui::i18n::t(
-                                    "Has comments or variations",
+                                    "database.table.has_comments_variations",
                                 ))
                                 .build(window, cx)
                             }),

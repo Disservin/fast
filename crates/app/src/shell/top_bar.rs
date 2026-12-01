@@ -76,7 +76,7 @@ impl Workspace {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| match result {
                 Ok(Some(game)) => this.open_pgn(&game.to_pgn(), 0, window, cx),
-                _ => this.model.toast("Could not open game", cx),
+                _ => this.model.toast("shell.top_bar.could_not_open_game", cx),
             });
         })
         .detach();
@@ -175,12 +175,14 @@ impl Workspace {
                     crate::controls::text_input(&self.path_input).into_any_element()
                 }))
                 .child(
-                    btn("path-ok", ui::i18n::t("Open")).primary().on_click(
-                        this.listen(move |this, window, cx| this.submit_path(window, cx)),
-                    ),
+                    btn("path-ok", ui::i18n::t("shell.top_bar.open"))
+                        .primary()
+                        .on_click(
+                            this.listen(move |this, window, cx| this.submit_path(window, cx)),
+                        ),
                 )
                 .child(
-                    btn("path-cancel", ui::i18n::t("Cancel")).on_click(cancel.listen(
+                    btn("path-cancel", ui::i18n::t("common.cancel")).on_click(cancel.listen(
                         move |model, _, cx| {
                             model.pending_path = None;
                             cx.notify();
@@ -200,7 +202,7 @@ impl Workspace {
                 format!("Settings › {}", self.settings.read(cx).page().title()).into()
             }
             Mode::Tournament => self.tournament.as_ref().map_or_else(
-                || ui::i18n::t("Tournament").into(),
+                || ui::i18n::t("common.tournament").into(),
                 |screen| screen.read(cx).breadcrumb(),
             ),
             Mode::TestPositions => self.test_positions.as_ref().map_or_else(
@@ -245,7 +247,7 @@ impl Workspace {
             } else {
                 BtnKind::Ghost
             })
-            .tooltip(ui::i18n::t("Open a new tab"))
+            .tooltip(ui::i18n::t("shell.open_new_tab"))
             .on_click(cx.entity().listen(move |this, _, cx| {
                 this.new_tab_menu_open = !this.new_tab_menu_open;
                 cx.notify();
@@ -282,15 +284,15 @@ impl Workspace {
             let count = self.model.read(cx).analysis_engines().len();
             let analyse = self.analyse.read(cx);
             let template = if count == 0 {
-                "No engine"
+                "common.no_engine"
             } else if analyse.live_paused(cx) {
-                "Engines paused"
+                "shell.top_bar.engines_paused"
             } else if !analyse.live_on(cx) {
-                "Engines stopped"
+                "shell.top_bar.engines_stopped"
             } else if count == 1 {
-                "1 engine running"
+                "shell.top_bar.1_engine_running"
             } else {
-                "{} engines running"
+                "shell.top_bar.engines_running"
             };
             ui::i18n::t(template).replace("{}", &count.to_string())
         })
@@ -316,7 +318,7 @@ impl Workspace {
                 .dot(if ok && running { T.good } else { T.faint })
                 .trailing_icon("icons/chevron-down.svg")
                 .selected(self.engine_menu_open)
-                .tooltip("Choose engines, pause them or open engine settings")
+                .tooltip("shell.top_bar.choose_engines_pause_them_open")
                 .on_click(this.listen(move |this, _, cx| {
                     this.engine_menu_open = !this.engine_menu_open;
                     cx.notify();
@@ -351,12 +353,16 @@ impl Workspace {
                 div()
                     .px(px(14.))
                     .py(px(6.))
-                    .child(ui::widgets::section_label("Analysis engines")),
+                    .child(ui::widgets::section_label("shell.top_bar.analysis_engines")),
             );
         if engines.is_empty() {
-            menu = menu.child(div().px(px(14.)).py(px(6.)).text_color(rgb(T.muted)).child(
-                ui::i18n::t("No engines yet. Add one in Settings › Engines."),
-            ));
+            menu = menu.child(
+                div()
+                    .px(px(14.))
+                    .py(px(6.))
+                    .text_color(rgb(T.muted))
+                    .child(ui::i18n::t("shell.top_bar.no_engines_yet_add_one")),
+            );
         }
         for engine in &engines {
             let id = engine.id;
@@ -399,11 +405,11 @@ impl Workspace {
                     btn(
                         "engine-menu-run",
                         if !on {
-                            "Start analysis"
+                            "shell.top_bar.start_analysis"
                         } else if paused {
-                            "Resume analysis"
+                            "shell.top_bar.resume_analysis"
                         } else {
-                            "Pause analysis"
+                            "shell.top_bar.pause_analysis"
                         },
                     )
                     .compact()
@@ -429,7 +435,7 @@ impl Workspace {
                 )
             })
             .child(
-                btn("engine-menu-settings", "Engine settings")
+                btn("engine-menu-settings", "shell.top_bar.engine_settings")
                     .compact()
                     .kind(BtnKind::Ghost)
                     .left()
@@ -538,13 +544,13 @@ impl Workspace {
                         cx.notify();
                     }));
                 let status = if self.search_pending {
-                    "Searching…"
+                    "common.searching"
                 } else if self.search_failed {
-                    "Some databases could not be searched"
+                    "shell.top_bar.some_databases_could_not_searched"
                 } else if self.search_results.is_empty() {
-                    "No matching games"
+                    "shell.top_bar.no_matching_games"
                 } else {
-                    "Matching games"
+                    "shell.top_bar.matching_games"
                 };
                 results = results.child(
                     div()
@@ -591,7 +597,7 @@ impl Workspace {
             icon_btn("settings", "icons/settings.svg")
                 .w(48.)
                 .selected(settings_active)
-                .tooltip(ui::i18n::t("Settings"))
+                .tooltip(ui::i18n::t("common.settings"))
                 .on_click(this.listen(move |this, _, cx| {
                     let next = if this.mode == Mode::Settings {
                         Mode::Analyse
@@ -685,10 +691,18 @@ impl Workspace {
                             .gap(px(2.))
                             .rounded(px(6.))
                             .bg(rgb(T.bg))
-                            .child(self.mode_button(Mode::Analyse, ui::i18n::t("Analyse"), cx))
-                            .child(self.mode_button(Mode::Database, ui::i18n::t("Database"), cx))
-                            .child(self.mode_button(Mode::Train, ui::i18n::t("Train"), cx))
-                            .child(self.mode_button(Mode::Play, ui::i18n::t("Play"), cx))
+                            .child(self.mode_button(
+                                Mode::Analyse,
+                                ui::i18n::t("common.analyse"),
+                                cx,
+                            ))
+                            .child(self.mode_button(
+                                Mode::Database,
+                                ui::i18n::t("common.database"),
+                                cx,
+                            ))
+                            .child(self.mode_button(Mode::Train, ui::i18n::t("common.train"), cx))
+                            .child(self.mode_button(Mode::Play, ui::i18n::t("common.play"), cx))
                             .child(self.new_tab_mode_button(cx)),
                     ),
             )

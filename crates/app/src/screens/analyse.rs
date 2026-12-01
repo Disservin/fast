@@ -333,11 +333,11 @@ impl AnalyseScreen {
         let kibitz = cx.new(|_| crate::kibitz::Kibitz::default());
         let note = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(ui::i18n::t("Plans, ideas, things to remember…"))
+                .placeholder(ui::i18n::t("analyse.plans_ideas_things_remember"))
         });
         let comment = cx.new(|cx| TextareaState::new(window, cx));
         let fen_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(ui::i18n::t("Paste a FEN and press Enter"))
+            InputState::new(window, cx).placeholder(ui::i18n::t("analyse.paste_fen_press_enter"))
         });
         let scrubber = cx.new(|_| {
             gpui_component::slider::SliderState::new()
@@ -564,7 +564,7 @@ impl AnalyseScreen {
                 .map(|variation| format!("Najdorf — {variation}"))
                 .unwrap_or_else(|| opening.name.to_owned())
                 .into(),
-            None => ui::i18n::t("New game").into(),
+            None => ui::i18n::t("common.new_game").into(),
         }
     }
 
@@ -882,9 +882,9 @@ impl AnalyseScreen {
     /// an em dash as the rating when the game does not say.
     fn player(&self, side: chess_core::Color) -> (String, String) {
         let (tag, fallback) = if side.is_white() {
-            ("White", ui::i18n::t("White"))
+            ("White", ui::i18n::t("common.white"))
         } else {
-            ("Black", ui::i18n::t("Black"))
+            ("Black", ui::i18n::t("common.black"))
         };
         let known = |tag: &str| {
             self.tree

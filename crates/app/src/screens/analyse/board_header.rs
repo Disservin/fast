@@ -5,18 +5,24 @@ use super::*;
 
 /// Words for a White-relative evaluation, as a player would say it.
 pub(super) fn assessment(score: Score) -> String {
-    let side = |white: bool| ui::i18n::t(if white { "White" } else { "Black" });
+    let side = |white: bool| {
+        ui::i18n::t(if white {
+            "common.white"
+        } else {
+            "common.black"
+        })
+    };
     if let Score::Mate(mate) = score {
-        return ui::i18n::t("{} mates in {}")
+        return ui::i18n::t("analyse.board_header.mates")
             .replacen("{}", side(mate > 0), 1)
             .replacen("{}", &mate.abs().to_string(), 1);
     }
     let chances = engine::quality::winning_chances(score);
     let template = match chances.abs() {
-        c if c < 0.1 => return ui::i18n::t("Equal position").to_owned(),
-        c if c < 0.25 => "Slight edge for {}",
-        c if c < 0.5 => "Clear advantage for {}",
-        _ => "{} is winning",
+        c if c < 0.1 => return ui::i18n::t("analyse.board_header.equal_position").to_owned(),
+        c if c < 0.25 => "analyse.board_header.slight_edge",
+        c if c < 0.5 => "analyse.board_header.clear_advantage",
+        _ => "analyse.board_header.winning",
     };
     ui::i18n::t(template).replace("{}", side(chances > 0.))
 }
@@ -85,16 +91,16 @@ impl AnalyseScreen {
     ) -> impl IntoElement + use<> {
         let shown = self.shown_pos();
         let turn = if shown.turn().is_white() {
-            ui::i18n::t("White")
+            ui::i18n::t("common.white")
         } else {
-            ui::i18n::t("Black")
+            ui::i18n::t("common.black")
         };
         let status = if self.editor.is_some() {
-            ui::i18n::t("Edit position").to_owned()
+            ui::i18n::t("analyse.edit_position").to_owned()
         } else if let Some(end) = end {
             end.describe().to_owned()
         } else {
-            ui::i18n::t("{} to move").replace("{}", turn)
+            ui::i18n::t("analyse.board_header.move").replace("{}", turn)
         };
         let ply = self.tree.node(self.current).ply;
         let context = if self.editor.is_some() {
@@ -102,10 +108,10 @@ impl AnalyseScreen {
         } else if let Some(preview) = self.pv_preview_label(ply) {
             Some(preview)
         } else if self.current == GameTree::ROOT {
-            Some(ui::i18n::t("Starting position").to_owned())
+            Some(ui::i18n::t("common.starting_position").to_owned())
         } else {
             Some(
-                ui::i18n::t("After {}, move {}")
+                ui::i18n::t("analyse.board_header.after_move")
                     .replacen("{}", &self.tree.move_label(self.current), 1)
                     .replacen("{}", &(ply / 2 + 1).to_string(), 1),
             )
@@ -202,7 +208,7 @@ impl AnalyseScreen {
                             .bg(rgb(ui::board::last_move_color(light)))
                             .border_as(T.border_strong),
                     )
-                    .child(ui::i18n::t("Last move")),
+                    .child(ui::i18n::t("analyse.last_move")),
             )
         })
     }

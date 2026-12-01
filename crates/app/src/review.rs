@@ -135,7 +135,7 @@ pub(crate) fn review_findings(game: &GameDetails) -> Vec<ReviewFinding> {
             format!("{fullmove}...{}", game.sans[ply])
         };
         let loss_label = if mate_lost {
-            ui::i18n::t("Mate lost").to_owned()
+            ui::i18n::t("app.review.mate_lost").to_owned()
         } else {
             format!("−{:.2}", f64::from(loss) / 100.0)
         };
@@ -146,9 +146,9 @@ pub(crate) fn review_findings(game: &GameDetails) -> Vec<ReviewFinding> {
                 game.sans[ply],
                 before.mate_distance.unwrap_or_default().abs(),
                 if white_moved {
-                    ui::i18n::t("White")
+                    ui::i18n::t("common.white")
                 } else {
-                    ui::i18n::t("Black")
+                    ui::i18n::t("common.black")
                 },
             )
         } else {
@@ -158,9 +158,9 @@ pub(crate) fn review_findings(game: &GameDetails) -> Vec<ReviewFinding> {
                 game.sans[ply],
                 f64::from(loss) / 100.0,
                 if white_moved {
-                    ui::i18n::t("White")
+                    ui::i18n::t("common.white")
                 } else {
-                    ui::i18n::t("Black")
+                    ui::i18n::t("common.black")
                 },
             )
         };

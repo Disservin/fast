@@ -181,7 +181,7 @@ impl DatabaseScreen {
     ) -> impl IntoElement + use<> {
         let this = cx.entity();
         let mut column = v_flex().p(px(16.));
-        column = column.child(section_label("Preview").mb(px(9.)));
+        column = column.child(section_label("common.preview").mb(px(9.)));
         if let Some(preview) = &self.preview {
             let row = &preview.row;
             let mut meta = Vec::new();
@@ -215,15 +215,15 @@ impl DatabaseScreen {
                         .flex_wrap()
                         .gap(px(6.))
                         .mb(px(8.))
-                        .child(section_label("Review").mr(px(4.)))
+                        .child(section_label("database.preview.review").mr(px(4.)))
                         .child(stat(
-                            ui::i18n::t("White"),
+                            ui::i18n::t("common.white"),
                             review
                                 .white_accuracy
                                 .map_or_else(|| "—".to_owned(), |value| format!("{value:.1}%")),
                         ))
                         .child(stat(
-                            ui::i18n::t("Black"),
+                            ui::i18n::t("common.black"),
                             review
                                 .black_accuracy
                                 .map_or_else(|| "—".to_owned(), |value| format!("{value:.1}%")),
@@ -249,7 +249,7 @@ impl DatabaseScreen {
                     });
                 }
                 column = column
-                    .child(section_label("Review findings").mt(px(6.)))
+                    .child(section_label("common.review_findings").mt(px(6.)))
                     .child(list);
             }
         }
@@ -269,11 +269,11 @@ impl DatabaseScreen {
                 h_flex()
                     .gap(px(6.))
                     .child(
-                        btn("open-analyse", "Open in Analyse")
+                        btn("open-analyse", "database.open_analyse")
                             .flex_1()
                             .disabled(previewed.is_none())
                             .tooltip(ui::i18n::t(
-                                "Saving in Analyse updates this game. Double-click a row to open it.",
+                                "database.preview.saving_analyse_updates_game_double",
                             ))
                             .on_click(this.listen(move |screen, window, cx| {
                                 screen.open_in_analyse(window, cx)
@@ -282,7 +282,9 @@ impl DatabaseScreen {
                     .child(
                         icon_btn("edit-game", "icons/pencil.svg")
                             .disabled(previewed.is_none())
-                            .tooltip(ui::i18n::t("Edit players, result and other headers"))
+                            .tooltip(ui::i18n::t(
+                                "database.preview.edit_players_result_other_headers",
+                            ))
                             .on_click(this.listen(move |screen, window, cx| {
                                 if let Some(id) = previewed {
                                     screen.open_editor(id, window, cx);
@@ -292,7 +294,7 @@ impl DatabaseScreen {
                     .child(
                         icon_btn("delete-game", "icons/trash.svg")
                             .disabled(previewed.is_none())
-                            .tooltip(ui::i18n::t("Delete this game"))
+                            .tooltip(ui::i18n::t("database.preview.delete_game"))
                             .on_click(move |_, cx| {
                                 if let Some(id) = previewed {
                                     delete.update(cx, |screen, cx| screen.ask_delete(vec![id], cx));
@@ -327,7 +329,7 @@ impl RenderOnce for FindingRow {
         let text = SharedString::from(format!(
             "{} {}",
             self.finding.text,
-            ui::i18n::t("Click to open it in Analyse.")
+            ui::i18n::t("database.preview.click_open_analyse")
         ));
         h_flex()
             .id(id)

@@ -66,12 +66,12 @@ impl BoardTheme {
 impl DisplayName for BoardTheme {
     fn name(&self) -> &'static str {
         match self {
-            Self::Blue => "Blue",
-            Self::Walnut => "Walnut",
-            Self::Moss => "Moss",
-            Self::Graphite => "Graphite",
-            Self::Paper => "Paper",
-            Self::Plum => "Plum",
+            Self::Blue => "ui.board.blue",
+            Self::Walnut => "ui.board.walnut",
+            Self::Moss => "ui.board.moss",
+            Self::Graphite => "ui.board.graphite",
+            Self::Paper => "ui.paper",
+            Self::Plum => "ui.plum",
         }
     }
 }
@@ -122,13 +122,13 @@ impl PieceSet {
 impl DisplayName for PieceSet {
     fn name(&self) -> &'static str {
         match self {
-            Self::Classic => "Classic",
+            Self::Classic => "common.classic",
             Self::Cburnett => "Cburnett",
             Self::Chessnut => "Chessnut",
             Self::MpChess => "MPChess",
-            Self::Fantasy => "Fantasy",
-            Self::Letters => "Letters",
-            Self::Flat => "Flat",
+            Self::Fantasy => "ui.board.fantasy",
+            Self::Letters => "ui.board.letters",
+            Self::Flat => "ui.board.flat",
         }
     }
 }
@@ -318,11 +318,11 @@ impl MoveTag {
     fn appearance(self) -> (&'static str, &'static str, u32) {
         match self {
             Self::Brilliant => ("!!", "Brilliant", 0x00bfa5),
-            Self::Good => ("!", "Good move", 0x22ac38),
+            Self::Good => ("!", "common.good_move", 0x22ac38),
             Self::Interesting => ("!?", "Interesting", 0xea45d8),
-            Self::Inaccuracy => ("?!", "Inaccuracy", 0xf4b400),
-            Self::Mistake => ("?", "Mistake", 0xff8c32),
-            Self::Blunder => ("??", "Blunder", 0xf04464),
+            Self::Inaccuracy => ("?!", "common.inaccuracy", 0xf4b400),
+            Self::Mistake => ("?", "common.mistake", 0xff8c32),
+            Self::Blunder => ("??", "common.blunder", 0xf04464),
         }
     }
 }

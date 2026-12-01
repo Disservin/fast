@@ -54,14 +54,19 @@ impl SearchLimitControls {
             values[row] = number.clone();
         }
         let kind = new_select(
-            ["Time", "Depth", "Nodes", "Infinite"]
-                .map(Into::into)
-                .to_vec(),
+            [
+                "common.time",
+                "common.depth",
+                "common.nodes",
+                "analyse.infinite",
+            ]
+            .map(Into::into)
+            .to_vec(),
             row,
             window,
             cx,
         );
-        let value = new_input(number, "Value", window, cx);
+        let value = new_input(number, "analyse.panels.value", window, cx);
         let subscriptions = vec![
             cx.subscribe_in(&kind, window, |this, _, event, window, cx| {
                 if let SelectEvent::Confirm(Some(_)) = event {

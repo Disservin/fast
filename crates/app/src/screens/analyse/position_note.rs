@@ -53,9 +53,9 @@ impl AnalyseScreen {
                     .mini()
                     .selected(on)
                     .tooltip(if on {
-                        "Remove this tag from the note"
+                        "analyse.position_note.remove_tag_note"
                     } else {
-                        "Add this tag to the note"
+                        "analyse.position_note.add_tag_note"
                     })
                     .on_click(this.listen(move |screen, window, cx| {
                         screen.toggle_note_tag(&tag, window, cx)
@@ -71,13 +71,11 @@ impl AnalyseScreen {
                     .mb(px(8.))
                     .gap(px(8.))
                     .child(self.pane_grip(crate::config::AnalysePane::Note, cx))
-                    .child(section_label("Position note"))
+                    .child(section_label("common.position_note"))
                     .child(div().flex_1())
-                    .child(
-                        div()
-                            .text_as(11., T.muted)
-                            .child(ui::i18n::t("Saved to this position in all games")),
-                    ),
+                    .child(div().text_as(11., T.muted).child(ui::i18n::t(
+                        "analyse.position_note.saved_position_all_games",
+                    ))),
             )
             .child(
                 div().bg(rgb(T.bg)).rounded(px(4.)).child(

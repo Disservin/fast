@@ -51,15 +51,10 @@ impl DatabaseScreen {
         self.collection_error = None;
         self.add_database = Some(AddDatabase {
             web: false,
-            name: new_input("", "Database name", window, cx),
-            description: new_input("", "Description", window, cx),
-            web_source: new_input("", "HTTPS download URL", window, cx),
-            source: new_input(
-                "",
-                "PGN, PGN.gz, PGN.zst, ZIP, 7z or Fast SQLite file",
-                window,
-                cx,
-            ),
+            name: new_input("", "database.management.database_name", window, cx),
+            description: new_input("", "database.management.description", window, cx),
+            web_source: new_input("", "database.management.https_download_url", window, cx),
+            source: new_input("", "database.management.pgn_pgn_gz_pgn_zst", window, cx),
             public: super::public_sources::PublicSource::new(window, cx),
         });
         cx.notify();
@@ -71,7 +66,7 @@ impl DatabaseScreen {
         let handle = window.window_handle();
         pick_path(
             self.model.clone(),
-            "Add database",
+            "database.add_database",
             None,
             cx,
             move |path, cx| {
@@ -101,7 +96,8 @@ impl DatabaseScreen {
         let description = add.description.read(cx).value().trim().to_owned();
         let (name, source) = if add.web && add.public.catalog.is_some() {
             let Some(file) = add.public.chosen(cx) else {
-                self.collection_error = Some(ui::i18n::t("Choose a file to download.").to_owned());
+                self.collection_error =
+                    Some(ui::i18n::t("database.management.choose_file_download").to_owned());
                 cx.notify();
                 return;
             };
@@ -118,7 +114,8 @@ impl DatabaseScreen {
             .trim()
             .to_owned();
             if typed.is_empty() || input.is_empty() {
-                self.collection_error = Some(ui::i18n::t("Enter a name and a source.").to_owned());
+                self.collection_error =
+                    Some(ui::i18n::t("database.management.enter_name_source").to_owned());
                 cx.notify();
                 return;
             }
@@ -138,7 +135,7 @@ impl DatabaseScreen {
         };
         let control = ImportControl::default();
         self.collection_control = Some(control.clone());
-        self.collection_progress = ui::i18n::t("Preparing database…").to_owned();
+        self.collection_progress = ui::i18n::t("database.management.preparing_database").to_owned();
         self.collection_error = None;
         let (send, receive) = smol::channel::bounded(1);
         let worker = cx.background_spawn(async move {
@@ -173,7 +170,7 @@ impl DatabaseScreen {
                             model.refresh_databases(cx);
                         });
                         screen.clear_filters(window, cx);
-                        screen.model.toast("Database added.", cx);
+                        screen.model.toast("database.management.database_added", cx);
                     }
                     Err(err) => {
                         let message = ui::i18n::t(&err.to_string()).to_owned();
@@ -209,10 +206,10 @@ impl DatabaseScreen {
         self.manager = Some(Manager {
             reference: self.model.read(cx).config.explorer_default.as_ref() == Some(&path),
             path: path.clone(),
-            name: new_input(name, "Name", window, cx),
-            description: new_input("", "Description", window, cx),
-            from: new_input("", "Player to replace", window, cx),
-            into: new_input("", "Player to keep", window, cx),
+            name: new_input(name, "common.name", window, cx),
+            description: new_input("", "database.management.description", window, cx),
+            from: new_input("", "database.management.player_replace", window, cx),
+            into: new_input("", "database.management.player_keep", window, cx),
             stats: None,
             bytes: 0,
             busy: true,
@@ -312,13 +309,18 @@ impl DatabaseScreen {
                         if matches!(action, Action::Merge) {
                             screen.manager = None;
                             screen.model.toast(
-                                ui::i18n::tf("Updated {} games.", &[&format_count(count)]),
+                                ui::i18n::tf(
+                                    "database.management.updated_games",
+                                    &[&format_count(count)],
+                                ),
                                 cx,
                             );
                         }
                         if matches!(action, Action::Duplicates | Action::Empty) {
                             if ids.is_empty() {
-                                screen.model.toast("No matching games to remove.", cx);
+                                screen
+                                    .model
+                                    .toast("database.management.no_matching_games_remove", cx);
                             } else {
                                 screen.manager = None;
                                 screen.selected_db = Some(path);
@@ -356,7 +358,7 @@ impl DatabaseScreen {
                 .justify_between()
                 .child(mono(self.collection_progress.clone()).text_size(px(13.)))
                 .child(
-                    btn("cancel-background-collection", "Cancel")
+                    btn("cancel-background-collection", "common.cancel")
                         .compact()
                         .on_click(this.listen(move |screen, _, _| {
                             if let Some(control) = &screen.collection_control {
@@ -379,7 +381,10 @@ impl DatabaseScreen {
             .gap(px(12.))
             .child(choice(
                 "add-database-source",
-                [(false, "Local", busy), (true, "Web", busy)],
+                [
+                    (false, "database.management.local", busy),
+                    (true, "database.management.web", busy),
+                ],
                 add.web,
                 cx,
                 |screen, web| {
@@ -392,17 +397,24 @@ impl DatabaseScreen {
                 body.child(self.render_public_source(&add.public))
             })
             .child(field(
-                if public { "Name (optional)" } else { "Name" },
+                if public {
+                    "database.management.name_optional"
+                } else {
+                    "common.name"
+                },
                 text_input(&add.name),
             ))
-            .child(field("Description", text_input(&add.description)));
+            .child(field(
+                "database.management.description",
+                text_input(&add.description),
+            ));
         if !public {
             body = body
                 .child(field(
                     if add.web {
-                        "PGN download URL"
+                        "database.management.pgn_download_url"
                     } else {
-                        "Local file"
+                        "database.management.local_file"
                     },
                     text_input(if add.web {
                         &add.web_source
@@ -411,33 +423,40 @@ impl DatabaseScreen {
                     }),
                 ))
                 .child(div().text_as(13., T.muted).child(ui::i18n::t(if add.web {
-                    "Download a PGN, PGN.gz, PGN.zst, ZIP or 7z file over HTTPS."
+                    "database.management.download_pgn_pgn_gz_pgn"
                 } else {
-                    "Import PGN, PGN.gz, PGN.zst, ZIP or 7z, or copy a Fast SQLite database."
+                    "database.management.import_pgn_pgn_gz_pgn"
                 })));
         }
         if !busy && !public {
             body = body.child(
                 h_flex().child(
-                    btn("create-empty-database", "Create empty database")
-                        .compact()
-                        .on_click(this.listen(move |screen, window, cx| {
-                            if let Some(add) = screen.add_database.take() {
-                                let name = add.name.read(cx).value().to_string();
-                                let description = add.description.read(cx).value().to_string();
-                                screen.create_db(name, description, window, cx);
-                            }
-                        })),
+                    btn(
+                        "create-empty-database",
+                        "database.management.create_empty_database",
+                    )
+                    .compact()
+                    .on_click(this.listen(move |screen, window, cx| {
+                        if let Some(add) = screen.add_database.take() {
+                            let name = add.name.read(cx).value().to_string();
+                            let description = add.description.read(cx).value().to_string();
+                            screen.create_db(name, description, window, cx);
+                        }
+                    })),
                 ),
             );
         }
         if !add.web && !busy {
             let this = this.clone();
-            body = body.child(h_flex().child(
-                btn("browse-collection", "Browse…").compact().on_click(
-                    this.listen(move |screen, window, cx| screen.browse_collection(window, cx)),
+            body = body.child(
+                h_flex().child(
+                    btn("browse-collection", "common.browse")
+                        .compact()
+                        .on_click(this.listen(move |screen, window, cx| {
+                            screen.browse_collection(window, cx)
+                        })),
                 ),
-            ));
+            );
         }
         if let Some(error) = &self.collection_error {
             body = body.child(div().text_as(13., T.warn).child(error.clone()));
@@ -448,7 +467,7 @@ impl DatabaseScreen {
                 .justify_between()
                 .child(mono(self.collection_progress.clone()).text_size(px(12.)))
                 .child(
-                    btn("cancel-collection", "Cancel")
+                    btn("cancel-collection", "common.cancel")
                         .compact()
                         .on_click(act.listen(move |screen, _, cx| {
                             if let Some(control) = &screen.collection_control {
@@ -458,15 +477,17 @@ impl DatabaseScreen {
                         })),
                 )
         } else {
-            h_flex()
-                .justify_end()
-                .child(btn("add-collection", "Add database").primary().on_click(
-                    act.listen(move |screen, window, cx| screen.install_collection(window, cx)),
-                ))
+            h_flex().justify_end().child(
+                btn("add-collection", "database.add_database")
+                    .primary()
+                    .on_click(
+                        act.listen(move |screen, window, cx| screen.install_collection(window, cx)),
+                    ),
+            )
         });
         Some(dialog(
             "add-database-dialog",
-            "Add database",
+            "database.add_database",
             600.,
             body.into_any_element(),
             this,
@@ -483,23 +504,26 @@ impl DatabaseScreen {
             .gap(px(12.))
             .child(if manager.path == self.model.read(cx).my_games_path() {
                 field(
-                    "Name",
+                    "common.name",
                     div()
                         .h(px(34.))
                         .flex()
                         .items_center()
-                        .child(ui::i18n::t("My games")),
+                        .child(ui::i18n::t("common.my_games")),
                 )
                 .into_any_element()
             } else {
-                field("Name", text_input(&manager.name)).into_any_element()
+                field("common.name", text_input(&manager.name)).into_any_element()
             })
-            .child(field("Description", text_input(&manager.description)))
+            .child(field(
+                "database.management.description",
+                text_input(&manager.description),
+            ))
             .child({
                 check(
                     "reference-database",
                     manager.reference,
-                    "Use as reference database",
+                    "database.management.use_reference_database",
                 )
                 .on_change(this.listen_with(move |screen, value, _, cx| {
                     if let Some(manager) = &mut screen.manager {
@@ -512,11 +536,17 @@ impl DatabaseScreen {
             body = body.child(
                 h_flex()
                     .gap(px(24.))
-                    .child(stat("Games", format_count(stats.games)))
-                    .child(stat("Players", format_count(stats.players)))
-                    .child(stat("Events", format_count(stats.events)))
+                    .child(stat("common.games", format_count(stats.games)))
                     .child(stat(
-                        "Size",
+                        "database.management.players",
+                        format_count(stats.players),
+                    ))
+                    .child(stat(
+                        "database.management.events",
+                        format_count(stats.events),
+                    ))
+                    .child(stat(
+                        "common.size",
                         format!("{:.1} MB", manager.bytes as f64 / 1_048_576.),
                     )),
             );
@@ -526,15 +556,15 @@ impl DatabaseScreen {
                     .child(
                         div()
                             .text_size(px(13.))
-                            .child(ui::i18n::t("Position index ready")),
+                            .child(ui::i18n::t("database.management.position_index_ready")),
                     )
                     .child({
                         btn(
                             "manage-structure-index",
                             if stats.structure_indexed || self.pattern_indexed {
-                                "Rebuild structure index"
+                                "database.management.rebuild_structure_index"
                             } else {
-                                "Build structure index"
+                                "database.build_structure_index"
                             },
                         )
                         .compact()
@@ -545,30 +575,28 @@ impl DatabaseScreen {
         } else {
             body = body.child(mono(ui::i18n::t("Loading…")));
         }
-        let explore = btn("explore-collection", "Explore games")
+        let explore = btn("explore-collection", "database.management.explore_games")
             .compact()
             .disabled(busy)
             .on_click(this.listen(move |screen, window, cx| {
                 screen.manager = None;
                 screen.clear_filters(window, cx);
             }));
-        let merge_hint = ui::i18n::t("Replace this exact player name on both sides of every game.");
+        let merge_hint = ui::i18n::t("database.management.replace_exact_player_name_both");
         let merge_names = h_flex()
             .gap(px(8.))
             .child(div().flex_1().min_w_0().child(text_input(&manager.from)))
             .child(div().flex_1().min_w_0().child(text_input(&manager.into)));
-        let merge = btn("merge-players", "Merge players")
+        let merge = btn("merge-players", "database.management.merge_players")
             .compact()
             .disabled(busy)
             .on_click(
                 this.listen(move |screen, _, cx| screen.manage_collection(Action::Merge, cx)),
             );
-        let clean_hint = ui::i18n::t(
-            "Review the number of games before confirming removal. Different annotations are kept.",
-        );
+        let clean_hint = ui::i18n::t("database.management.review_number_games_before_confirming");
         let clean = [
-            (Action::Duplicates, "Remove duplicates"),
-            (Action::Empty, "Remove empty games"),
+            (Action::Duplicates, "database.management.remove_duplicates"),
+            (Action::Empty, "database.management.remove_empty_games"),
         ]
         .into_iter()
         .enumerate()
@@ -580,27 +608,30 @@ impl DatabaseScreen {
         });
         body = body
             .child(h_flex().child(explore))
-            .child(section_label("Merge players"))
+            .child(section_label("database.management.merge_players"))
             .child(div().text_as(13., T.muted).child(merge_hint))
             .child(merge_names)
             .child(h_flex().child(merge))
-            .child(section_label("Clean up"))
+            .child(section_label("database.management.clean_up"))
             .child(div().text_as(13., T.muted).child(clean_hint))
             .child(h_flex().gap(px(8.)).children(clean));
         if self.pattern_control.is_some() {
             let this = this.clone();
             body = body.child(
-                btn("cancel-managed-index", "Cancel indexing")
-                    .compact()
-                    .on_click(this.listen(move |screen, _, _| {
-                        if let Some(control) = &screen.pattern_control {
-                            control.cancel();
-                        }
-                    })),
+                btn(
+                    "cancel-managed-index",
+                    "database.management.cancel_indexing",
+                )
+                .compact()
+                .on_click(this.listen(move |screen, _, _| {
+                    if let Some(control) = &screen.pattern_control {
+                        control.cancel();
+                    }
+                })),
             );
             body = body.child(
                 mono(ui::i18n::tf(
-                    "Indexing {} / {} games",
+                    "database.management.indexing_games",
                     &[
                         &self.pattern_progress.0.to_string(),
                         &self.pattern_progress.1.to_string(),
@@ -613,25 +644,28 @@ impl DatabaseScreen {
             body = body.child(div().text_as(13., T.warn).child(error.clone()));
         }
         body = body.child(h_flex().child({
-            btn("remove-managed-database", "Remove database")
-                .compact()
-                .disabled(busy || manager.path == self.model.read(cx).my_games_path())
-                .tooltip(ui::i18n::t("Move to the removed folder"))
-                .on_click(this.listen(move |screen, _, cx| {
-                    if let Some(manager) = screen.manager.take() {
-                        screen
-                            .model
-                            .update(cx, |model, cx| model.remove_database(manager.path, cx));
-                    }
-                    cx.notify();
-                }))
+            btn(
+                "remove-managed-database",
+                "database.management.remove_database",
+            )
+            .compact()
+            .disabled(busy || manager.path == self.model.read(cx).my_games_path())
+            .tooltip(ui::i18n::t("common.move_removed_folder"))
+            .on_click(this.listen(move |screen, _, cx| {
+                if let Some(manager) = screen.manager.take() {
+                    screen
+                        .model
+                        .update(cx, |model, cx| model.remove_database(manager.path, cx));
+                }
+                cx.notify();
+            }))
         }));
         body = body.child(
             h_flex()
                 .justify_end()
                 .gap(px(8.))
                 .child({
-                    btn("manage-add-games", "Add games")
+                    btn("manage-add-games", "database.management.add_games")
                         .compact()
                         .disabled(busy)
                         .on_click(this.listen(move |screen, _, cx| {
@@ -640,13 +674,13 @@ impl DatabaseScreen {
                         }))
                 })
                 .child({
-                    btn("manage-export", "Export PGN")
+                    btn("manage-export", "common.export_pgn")
                         .compact()
                         .disabled(busy)
                         .on_click(this.listen(move |screen, _, cx| screen.export_collection(cx)))
                 })
                 .child({
-                    btn("save-collection", "Save")
+                    btn("save-collection", "common.save")
                         .primary()
                         .disabled(busy)
                         .on_click(this.listen(move |screen, _, cx| {
@@ -656,7 +690,7 @@ impl DatabaseScreen {
         );
         Some(dialog(
             "manage-database-dialog",
-            "Manage database",
+            "database.management.manage_database",
             700.,
             body.into_any_element(),
             this,
@@ -701,7 +735,7 @@ impl DatabaseScreen {
                 let result = worker.await;
                 model.update(cx, |model, cx| match result {
                     Ok(count) => model.toast(
-                        ui::i18n::tf("Exported {} games.", &[&count.to_string()]),
+                        ui::i18n::tf("database.management.exported_games", &[&count.to_string()]),
                         cx,
                     ),
                     Err(err) => model.toast(err.to_string(), cx),

@@ -84,14 +84,12 @@ impl SettingsScreen {
             return;
         };
         if self.model.read(cx).demo {
-            self.benchmark = Some(
-                ui::i18n::t("Benchmark needs a real engine; demo mode only has scripted lines.")
-                    .into(),
-            );
+            self.benchmark =
+                Some(ui::i18n::t("settings.benchmark.benchmark_needs_real_engine_demo").into());
             cx.notify();
             return;
         }
-        self.benchmark = Some(ui::i18n::t("Running benchmark…").into());
+        self.benchmark = Some(ui::i18n::t("settings.benchmark.running_benchmark").into());
         cx.notify();
         spawn_job(
             cx,

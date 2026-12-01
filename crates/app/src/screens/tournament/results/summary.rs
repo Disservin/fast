@@ -55,7 +55,7 @@ pub(super) fn locked_summary(run: &Run) -> Div {
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_else(|| file.to_owned())
         })
-        .unwrap_or_else(|| "None".into());
+        .unwrap_or_else(|| ui::i18n::t("common.none").into());
     let schedule = format!(
         "{}, {}",
         if flag_value(args, "-tournament") == Some("gauntlet") {
@@ -70,22 +70,22 @@ pub(super) fn locked_summary(run: &Run) -> Div {
         }
     );
     let settings = [
-        ("Time control", limit),
+        ("common.time_control", limit),
         (
             "Hash",
             format!("{} MB", kv(&each, "option.Hash").unwrap_or("—")),
         ),
         (
-            "Threads",
+            "common.threads",
             kv(&each, "option.Threads").unwrap_or("—").to_owned(),
         ),
         ("Schedule", schedule),
         (
-            "Rounds",
+            "common.rounds",
             flag_value(args, "-rounds").unwrap_or("—").to_owned(),
         ),
         (
-            "Concurrency",
+            "common.concurrency",
             flag_value(args, "-concurrency").unwrap_or("—").to_owned(),
         ),
         ("Book", book),
@@ -94,7 +94,13 @@ pub(super) fn locked_summary(run: &Run) -> Div {
     for (label, value) in settings {
         defs = defs.child(def_row(label, value));
     }
-    let on_off = |flag: &str| if has(args, flag) { "On" } else { "Off" };
+    let on_off = |flag: &str| {
+        ui::i18n::t(if has(args, flag) {
+            "tournament.results.on"
+        } else {
+            "common.off"
+        })
+    };
     let sprt = if has(args, "-sprt") {
         let sprt = flag_values(args, "-sprt");
         format!(
@@ -103,7 +109,7 @@ pub(super) fn locked_summary(run: &Run) -> Div {
             kv(&sprt, "elo1").unwrap_or("—")
         )
     } else {
-        "Off".to_owned()
+        ui::i18n::t("common.off").to_owned()
     };
     let draw = if has(args, "-draw") {
         let draw = flag_values(args, "-draw");
@@ -114,7 +120,7 @@ pub(super) fn locked_summary(run: &Run) -> Div {
             kv(&draw, "score").unwrap_or("—")
         )
     } else {
-        "Off".to_owned()
+        ui::i18n::t("common.off").to_owned()
     };
     let resign = if has(args, "-resign") {
         let resign = flag_values(args, "-resign");
@@ -129,7 +135,7 @@ pub(super) fn locked_summary(run: &Run) -> Div {
             }
         )
     } else {
-        "Off".to_owned()
+        ui::i18n::t("common.off").to_owned()
     };
     let mut rules = v_flex().gap(px(8.));
     for (label, value) in [
@@ -148,14 +154,14 @@ pub(super) fn locked_summary(run: &Run) -> Div {
             card()
                 .w_full()
                 .gap(px(12.))
-                .child(heading("Engines"))
+                .child(heading("common.engines"))
                 .child(list),
         )
         .child(
             card()
                 .w_full()
                 .gap(px(12.))
-                .child(heading("Settings"))
+                .child(heading("common.settings"))
                 .child(defs)
                 .child(divider())
                 .child(rules),

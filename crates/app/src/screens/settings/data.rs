@@ -62,9 +62,17 @@ pub(super) fn drive_strip(disk: crate::storage::DiskSpace, fast: u64) -> Div {
                 ),
         )
         .child(figure("FAST", format_bytes(fast), T.accent))
-        .child(figure("OTHER FILES", format_bytes(others), T.muted))
-        .child(figure("FREE", format_bytes(disk.free), T.divider))
-        .child(ui::widgets::figure("Drive", format_bytes(disk.total)).gap(px(1.)))
+        .child(figure(
+            "settings.data.other_files",
+            format_bytes(others),
+            T.muted,
+        ))
+        .child(figure(
+            "settings.data.free",
+            format_bytes(disk.free),
+            T.divider,
+        ))
+        .child(ui::widgets::figure("settings.data.drive", format_bytes(disk.total)).gap(px(1.)))
 }
 
 impl SettingsScreen {
@@ -93,81 +101,89 @@ impl SettingsScreen {
             h_flex()
                 .gap(px(8.))
                 .child(
-                    btn("export-backup", "Export complete backup").on_click(move |_, cx| {
-                        let target = export.clone();
-                        crate::model::pick_path(
-                            export.clone(),
-                            "Export backup",
-                            Some("fast-backup.json"),
-                            cx,
-                            move |path, cx| {
-                                target.update(cx, |model, cx| {
-                                    let paths = model.paths.clone();
-                                    let config = model.config.clone();
-                                    let repertoire = model.repertoire.clone();
-                                    let task = cx.background_spawn(async move {
-                                        crate::backup::Archive::capture(
-                                            &paths,
-                                            &config,
-                                            &repertoire,
-                                        )
-                                        .and_then(|archive| Ok(serde_json::to_vec(&archive)?))
-                                        .and_then(
-                                            |bytes| crate::persistence::atomic_write(&path, &bytes),
-                                        )
-                                    });
-                                    model.toast("Exporting backup…", cx);
-                                    cx.spawn(async move |this, cx| {
-                                        let result = task.await;
-                                        let _ = this.update(cx, |model, cx| {
-                                            model.toast(
-                                                match result {
-                                                    Ok(()) => "Backup exported".into(),
-                                                    Err(err) => format!("Backup failed: {err:#}"),
+                    btn("export-backup", "settings.data.export_complete_backup").on_click(
+                        move |_, cx| {
+                            let target = export.clone();
+                            crate::model::pick_path(
+                                export.clone(),
+                                "Export backup",
+                                Some("fast-backup.json"),
+                                cx,
+                                move |path, cx| {
+                                    target.update(cx, |model, cx| {
+                                        let paths = model.paths.clone();
+                                        let config = model.config.clone();
+                                        let repertoire = model.repertoire.clone();
+                                        let task = cx.background_spawn(async move {
+                                            crate::backup::Archive::capture(
+                                                &paths,
+                                                &config,
+                                                &repertoire,
+                                            )
+                                            .and_then(|archive| Ok(serde_json::to_vec(&archive)?))
+                                            .and_then(
+                                                |bytes| {
+                                                    crate::persistence::atomic_write(&path, &bytes)
                                                 },
-                                                cx,
                                             )
                                         });
-                                    })
-                                    .detach();
-                                });
-                            },
-                        );
-                    }),
-                )
-                .child(btn("preview-backup", "Preview backup to restore").on_click(
-                    move |_, cx| {
-                        let target = import.clone();
-                        crate::model::pick_path(
-                            import.clone(),
-                            "Preview backup",
-                            None,
-                            cx,
-                            move |path, cx| {
-                                target.update(cx, |model, cx| {
-                                    let task = cx.background_spawn(async move {
-                                        crate::backup::Archive::read(&path)
+                                        model.toast("Exporting backup…", cx);
+                                        cx.spawn(async move |this, cx| {
+                                            let result = task.await;
+                                            let _ = this.update(cx, |model, cx| {
+                                                model.toast(
+                                                    match result {
+                                                        Ok(()) => "Backup exported".into(),
+                                                        Err(err) => {
+                                                            format!("Backup failed: {err:#}")
+                                                        }
+                                                    },
+                                                    cx,
+                                                )
+                                            });
+                                        })
+                                        .detach();
                                     });
-                                    model.toast("Reading backup preview…", cx);
-                                    cx.spawn(async move |this, cx| {
-                                        let result = task.await;
-                                        let _ = this.update(cx, |model, cx| match result {
-                                            Ok(archive) => {
-                                                model.pending_backup = Some(archive);
-                                                cx.notify();
-                                            }
-                                            Err(err) => model.toast(
-                                                format!("Cannot restore backup: {err:#}"),
-                                                cx,
-                                            ),
+                                },
+                            );
+                        },
+                    ),
+                )
+                .child(
+                    btn("preview-backup", "settings.data.preview_backup_restore").on_click(
+                        move |_, cx| {
+                            let target = import.clone();
+                            crate::model::pick_path(
+                                import.clone(),
+                                "Preview backup",
+                                None,
+                                cx,
+                                move |path, cx| {
+                                    target.update(cx, |model, cx| {
+                                        let task = cx.background_spawn(async move {
+                                            crate::backup::Archive::read(&path)
                                         });
-                                    })
-                                    .detach();
-                                });
-                            },
-                        );
-                    },
-                )),
+                                        model.toast("Reading backup preview…", cx);
+                                        cx.spawn(async move |this, cx| {
+                                            let result = task.await;
+                                            let _ = this.update(cx, |model, cx| match result {
+                                                Ok(archive) => {
+                                                    model.pending_backup = Some(archive);
+                                                    cx.notify();
+                                                }
+                                                Err(err) => model.toast(
+                                                    format!("Cannot restore backup: {err:#}"),
+                                                    cx,
+                                                ),
+                                            });
+                                        })
+                                        .detach();
+                                    });
+                                },
+                            );
+                        },
+                    ),
+                ),
         );
         if let Some(archive) = &model.read(cx).pending_backup {
             body = body.child(format!(
@@ -209,7 +225,7 @@ impl SettingsScreen {
                 ));
             }
             body = body.child(
-                btn("cancel-restore", "Cancel restore").on_click(model.listen(
+                btn("cancel-restore", "settings.data.cancel_restore").on_click(model.listen(
                     move |model, _, cx| {
                         model.pending_backup = None;
                         cx.notify();
@@ -217,14 +233,14 @@ impl SettingsScreen {
                 )),
             );
         }
-        section("Backup").child(body)
+        section("settings.data.backup").child(body)
     }
 
     pub(super) fn render_accounts(&mut self) -> impl IntoElement + use<> {
         v_flex()
             .gap(px(16.))
-            .child(page_title(ui::i18n::t("Accounts")))
-            .child(section(ui::i18n::t("Offline by design")).child(
+            .child(page_title(ui::i18n::t("settings.accounts")))
+            .child(section(ui::i18n::t("settings.data.offline_design")).child(
                 div().text_color(rgb(T.fg_2)).child(ui::i18n::t(
                     "Fast has no accounts or cloud sync: everything stays on this computer. \
                      Only Analyse's Online panel, while open, sends the position on the board \
@@ -282,9 +298,13 @@ impl SettingsScreen {
                 .h(px(32.))
                 .gap(px(12.))
                 .px(px(16.))
-                .child(col_heading(px(160.), "Data"))
-                .child(div().flex_1().child(section_label("Contents")))
-                .child(col_heading(px(96.), "Size").flex().justify_end()),
+                .child(col_heading(px(160.), "settings.data_title"))
+                .child(
+                    div()
+                        .flex_1()
+                        .child(section_label("settings.data.contents")),
+                )
+                .child(col_heading(px(96.), "common.size").flex().justify_end()),
         );
         let mut rows = v_flex().px(px(16.));
         for (index, store) in crate::storage::STORES.iter().enumerate() {
@@ -296,7 +316,11 @@ impl SettingsScreen {
             .map(|usage| usage.other)
             .filter(|other| *other > 0)
         {
-            rows = rows.child(row("Other", "Files Fast does not list above", Some(other)));
+            rows = rows.child(row(
+                "common.other",
+                "settings.data.files_fast_does_not_list",
+                Some(other),
+            ));
         }
         rows = rows.child(
             h_flex()
@@ -307,7 +331,7 @@ impl SettingsScreen {
                         .flex_1()
                         .text_size(px(13.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(ui::i18n::t("Total")),
+                        .child(ui::i18n::t("common.total")),
                 )
                 .child(
                     size_cell(size(usage.as_ref().map(crate::storage::Usage::total)))
@@ -341,7 +365,7 @@ impl SettingsScreen {
                         .text_as(12., T.fg_2),
                 )
                 .child(
-                    btn(id, "Open folder")
+                    btn(id, "common.open_folder")
                         .compact()
                         .disabled(!path.is_dir())
                         .on_click(move |_, _| crate::storage::reveal_folder(&path)),
@@ -350,13 +374,17 @@ impl SettingsScreen {
         let backup = self.render_backup(cx);
         v_flex()
             .gap(px(16.))
-            .child(page_title(ui::i18n::t("Data")))
+            .child(page_title(ui::i18n::t("settings.data_title")))
             .child(
-                section(ui::i18n::t("Folders"))
-                    .child(folder_row("open-config-folder", "Settings", config_dir))
+                section(ui::i18n::t("settings.data.folders"))
+                    .child(folder_row(
+                        "open-config-folder",
+                        "common.settings",
+                        config_dir,
+                    ))
                     .child(folder_row(
                         "open-data-folder",
-                        "Everything else",
+                        "settings.data.everything_else",
                         paths.data_dir.clone(),
                     ))
                     .child(div().pt(px(10.)).text_as(12., T.muted).child(ui::i18n::t(
@@ -371,7 +399,11 @@ impl SettingsScreen {
                         ui::widgets::panel_header("Disk use").child(
                             btn(
                                 "measure-usage",
-                                if measuring { "Measuring…" } else { "Refresh" },
+                                if measuring {
+                                    "settings.data.measuring"
+                                } else {
+                                    "settings.data.refresh"
+                                },
                             )
                             .compact()
                             .disabled(measuring)

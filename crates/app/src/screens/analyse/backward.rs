@@ -9,7 +9,10 @@ impl AnalyseScreen {
     /// Starts analysing the shown line from its end back to the first move, or stops.
     pub fn toggle_backward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.backward.is_some() {
-            self.stop_backward(Some(ui::i18n::t("Backwards analysis stopped.")), cx);
+            self.stop_backward(
+                Some(ui::i18n::t("analyse.backward.backwards_analysis_stopped")),
+                cx,
+            );
             return;
         }
         if self.model.read(cx).analysis_engines().is_empty() {
@@ -54,7 +57,7 @@ impl AnalyseScreen {
                 .map(|engine| engine.name.clone())
                 .unwrap_or_default();
             self.model.toast(
-                ui::i18n::t("The review engine is not analysing, so {} reviews the game.")
+                ui::i18n::t("analyse.backward.review_engine_not_analysing_reviews")
                     .replace("{}", &name),
                 cx,
             );
@@ -109,7 +112,7 @@ impl AnalyseScreen {
         if loaded == 0 {
             self.stop_backward(
                 Some(ui::i18n::t(
-                    "Backwards analysis stopped: no engine is running.",
+                    "analyse.backward.backwards_analysis_stopped_no_engine",
                 )),
                 cx,
             );
@@ -119,7 +122,10 @@ impl AnalyseScreen {
             return true;
         }
         let Some(parent) = self.tree.node(self.current).parent else {
-            self.stop_backward(Some(ui::i18n::t("Backwards analysis finished.")), cx);
+            self.stop_backward(
+                Some(ui::i18n::t("analyse.backward.backwards_analysis_finished")),
+                cx,
+            );
             return false;
         };
         // Recorded before the jump, so the run sees its own move and carries on.

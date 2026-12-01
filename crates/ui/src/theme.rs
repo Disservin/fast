@@ -155,12 +155,12 @@ impl UiTheme {
 impl DisplayName for UiTheme {
     fn name(&self) -> &'static str {
         match self {
-            Self::Slate => "Slate",
-            Self::Paper => "Paper",
-            Self::Sand => "Sand",
-            Self::Forest => "Forest",
-            Self::Plum => "Plum",
-            Self::Obsidian => "Obsidian",
+            Self::Slate => "ui.theme.slate",
+            Self::Paper => "ui.paper",
+            Self::Sand => "ui.theme.sand",
+            Self::Forest => "ui.theme.forest",
+            Self::Plum => "ui.plum",
+            Self::Obsidian => "ui.theme.obsidian",
         }
     }
 }

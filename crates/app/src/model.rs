@@ -155,7 +155,7 @@ pub fn save_pgn(
     on_path: impl FnOnce(PathBuf, &mut App) + 'static,
 ) {
     let filename = pgn_filename(collection_name);
-    pick_path(model, "Export PGN", Some(&filename), cx, on_path);
+    pick_path(model, "common.export_pgn", Some(&filename), cx, on_path);
 }
 
 /// Select several files in one native dialog.
@@ -207,7 +207,7 @@ fn pick_path_kind(
                 files: !directory,
                 directories: directory,
                 multiple,
-                prompt: Some(title.into()),
+                prompt: Some(ui::i18n::t(title).into()),
             });
             cx.background_spawn(answer)
         }
@@ -374,7 +374,10 @@ impl AppModel {
                     model.refresh_leaks(cx);
                 }
                 Err(error) => model.toast(
-                    format!("{}: {error}", ui::i18n::t("Could not remove database")),
+                    format!(
+                        "{}: {error}",
+                        ui::i18n::t("app.model.could_not_remove_database")
+                    ),
                     cx,
                 ),
             });

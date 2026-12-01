@@ -67,8 +67,8 @@ impl PlayScreen {
         let mode = choice(
             "play-mode",
             [
-                (Mode::VsEngine, "Vs engine"),
-                (Mode::Engines, "Engine vs engine"),
+                (Mode::VsEngine, "play.setup.vs_engine"),
+                (Mode::Engines, "play.setup.engine_vs_engine"),
             ],
             self.mode,
             cx,
@@ -77,8 +77,18 @@ impl PlayScreen {
         let engines = if self_play {
             let mut row = h_flex().items_start().gap(px(12.));
             for (index, label, choice, pick) in [
-                (0, "White", &self.white, (|s| &mut s.white) as PickChoice),
-                (1, "Black", &self.black, (|s| &mut s.black) as PickChoice),
+                (
+                    0,
+                    "common.white",
+                    &self.white,
+                    (|s| &mut s.white) as PickChoice,
+                ),
+                (
+                    1,
+                    "common.black",
+                    &self.black,
+                    (|s| &mut s.black) as PickChoice,
+                ),
             ] {
                 row = row.child(
                     panel()
@@ -93,7 +103,7 @@ impl PlayScreen {
             v_flex().child(row).mb(px(16.))
         } else {
             self.render_choice(
-                "Opponent",
+                "play.opponent",
                 &self.opponent,
                 |screen| &mut screen.opponent,
                 cx,
@@ -110,10 +120,10 @@ impl PlayScreen {
             .pb(px(16.))
             .bg(rgb(T.surface))
             .border_r_as(T.border)
-            .child(section_label("New game").mb(px(10.)))
+            .child(section_label("common.new_game").mb(px(10.)))
             .when(self_play && self.game.is_some(), |column| {
                 column.child(
-                    btn("back-to-engine-game", "Back to game")
+                    btn("back-to-engine-game", "common.back_game")
                         .compact()
                         .on_click(this.listen(move |screen, _, cx| {
                             screen.show_setup = false;
@@ -124,13 +134,13 @@ impl PlayScreen {
             .child(mode.mb(px(14.)))
             .child(engines)
             .when(!self_play, |column| {
-                column.child(field("Time control", grid).mb(px(14.)))
+                column.child(field("common.time_control", grid).mb(px(14.)))
             })
             .when(self_play, |column| {
                 column
                     .child(
                         field(
-                            "Opening book (.pgn or .epd)",
+                            "play.opening_book_pgn_epd",
                             h_flex()
                                 .gap(px(6.))
                                 .child(div().flex_1().min_w_0().child(text_input(&self.book_path)))
@@ -138,15 +148,18 @@ impl PlayScreen {
                                     "play-book-browse",
                                     &self.model,
                                     &self.book_path,
-                                    "Opening book (.pgn or .epd)",
+                                    "play.opening_book_pgn_epd",
                                     false,
                                 )),
                         )
                         .mb(px(6.)),
                     )
-                    .child(div().text_as(12., T.muted).mb(px(14.)).child(ui::i18n::t(
-                        "Optional local file. Uses the first game or position.",
-                    )))
+                    .child(
+                        div()
+                            .text_as(12., T.muted)
+                            .mb(px(14.))
+                            .child(ui::i18n::t("play.setup.optional_local_file_uses_first")),
+                    )
             })
             .when(self.time_index.is_none() && !self_play, |column| {
                 column.child(div().mb(px(14.)).child(self.custom_time.render()))
@@ -155,7 +168,7 @@ impl PlayScreen {
                 column.child(self.render_colour_choice(cx))
             })
             .child(
-                field("Start from", select_el(&self.start_from)).mb(px(if from_fen {
+                field("play.setup.start", select_el(&self.start_from)).mb(px(if from_fen {
                     6.
                 } else {
                     20.
@@ -171,7 +184,7 @@ impl PlayScreen {
                 column.child(self.render_game_options(cx))
             })
             .child(
-                btn("start-game", "Start game")
+                btn("start-game", "play.setup.start_game")
                     .primary()
                     .full()
                     .h(40.)
@@ -186,7 +199,7 @@ impl PlayScreen {
                     div()
                         .mt(px(10.))
                         .text_as(13., T.muted)
-                        .child(ui::i18n::t("Add an engine in Settings › Engines to play.")),
+                        .child(ui::i18n::t("play.setup.add_engine_settings_engines_play")),
                 )
             })
     }
@@ -209,7 +222,7 @@ impl PlayScreen {
             );
         }
         grid = grid.child(
-            btn("time-custom", "Custom")
+            btn("time-custom", "play.setup.custom")
                 .full()
                 .selected(self.time_index.is_none())
                 .on_click(this.listen(move |screen, _, cx| {
@@ -234,24 +247,24 @@ impl PlayScreen {
                     }))
             };
         field(
-            "Colour",
+            "common.colour",
             h_flex()
                 .gap(px(6.))
                 .child(colour_button(
                     "white",
-                    ui::i18n::t("White"),
+                    ui::i18n::t("common.white"),
                     ColourChoice::White,
                     self.colour,
                 ))
                 .child(colour_button(
                     "random",
-                    "Random",
+                    "common.random",
                     ColourChoice::Random,
                     self.colour,
                 ))
                 .child(colour_button(
                     "black",
-                    ui::i18n::t("Black"),
+                    ui::i18n::t("common.black"),
                     ColourChoice::Black,
                     self.colour,
                 )),
@@ -280,7 +293,7 @@ impl PlayScreen {
                     .child(text_input(&self.chess960_number).mono()),
             )
             .child(
-                btn("random-chess960", "Random")
+                btn("random-chess960", "common.random")
                     .icon("icons/dices.svg")
                     .compact()
                     .on_click(this.listen(move |screen, window, cx| {
@@ -292,7 +305,7 @@ impl PlayScreen {
                     })),
             )
             .child(mono(number.map_or_else(
-                || ui::i18n::t("Enter a number from 0 to 959").to_owned(),
+                || ui::i18n::t("common.enter_number_0_959").to_owned(),
                 |n| format!("#{n} {}", chess_core::chess960::back_rank(n)),
             )))
     }
@@ -306,7 +319,7 @@ impl PlayScreen {
                     check(
                         "hide-eval",
                         self.hide_eval,
-                        "Hide evaluation during the game",
+                        "play.setup.hide_evaluation_during_game",
                     )
                     .on_change(this.listen_with(
                         move |screen, value, _, cx| {
@@ -317,21 +330,28 @@ impl PlayScreen {
                 ),
             )
             .child(div().mb(px(12.)).child({
-                check("premoves", self.allow_premoves, "Allow premoves").on_change(
+                check("premoves", self.allow_premoves, "play.setup.allow_premoves").on_change(
                     this.listen_with(move |screen, value, _, cx| {
                         screen.allow_premoves = value;
                         cx.notify();
                     }),
                 )
             }))
-            .child(div().mb(px(20.)).child(
-                check("takebacks", self.allow_takebacks, "Allow takebacks").on_change(
-                    this.listen_with(move |screen, value, _, cx| {
-                        screen.allow_takebacks = value;
-                        cx.notify();
-                    }),
+            .child(
+                div().mb(px(20.)).child(
+                    check(
+                        "takebacks",
+                        self.allow_takebacks,
+                        "play.setup.allow_takebacks",
+                    )
+                    .on_change(this.listen_with(
+                        move |screen, value, _, cx| {
+                            screen.allow_takebacks = value;
+                            cx.notify();
+                        },
+                    )),
                 ),
-            ))
+            )
     }
 
     /// One engine of the new game: which engine, and how strongly it plays.
@@ -345,7 +365,7 @@ impl PlayScreen {
                 check(
                     SharedString::from(format!("unlimited-{index}")),
                     settings.unlimited,
-                    "Unlimited time",
+                    "play.setup.unlimited_time",
                 )
                 .on_change(this.listen_with(move |screen, value, _, cx| {
                     screen.engine_times[index].unlimited = value;
@@ -357,7 +377,7 @@ impl PlayScreen {
             })
             .when(settings.unlimited, |column| {
                 column.child(field(
-                    "Per-move search limit",
+                    "play.setup.per_move_search_limit",
                     v_flex()
                         .gap(px(6.))
                         .child(select_el(&settings.kind))
@@ -384,8 +404,8 @@ impl PlayScreen {
             .when(self.mode == Mode::Engines, |column| {
                 let mut column = column;
                 for (name, value, step) in [
-                    ("Threads", choice.threads, 1),
-                    ("Hash (MB)", choice.hash, 64),
+                    ("common.threads", choice.threads, 1),
+                    ("common.hash_mb", choice.hash, 64),
                 ] {
                     let entity = cx.entity();
                     let step = move |up: bool| {
@@ -393,7 +413,7 @@ impl PlayScreen {
                         move |_: &mut gpui::Window, cx: &mut gpui::App| {
                             this.update(cx, |screen, cx| {
                                 let choice = pick(screen);
-                                let value = if name == "Threads" {
+                                let value = if name == "common.threads" {
                                     &mut choice.threads
                                 } else {
                                     &mut choice.hash
@@ -432,7 +452,7 @@ impl PlayScreen {
                         h_flex()
                             .justify_between()
                             .text_as(13., T.muted)
-                            .child(ui::i18n::t("Strength"))
+                            .child(ui::i18n::t("play.setup.strength"))
                             .when(limited, |row| {
                                 row.child(mono(choice.elo.to_string()).text_color(rgb(T.fg_2)))
                             })
@@ -440,7 +460,7 @@ impl PlayScreen {
                                 row.child(
                                     div()
                                         .text_color(rgb(T.fg_2))
-                                        .child(ui::i18n::t("Full strength")),
+                                        .child(ui::i18n::t("play.setup.full_strength")),
                                 )
                             }),
                     )
@@ -452,7 +472,7 @@ impl PlayScreen {
                             check(
                                 SharedString::from(format!("full-strength-{label}")),
                                 choice.full,
-                                "Full strength",
+                                "play.setup.full_strength",
                             )
                             .on_change(this.listen_with(
                                 move |screen, value, _, cx| {

@@ -103,7 +103,7 @@ impl AnalyseScreen {
         // Where the shown position sits in the line, in full moves.
         let counter = mono(format!(
             "{} {} / {}",
-            ui::i18n::t("Move"),
+            ui::i18n::t("common.move"),
             ply.div_ceil(2),
             last.div_ceil(2)
         ))
@@ -117,13 +117,13 @@ impl AnalyseScreen {
             .child(nav(
                 "first",
                 "icons/skip-back.svg",
-                self.shortcut_tip("First move", "first_move", cx),
+                self.shortcut_tip("analyse.nav_bar.first_move", "first_move", cx),
                 Self::go_first,
             ))
             .child(nav(
                 "prev",
                 "icons/chevron-left.svg",
-                self.shortcut_tip("Previous move", "prev_move", cx),
+                self.shortcut_tip("common.previous_move", "prev_move", cx),
                 |s, w, c| s.step(-1, w, c),
             ))
             .child(
@@ -139,22 +139,22 @@ impl AnalyseScreen {
                 .h(width)
                 .selected(playing)
                 .tooltip(if playing {
-                    "Stop playing through the moves"
+                    "analyse.nav_bar.stop_playing_through_moves"
                 } else {
-                    "Play through the moves"
+                    "analyse.nav_bar.play_through_moves"
                 })
                 .on_click(this.listen(Self::toggle_autoplay)),
             )
             .child(nav(
                 "next",
                 "icons/chevron-right.svg",
-                self.shortcut_tip("Next move", "next_move", cx),
+                self.shortcut_tip("common.next_move", "next_move", cx),
                 |s, w, c| s.step(1, w, c),
             ))
             .child(nav(
                 "last",
                 "icons/skip-forward.svg",
-                self.shortcut_tip("Last move", "last_move", cx),
+                self.shortcut_tip("analyse.last_move", "last_move", cx),
                 Self::go_last,
             ))
             .child(
@@ -167,7 +167,9 @@ impl AnalyseScreen {
                         row.child(
                             div().flex_1().min_w_0().child(
                                 gpui_component::slider::Slider::new(&self.scrubber)
-                                    .accessibility_label(ui::i18n::t("Position in the line")),
+                                    .accessibility_label(ui::i18n::t(
+                                        "analyse.nav_bar.position_line",
+                                    )),
                             ),
                         )
                     })
@@ -178,7 +180,7 @@ impl AnalyseScreen {
                     .w(width)
                     .h(width)
                     .selected(flipped)
-                    .tooltip(self.shortcut_tip("Flip board", "flip_board", cx))
+                    .tooltip(self.shortcut_tip("common.flip_board", "flip_board", cx))
                     .on_click(this.listen(move |screen, _, cx| screen.flip(cx))),
             )
             .child(
@@ -186,7 +188,7 @@ impl AnalyseScreen {
                     .w(width)
                     .h(width)
                     .selected(self.editor.is_some())
-                    .tooltip(ui::i18n::t("Edit position"))
+                    .tooltip(ui::i18n::t("analyse.edit_position"))
                     .on_click(this.listen(move |screen, _, cx| screen.toggle_editor(cx))),
             )
             .child(self.render_copy_menu(width, cx))
@@ -194,7 +196,7 @@ impl AnalyseScreen {
                 icon_btn("snapshot", "icons/camera.svg")
                     .w(width)
                     .h(width)
-                    .tooltip(ui::i18n::t("Copy the board as an image and save it"))
+                    .tooltip(ui::i18n::t("analyse.nav_bar.copy_board_image_save"))
                     .on_click(this.listen(move |screen, _, cx| screen.snapshot_board(cx))),
             )
     }

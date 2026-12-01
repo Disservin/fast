@@ -112,11 +112,11 @@ impl TrainScreen {
             }
             self.phase = Phase::Correct;
             let prompt = if self.evidence().scheduling_grade(Grade::Hard) == Grade::Again {
-                "Correct: {}. Press Repeat to practise this position again."
+                "train.drill.correct_press_repeat_practise_position"
             } else if self.evidence().hints > 0 {
-                "Correct: {}. Hint used: choose Repeat or Hard."
+                "train.drill.correct_hint_used_choose_repeat"
             } else {
-                "Correct: {}. How well did you know it?"
+                "train.drill.correct_how_well_did_know"
             };
             self.message = Some(ui::i18n::tf(prompt, &[&played]).into());
             let last = mv.from().map(|from| (from, mv.to()));
@@ -180,7 +180,7 @@ impl TrainScreen {
         let Some(from) = mv.from() else { return };
         self.evidence().reveals += 1;
         self.phase = Phase::Revealed;
-        self.message = Some(ui::i18n::t("Answer revealed. This position will repeat.").into());
+        self.message = Some(ui::i18n::t("train.drill.answer_revealed_position_will_repeat").into());
         self.board.update(cx, |board, cx| {
             board.set_arrows(vec![Arrow::new(from, mv.to())], cx);
             board.set_interactive(false, cx);
@@ -195,7 +195,7 @@ impl TrainScreen {
             .map(|drill| drill.note.clone())
             .unwrap_or_default();
         self.message = Some(if note.is_empty() {
-            ui::i18n::t("No note saved for this move yet.").into()
+            ui::i18n::t("train.drill.no_note_saved_move_yet").into()
         } else {
             note.into()
         });
@@ -281,12 +281,10 @@ impl TrainScreen {
         let hinted = evidence.hints > 0;
         let explanation = if repeat {
             Some(ui::i18n::t(
-                "A mistake or reveal means this position will repeat.",
+                "train.drill.mistake_reveal_means_position_will",
             ))
         } else if hinted {
-            Some(ui::i18n::t(
-                "Hint used. The highest available grade is Hard.",
-            ))
+            Some(ui::i18n::t("train.drill.hint_used_highest_available_grade"))
         } else {
             None
         };
@@ -309,7 +307,7 @@ impl TrainScreen {
         let grades = [
             (
                 "again",
-                ui::i18n::t("Repeat").to_owned(),
+                ui::i18n::t("train.drill.repeat").to_owned(),
                 Grade::Again,
                 BtnKind::Normal,
                 true,
@@ -352,9 +350,9 @@ impl TrainScreen {
                 .child(
                     ui::widgets::panel_header("Drill").when(has_drill && !answered, |header| {
                         header.child(
-                            tool("skip", "Skip", Self::skip, this.clone())
+                            tool("skip", "train.drill.skip", Self::skip, this.clone())
                                 .compact()
-                                .tooltip(ui::i18n::t("Ask this position again later")),
+                                .tooltip(ui::i18n::t("train.drill.ask_position_again_later")),
                         )
                     }),
                 )
@@ -368,11 +366,14 @@ impl TrainScreen {
                             column.child(
                                 h_flex()
                                     .gap(px(6.))
-                                    .child(tool("hint", "Hint", Self::hint, this.clone()).flex_1())
+                                    .child(
+                                        tool("hint", "train.drill.hint", Self::hint, this.clone())
+                                            .flex_1(),
+                                    )
                                     .child(
                                         tool(
                                             "show-answer",
-                                            "Show answer",
+                                            "train.drill.show_answer",
                                             Self::show_answer,
                                             this.clone(),
                                         )
@@ -387,7 +388,7 @@ impl TrainScreen {
                                 )
                                 .child(grade_rows)
                                 .child(
-                                    tool("why", "Why this move?", Self::why, this.clone())
+                                    tool("why", "train.drill.why_move", Self::why, this.clone())
                                         .compact(),
                                 )
                         }),

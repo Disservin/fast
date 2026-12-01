@@ -132,7 +132,7 @@ impl SettingsScreen {
         let this = cx.entity().downgrade();
         pick_path(
             self.model.clone(),
-            "Add engine",
+            "common.add_engine",
             None,
             cx,
             move |path, cx| {
@@ -229,10 +229,13 @@ impl SettingsScreen {
             });
             if let Err(reason) = &result {
                 let _ = this.update(cx, |screen, cx| {
-                    screen.install_status = Some(format!(
-                        "{}: {reason}",
-                        ui::i18n::t("Engine check failed. Retry using the installed files")
-                    ).into());
+                    screen.install_status = Some(
+                        format!(
+                            "{}: {reason}",
+                            ui::i18n::t("settings.engines.engine_check_failed_retry_using")
+                        )
+                        .into(),
+                    );
                     cx.notify();
                 });
             }
@@ -245,7 +248,7 @@ impl SettingsScreen {
                     let fallback = path
                         .file_stem()
                         .map(|stem| stem.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| ui::i18n::t("Engine").to_owned());
+                        .unwrap_or_else(|| ui::i18n::t("common.engine").to_owned());
                     let (name, version) = split_engine_name(&info.name, &fallback);
                     let wdl = info
                         .options
@@ -304,8 +307,10 @@ impl SettingsScreen {
                             this.update(cx, |this, cx| {
                                 this.select_engine(Some(id), window, cx);
                                 this.install_status = Some(
-                                    ui::i18n::t("Engine ready. Select it for analysis, review or play below.")
-                                        .into(),
+                                    ui::i18n::t(
+                                        "settings.engines.engine_ready_select_analysis_review",
+                                    )
+                                    .into(),
                                 );
                             });
                         });
@@ -383,8 +388,9 @@ impl SettingsScreen {
                 screen.install_cancel = None;
                 match result {
                     Ok(path) => {
-                        screen.install_status =
-                            Some(ui::i18n::t("Installed. Checking UCI handshake…").into());
+                        screen.install_status = Some(
+                            ui::i18n::t("settings.engines.installed_checking_uci_handshake").into(),
+                        );
                         let existing = screen
                             .model
                             .read(cx)
@@ -417,16 +423,16 @@ impl SettingsScreen {
         };
         cancel.store(true, std::sync::atomic::Ordering::Relaxed);
         self.install_task = None;
-        self.install_status = Some(ui::i18n::t("Download cancelled.").into());
+        self.install_status = Some(ui::i18n::t("common.download_cancelled").into());
         cx.notify();
     }
 
     pub(super) fn render_catalog(&self, cx: &mut Context<Self>) -> Div {
         let mut body = v_flex()
             .gap(px(12.))
-            .child(section_label("Download an engine"))
+            .child(section_label("settings.engines.download_an_engine"))
             .child(div().text_as(13., T.muted).child(ui::i18n::t(
-                "Downloads require an internet connection. Installed engines run offline.",
+                "settings.engines.downloads_require_internet_connection_installed",
             )));
         let busy = self.install_cancel.is_some() || self.probing_engine;
         match crate::engine_catalog::Catalog::bundled() {
@@ -455,11 +461,11 @@ impl SettingsScreen {
                     let homepage = entry.homepage.clone();
                     let source = entry.source_url.clone();
                     let install_label = if installed {
-                        ui::i18n::t("Installed")
+                        ui::i18n::t("settings.engines.installed")
                     } else if downloaded {
-                        ui::i18n::t("Retry engine check")
+                        ui::i18n::t("settings.engines.retry_engine_check")
                     } else {
-                        ui::i18n::t("Download & install")
+                        ui::i18n::t("settings.engines.download_install")
                     };
                     let unsupported = format!(
                         "No catalog build for {} / {}. You can still add a local executable.",
@@ -489,7 +495,7 @@ impl SettingsScreen {
                                     .on_click(move |_, cx| cx.open_url(&homepage)),
                             )
                             .child(
-                                btn(("engine-source", index), ui::i18n::t("Source"))
+                                btn(("engine-source", index), ui::i18n::t("common.source"))
                                     .h(30.)
                                     .on_click(move |_, cx| cx.open_url(&source)),
                             )
@@ -511,8 +517,11 @@ impl SettingsScreen {
         if self.install_cancel.is_some() {
             let this = cx.entity();
             body = body.child(
-                btn("cancel-engine-install", ui::i18n::t("Cancel download"))
-                    .on_click(this.listen(move |screen, _, cx| screen.cancel_install(cx))),
+                btn(
+                    "cancel-engine-install",
+                    ui::i18n::t("common.cancel_download"),
+                )
+                .on_click(this.listen(move |screen, _, cx| screen.cancel_install(cx))),
             );
         }
         panel().p(px(16.)).child(body)
@@ -527,16 +536,16 @@ impl SettingsScreen {
         let model = self.model.read(cx);
         let header = h_flex()
             .justify_between()
-            .child(page_title(ui::i18n::t("Engines")))
+            .child(page_title(ui::i18n::t("common.engines")))
             .child(
                 h_flex()
                     .gap(px(12.))
                     .child(
-                        btn("add-engine", ui::i18n::t("Add from file"))
+                        btn("add-engine", ui::i18n::t("settings.engines.add_file"))
                             .on_click(this.listen(move |screen, _, cx| screen.add_from_file(cx))),
                     )
                     .child(
-                        btn("download-engine", "Download engine")
+                        btn("download-engine", "settings.engines.download_engine")
                             .primary()
                             .on_click(this.listen(move |screen, _, cx| {
                                 screen.catalog_open = !screen.catalog_open;
@@ -552,10 +561,10 @@ impl SettingsScreen {
             table_header()
                 .h(px(32.))
                 .px(px(16.))
-                .child(col_heading(col_engine, "Engine"))
-                .child(col_heading(col_protocol, "Protocol"))
-                .child(col_heading(col_used, "Used for"))
-                .child(section_label("Status")),
+                .child(col_heading(col_engine, "common.engine"))
+                .child(col_heading(col_protocol, "settings.engines.protocol"))
+                .child(col_heading(col_used, "settings.engines.used"))
+                .child(section_label("common.status")),
         );
         for (index, engine) in model.config.engines.iter().enumerate() {
             let selected = self.selected_engine == Some(engine.id);
@@ -570,8 +579,8 @@ impl SettingsScreen {
                 EngineStatus::Loading => ("Loading", T.accent),
                 EngineStatus::Searching => ("Searching", T.good),
                 EngineStatus::Paused => ("Paused", T.accent),
-                EngineStatus::Stopped => ("Stopped", T.muted),
-                EngineStatus::Disabled => (ui::i18n::t("Disabled"), T.muted),
+                EngineStatus::Stopped => (ui::i18n::t("common.stopped"), T.muted),
+                EngineStatus::Disabled => (ui::i18n::t("settings.engines.disabled"), T.muted),
                 EngineStatus::Error => ("Error", T.warn),
             };
             table = table.child(
@@ -627,9 +636,12 @@ impl SettingsScreen {
             );
         }
         if model.config.engines.is_empty() {
-            table = table.child(div().p(px(20.)).text_as(14., T.muted).child(ui::i18n::t(
-                "No engines yet. Add a UCI engine executable with Add from file.",
-            )));
+            table = table.child(
+                div()
+                    .p(px(20.))
+                    .text_as(14., T.muted)
+                    .child(ui::i18n::t("settings.engines.no_engines_yet_add_uci")),
+            );
         }
         let detail = self
             .selected_engine
@@ -645,14 +657,14 @@ impl SettingsScreen {
                     .child(
                         div()
                             .text_as(13., T.muted)
-                            .child(ui::i18n::t("Leaving an Analyse tab")),
+                            .child(ui::i18n::t("settings.engines.leaving_analyse_tab")),
                     )
                     .child(segmented(
                         "leave-analyse",
                         [
-                            (LeaveAnalyse::Keep, "Keep analysing"),
-                            (LeaveAnalyse::Pause, "Pause"),
-                            (LeaveAnalyse::Stop, "Stop"),
+                            (LeaveAnalyse::Keep, "settings.engines.keep_analysing"),
+                            (LeaveAnalyse::Pause, "common.pause"),
+                            (LeaveAnalyse::Stop, "common.stop"),
                         ],
                         leave,
                         background_model.listen_with(move |model, value, _, cx| {

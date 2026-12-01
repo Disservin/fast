@@ -101,7 +101,7 @@ impl TournamentScreen {
         if let Some(cancel) = self.install_cancel.take() {
             cancel.store(true, std::sync::atomic::Ordering::Relaxed);
             self.install_task = None;
-            self.install_status = Some(ui::i18n::t("Download cancelled.").into());
+            self.install_status = Some(ui::i18n::t("common.download_cancelled").into());
         }
         self.pending = None;
         cx.notify();
@@ -157,22 +157,25 @@ impl TournamentScreen {
                         !installed && !custom && self.install_cancel.is_none(),
                         |row| {
                             row.child(
-                                btn("fastchess-download", ui::i18n::t("Download now")).on_click(
-                                    this.listen(move |screen, _, cx| screen.download(cx)),
-                                ),
+                                btn(
+                                    "fastchess-download",
+                                    ui::i18n::t("tournament.fastchess_setup.download_now"),
+                                )
+                                .on_click(this.listen(move |screen, _, cx| screen.download(cx))),
                             )
                         },
                     )
                     .when(self.install_cancel.is_some(), |row| {
                         row.child(
-                            btn("fastchess-cancel", ui::i18n::t("Cancel download")).on_click(
-                                cancel.listen(move |screen, _, cx| screen.cancel_download(cx)),
-                            ),
+                            btn("fastchess-cancel", ui::i18n::t("common.cancel_download"))
+                                .on_click(
+                                    cancel.listen(move |screen, _, cx| screen.cancel_download(cx)),
+                                ),
                         )
                     }),
             )
             .child(field(
-                "Own executable (optional)",
+                "tournament.fastchess_setup.own_executable_optional",
                 h_flex()
                     .gap(px(6.))
                     .child(
@@ -185,12 +188,16 @@ impl TournamentScreen {
                         "fastchess-browse",
                         &self.model,
                         &self.fastchess_path,
-                        "Engine executable",
+                        "tournament.engine_executable",
                         false,
                     ))
-                    .child(btn("fastchess-path-save", ui::i18n::t("Use")).on_click(
-                        save.listen(move |screen, _, cx| screen.save_fastchess_path(cx)),
-                    )),
+                    .child(
+                        btn(
+                            "fastchess-path-save",
+                            ui::i18n::t("tournament.fastchess_setup.use"),
+                        )
+                        .on_click(save.listen(move |screen, _, cx| screen.save_fastchess_path(cx))),
+                    ),
             ))
     }
 
@@ -203,38 +210,39 @@ impl TournamentScreen {
         let busy = self.run.as_ref().is_some_and(Run::active);
         let has_data = self.folder_size.is_some_and(|size| size > 0);
         let this = cx.entity();
-        let actions =
-            if self.clear_armed {
-                let cancel = this.clone();
-                h_flex()
-                    .gap(px(6.))
-                    .items_center()
-                    .child(div().text_as(12., T.warn).child(SharedString::from(format!(
-                        "Delete {} of saved games and configs?",
-                        size
-                    ))))
-                    .child(
-                        btn("tournament-clear-confirm", "Delete")
-                            .compact()
-                            .on_click(this.listen(move |screen, _, cx| screen.clear_folder(cx))),
-                    )
-                    .child(btn("tournament-clear-cancel", "Cancel").compact().on_click(
-                        cancel.listen(move |screen, _, cx| {
-                            screen.clear_armed = false;
-                            cx.notify();
-                        }),
-                    ))
-            } else {
-                h_flex().child(
-                    btn("tournament-clear", "Free up space")
+        let actions = if self.clear_armed {
+            let cancel = this.clone();
+            h_flex()
+                .gap(px(6.))
+                .items_center()
+                .child(div().text_as(12., T.warn).child(SharedString::from(format!(
+                    "Delete {} of saved games and configs?",
+                    size
+                ))))
+                .child(
+                    btn("tournament-clear-confirm", "common.delete")
                         .compact()
-                        .disabled(busy || !has_data)
-                        .on_click(this.listen(move |screen, _, cx| {
-                            screen.clear_armed = true;
+                        .on_click(this.listen(move |screen, _, cx| screen.clear_folder(cx))),
+                )
+                .child(
+                    btn("tournament-clear-cancel", "common.cancel")
+                        .compact()
+                        .on_click(cancel.listen(move |screen, _, cx| {
+                            screen.clear_armed = false;
                             cx.notify();
                         })),
                 )
-            };
+        } else {
+            h_flex().child(
+                btn("tournament-clear", "Free up space")
+                    .compact()
+                    .disabled(busy || !has_data)
+                    .on_click(this.listen(move |screen, _, cx| {
+                        screen.clear_armed = true;
+                        cx.notify();
+                    })),
+            )
+        };
         v_flex()
             .gap(px(6.))
             .child(mono(format!("Folder: {} ({size})", folder.display())).text_as(12., T.muted))

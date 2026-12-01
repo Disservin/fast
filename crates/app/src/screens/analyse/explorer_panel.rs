@@ -29,9 +29,9 @@ impl AnalyseScreen {
         let sources = ui::widgets::tab_group(
             "explorer-source",
             [
-                (ExplorerSource::Database, "Database"),
-                (ExplorerSource::MyGames, "My games"),
-                (ExplorerSource::Repertoire, "Repertoire"),
+                (ExplorerSource::Database, "common.database"),
+                (ExplorerSource::MyGames, "common.my_games"),
+                (ExplorerSource::Repertoire, "common.repertoire"),
             ],
             source,
             move |value, _, cx| {
@@ -61,7 +61,7 @@ impl AnalyseScreen {
                     .gap(px(8.))
                     .border_b_as(T.border)
                     .child(self.pane_grip(crate::config::AnalysePane::Explorer, cx))
-                    .child(section_label("Explorer").flex_none())
+                    .child(section_label("common.explorer").flex_none())
                     .child(div().flex_1())
                     .child(sources),
             )
@@ -90,7 +90,7 @@ impl AnalyseScreen {
                 mono(if loading && held.is_none() {
                     ui::i18n::t("Loading…").to_owned()
                 } else {
-                    ui::i18n::tf("{} games", &[&format_count(total.games)])
+                    ui::i18n::tf("common.games_count", &[&format_count(total.games)])
                 })
                 .text_as(12., T.muted),
             );
@@ -98,10 +98,13 @@ impl AnalyseScreen {
             div()
                 .p(px(16.))
                 .text_as(13., T.warn)
-                .child(ui::i18n::tf("Could not query database: {}", &[error]))
+                .child(ui::i18n::tf(
+                    "analyse.explorer_panel.could_not_query_database",
+                    &[error],
+                ))
                 .into_any_element()
         } else if database.is_none() {
-            ui::widgets::note("Import a PGN on the Database screen to add a database.")
+            ui::widgets::note("analyse.explorer_panel.import_pgn_database_screen_add")
                 .into_any_element()
         } else if stats.is_empty() && (!loading || held.is_some()) {
             self.render_out_of_book(cx).into_any_element()
@@ -120,15 +123,13 @@ impl AnalyseScreen {
             .my_games()
             .map(|entry| entry.path.clone());
         if mine.is_none() {
-            return ui::widgets::note(
-                "Download or import your games in the Database tab to see what you played here.",
-            )
-            .into_any_element();
+            return ui::widgets::note("analyse.explorer_panel.download_import_games_database_tab")
+                .into_any_element();
         }
         let held = self.held_mine.as_ref().filter(|_| self.db_task.is_some());
         let stats = held.unwrap_or(&self.mine);
         if stats.is_empty() {
-            return ui::widgets::note("You have not reached this position in your games.")
+            return ui::widgets::note("analyse.explorer_panel.have_not_reached_position_games")
                 .into_any_element();
         }
         self.render_stat_table("mine", stats, mine, held.is_some(), cx)
@@ -140,7 +141,7 @@ impl AnalyseScreen {
         let path = self.analysed_san_path();
         let model = self.model.read(cx);
         if self.tree.header("FEN").is_some() {
-            return ui::widgets::note("Repertoires start from the initial position.")
+            return ui::widgets::note("analyse.explorer_panel.repertoires_start_initial_position")
                 .into_any_element();
         }
         let moves: Vec<String> = model
@@ -151,15 +152,18 @@ impl AnalyseScreen {
         if moves.is_empty() {
             return v_flex()
                 .child(ui::widgets::note(
-                    "Your repertoire has no moves from this position.",
+                    "analyse.explorer_panel.repertoire_has_no_moves_position",
                 ))
                 .child(
                     h_flex().px(px(16.)).pb(px(12.)).child(
-                        btn("explorer-add-rep", "Add position to repertoire")
-                            .compact()
-                            .on_click(
-                                this.listen(|screen, _, cx| screen.add_position_to_repertoire(cx)),
-                            ),
+                        btn(
+                            "explorer-add-rep",
+                            "analyse.explorer_panel.add_position_repertoire",
+                        )
+                        .compact()
+                        .on_click(
+                            this.listen(|screen, _, cx| screen.add_position_to_repertoire(cx)),
+                        ),
                     ),
                 )
                 .into_any_element();
@@ -171,8 +175,8 @@ impl AnalyseScreen {
                 .h(px(28.))
                 .px(px(16.))
                 .gap(px(8.))
-                .child(col_heading(px(72.), "Move"))
-                .child(section_label("Status")),
+                .child(col_heading(px(72.), "common.move"))
+                .child(section_label("common.status")),
         );
         for (index, san) in moves.into_iter().enumerate() {
             let mv = san
@@ -181,9 +185,9 @@ impl AnalyseScreen {
                 .and_then(|san| san.to_move(&pos).ok());
             let label = display_san(&san, mv.as_ref(), notation);
             let (status, colour) = if index == 0 {
-                ("Main move", T.good)
+                ("analyse.explorer_panel.main_move", T.good)
             } else {
-                ("Side line", T.fg_2)
+                ("analyse.explorer_panel.side_line", T.fg_2)
             };
             rows = rows.child(
                 h_flex()
@@ -256,21 +260,17 @@ impl AnalyseScreen {
             .h(px(28.))
             .px(px(16.))
             .gap(px(8.))
-            .child(col_heading(px(64.), "Move"))
-            .child(col_heading(px(96.), "Games"))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .child(section_label("White / Draw / Black").whitespace_nowrap()),
-            )
+            .child(col_heading(px(64.), "common.move"))
+            .child(col_heading(px(96.), "common.games"))
+            .child(div().flex_1().min_w_0().overflow_hidden().child(
+                section_label("analyse.explorer_panel.white_draw_black").whitespace_nowrap(),
+            ))
             .child(
                 div()
                     .col_w(56.)
                     .flex()
                     .justify_end()
-                    .child(section_label("Avg Elo")),
+                    .child(section_label("analyse.explorer_panel.avg_elo")),
             );
         let mut rows = v_flex()
             .id(gpui::SharedString::from(format!("{id}-explorer-rows")))
@@ -340,7 +340,7 @@ impl AnalyseScreen {
                     .px(px(16.))
                     .gap(px(8.))
                     .border_t_as(T.border)
-                    .child(col_heading(px(64.), "Total"))
+                    .child(col_heading(px(64.), "common.total"))
                     .child(
                         mono(format_count(total.games))
                             .col_w(96.)
@@ -371,7 +371,7 @@ impl AnalyseScreen {
                     .hover(|style| style.text_color(rgb(T.accent)).underline())
                     .tooltip(|window, cx| {
                         gpui_component::tooltip::Tooltip::new(ui::i18n::t(
-                            "Show these games in the Database tab",
+                            "analyse.explorer_panel.show_games_database_tab",
                         ))
                         .build(window, cx)
                     })
@@ -382,7 +382,7 @@ impl AnalyseScreen {
                                 workspace.show_position_in_database(
                                     path,
                                     hash,
-                                    ui::i18n::tf("After {}", &[&label]),
+                                    ui::i18n::tf("common.after", &[&label]),
                                     window,
                                     cx,
                                 );
@@ -399,7 +399,7 @@ impl AnalyseScreen {
         let this = cx.entity();
         let last_book = self.last_book_node();
         let theory = last_book.map(|node| {
-            ui::i18n::t("The game left known theory after {}.")
+            ui::i18n::t("analyse.explorer_panel.game_left_known_theory_after")
                 .replace("{}", &self.tree.move_label(node))
         });
         let path = self.analysed_san_path();
@@ -414,9 +414,9 @@ impl AnalyseScreen {
             }
         };
         let repertoire = if in_repertoire {
-            "This position is in your repertoire."
+            "analyse.explorer_panel.position_repertoire"
         } else {
-            "This position is not in your repertoire."
+            "analyse.explorer_panel.position_not_repertoire"
         };
         v_flex()
             .px(px(16.))
@@ -426,7 +426,9 @@ impl AnalyseScreen {
                 div()
                     .text_size(px(13.))
                     .font_weight(FontWeight::MEDIUM)
-                    .child(ui::i18n::t("No games reach this position")),
+                    .child(ui::i18n::t(
+                        "analyse.explorer_panel.no_games_reach_position",
+                    )),
             )
             .child(
                 div()
@@ -442,7 +444,7 @@ impl AnalyseScreen {
                         last_book.filter(|node| *node != self.current),
                         |row, node| {
                             row.child(
-                                btn("jump-to-book", "Jump to last book move")
+                                btn("jump-to-book", "analyse.explorer_panel.jump_last_book_move")
                                     .compact()
                                     .on_click(this.listen(move |screen, window, cx| {
                                         screen.jump(node, window, cx)
@@ -452,7 +454,7 @@ impl AnalyseScreen {
                     )
                     .when(!in_repertoire && self.tree.header("FEN").is_none(), |row| {
                         row.child(
-                            btn("explorer-add-rep", "Add to repertoire")
+                            btn("explorer-add-rep", "analyse.add_repertoire")
                                 .compact()
                                 .on_click(
                                     this.listen(|screen, _, cx| {

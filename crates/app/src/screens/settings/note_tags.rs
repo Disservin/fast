@@ -5,17 +5,17 @@ use super::*;
 /// Why a typed tag name cannot be used, if it cannot.
 fn tag_problem(name: &str, tags: &[String], except: Option<usize>) -> Option<&'static str> {
     if name.is_empty() {
-        return Some("Enter a tag name.");
+        return Some("settings.note_tags.enter_tag_name");
     }
     // Tags are written into notes as `[name]`.
     if name.contains(['[', ']']) {
-        return Some("Tag names cannot contain square brackets.");
+        return Some("settings.note_tags.tag_names_cannot_contain_square");
     }
     let taken = tags
         .iter()
         .enumerate()
         .any(|(index, tag)| Some(index) != except && tag.eq_ignore_ascii_case(name));
-    taken.then_some("There is already a tag with this name.")
+    taken.then_some("settings.note_tags.there_already_tag_name")
 }
 
 impl SettingsScreen {
@@ -128,20 +128,20 @@ impl SettingsScreen {
                         h_flex()
                             .gap(px(6.))
                             .child(
-                                btn(("rename-note-tag", index), "Rename")
+                                btn(("rename-note-tag", index), "settings.note_tags.rename")
                                     .compact()
                                     .tooltip(ui::i18n::t(
-                                        "Rename the tag here and in the notes that have it",
+                                        "settings.note_tags.rename_tag_here_notes_have",
                                     ))
                                     .on_click(this.listen(move |screen, window, cx| {
                                         screen.start_tag_rename(index, window, cx)
                                     })),
                             )
                             .child(
-                                btn(("delete-note-tag", index), "Delete")
+                                btn(("delete-note-tag", index), "common.delete")
                                     .compact()
                                     .tooltip(ui::i18n::t(
-                                        "Remove the tag from this list. Notes keep their text.",
+                                        "settings.note_tags.remove_tag_list_notes_keep",
                                     ))
                                     .on_click(this.listen(move |screen, _, cx| {
                                         screen.delete_note_tag(index, cx)
@@ -155,13 +155,13 @@ impl SettingsScreen {
                 div()
                     .py(px(10.))
                     .text_as(13., T.muted)
-                    .child(ui::i18n::t("No tags yet.")),
+                    .child(ui::i18n::t("settings.note_tags.no_tags_yet")),
             );
         }
         let add = this.clone();
-        section(ui::i18n::t("Note tags"))
+        section(ui::i18n::t("settings.note_tags.note_tags"))
             .child(div().mb(px(6.)).text_as(13., T.muted).child(ui::i18n::t(
-                "Tags under the position note in Analyse. A click adds the tag to the note as [name].",
+                "settings.note_tags.tags_under_position_note_analyse",
             )))
             .child(rows)
             .child(
@@ -170,11 +170,13 @@ impl SettingsScreen {
                     .gap(px(6.))
                     .child(div().w(px(280.)).child(text_input(&self.new_tag)))
                     .child(
-                        btn("add-note-tag", "Add tag")
+                        btn("add-note-tag", "settings.note_tags.add_tag")
                             .compact()
-                            .on_click(add.listen(move |screen, window, cx| {
-                                screen.add_note_tag(window, cx)
-                            })),
+                            .on_click(
+                                add.listen(move |screen, window, cx| {
+                                    screen.add_note_tag(window, cx)
+                                }),
+                            ),
                     ),
             )
             .children(

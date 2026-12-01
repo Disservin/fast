@@ -68,14 +68,14 @@ impl AnalyseScreen {
                     div()
                         .mr(px(2.))
                         .text_as(13., T.muted)
-                        .child(ui::i18n::t("Lines")),
+                        .child(ui::i18n::t("analyse.panels.lines")),
                 )
                 .child(
                     ui::widgets::stepper("lines", value.to_string())
                         .value_width(24.)
                         .tooltips(
-                            "Search one fewer engine line",
-                            "MultiPV: lines the selected engine searches, saved in its options",
+                            "analyse.panels.search_one_fewer_engine_line",
+                            "analyse.panels.multipv_lines_selected_engine_searches",
                         )
                         .on_down(
                             value > 1,
@@ -87,16 +87,16 @@ impl AnalyseScreen {
                         ),
                 )
                 .child(
-                    small("lines-reset", ui::i18n::t("Reset"))
+                    small("lines-reset", ui::i18n::t("common.reset"))
                         .tooltip(ui::i18n::t(
-                            "Back to the selected engine's default number of lines",
+                            "analyse.panels.back_selected_engines_default_number",
                         ))
                         .on_click(this.listen(move |screen, _, cx| {
                             screen.set_lines(LinesTarget::Default, cx)
                         })),
                 )
                 .child(
-                    small("lines-max", "Max")
+                    small("lines-max", "common.max")
                         .tooltip(ui::i18n::t(
                             "A line for every legal move in every position \
                              (up to 256, as far as the engine allows)",

@@ -34,7 +34,7 @@ pub(super) fn results_body(n: &fastchess::Results, a: &str, b: &str) -> Div {
             .child(meter(n.los as f32 / 100., T.engine_a)),
     );
     tiles = tiles.child(
-        tile("Score")
+        tile("common.score")
             .child(big(format!("{:.1} / {}", n.points, n.games)))
             .child(
                 h_flex()
@@ -149,9 +149,18 @@ pub(super) fn results_body(n: &fastchess::Results, a: &str, b: &str) -> Div {
     let ratios = v_flex()
         .w(px(170.))
         .gap(px(10.))
-        .child(ratio("Pairs ratio", format!("{:.2}", n.pairs_ratio)))
-        .child(ratio("WL/DD ratio", format!("{:.2}", n.wl_dd_ratio)))
-        .child(ratio("Draw ratio", format!("{:.1} %", n.draw_ratio)));
+        .child(ratio(
+            "tournament.results.pairs_ratio",
+            format!("{:.2}", n.pairs_ratio),
+        ))
+        .child(ratio(
+            "tournament.results.wl_dd_ratio",
+            format!("{:.2}", n.wl_dd_ratio),
+        ))
+        .child(ratio(
+            "tournament.results.draw_ratio",
+            format!("{:.1} %", n.draw_ratio),
+        ));
 
     v_flex().gap(px(16.)).child(tiles).child(wdl).child(
         h_flex()
@@ -192,7 +201,7 @@ fn status_pill(status: &Status) -> (Div, Option<(String, u32)>) {
         ),
         Status::Finished(text) => {
             let label = if text.starts_with("Stopped") {
-                "Stopped"
+                "common.stopped"
             } else {
                 "Finished"
             };
@@ -237,7 +246,11 @@ impl TournamentScreen {
             .items_center()
             .flex_wrap()
             .child(name_chip(a, engine_colour(&run.names, a), 22.))
-            .child(div().text_as(22., T.muted).child(ui::i18n::t("vs")))
+            .child(
+                div()
+                    .text_as(22., T.muted)
+                    .child(ui::i18n::t("tournament.results.vs")),
+            )
             .child(name_chip(b, engine_colour(&run.names, b), 22.));
 
         let actions = self.render_run_actions(run, cx);
@@ -365,7 +378,7 @@ impl TournamentScreen {
                     .shadow_lg()
                     .occlude()
                     .child(
-                        btn("tournament-copy", "Copy command")
+                        btn("tournament-copy", "tournament.results.copy_command")
                             .full()
                             .on_click(this.listen(move |screen, _, cx| {
                                 screen.menu_open = false;
@@ -373,7 +386,7 @@ impl TournamentScreen {
                             })),
                     )
                     .child(
-                        btn("tournament-copy-config", "Copy config")
+                        btn("tournament-copy-config", "tournament.results.copy_config")
                             .full()
                             .on_click(this.listen(move |screen, _, cx| {
                                 screen.menu_open = false;
@@ -387,7 +400,7 @@ impl TournamentScreen {
             .relative()
             .child(
                 btn("tournament-more", "⋯")
-                    .tooltip(ui::i18n::t("More actions"))
+                    .tooltip(ui::i18n::t("common.more_actions"))
                     .on_click(this.listen(move |screen, _, cx| {
                         screen.menu_open = !screen.menu_open;
                         cx.notify();
@@ -400,33 +413,35 @@ impl TournamentScreen {
             .items_center()
             .flex_wrap()
             .child(
-                btn("tournament-open-folder", "Open folder")
+                btn("tournament-open-folder", "common.open_folder")
                     .tooltip(folder.display().to_string())
                     .on_click(move |_, _| crate::storage::reveal_folder(&folder)),
             )
             .when_some(open_last, |row, (number, index)| {
-                row.child(btn("tournament-open-last", "Open last game").on_click(
-                    this.listen(move |screen, window, cx| {
-                        screen.open_game(number, index, window, cx)
-                    }),
-                ))
+                row.child(
+                    btn("tournament-open-last", "tournament.results.open_last_game").on_click(
+                        this.listen(move |screen, window, cx| {
+                            screen.open_game(number, index, window, cx)
+                        }),
+                    ),
+                )
             })
             .when(run.live.is_some() && run.active(), |row| {
                 row.child(
-                    btn("tournament-watch-all", "Watch all live")
+                    btn("tournament-watch-all", "tournament.results.watch_all_live")
                         .primary()
                         .on_click(this.listen(move |screen, _, cx| screen.watch_all(cx))),
                 )
             })
             .when(!run.active(), |row| {
                 row.child(
-                    btn("tournament-new", ui::i18n::t("New tournament"))
+                    btn("tournament-new", ui::i18n::t("tournament.new_tournament"))
                         .on_click(this.listen(move |screen, _, cx| screen.open_setup(cx))),
                 )
             })
             .when(can_resume, |row| {
                 row.child(
-                    btn("tournament-resume", ui::i18n::t("Continue"))
+                    btn("tournament-resume", ui::i18n::t("tournament.continue"))
                         .primary()
                         .on_click(this.listen(move |screen, _, cx| {
                             let (dir, cwd, config) = (dir.clone(), cwd.clone(), config.clone());
@@ -447,7 +462,7 @@ impl TournamentScreen {
                         .bg(rgb(T.danger_bg))
                         .text_as(13., T.danger_fg)
                         .cursor_pointer()
-                        .child(ui::i18n::t("Stop"))
+                        .child(ui::i18n::t("common.stop"))
                         .on_click(this.listen_event(move |screen, _, _, cx| screen.stop(cx))),
                 )
             })
@@ -689,7 +704,7 @@ impl TournamentScreen {
                         .child(detail(&game.white, &game.white_search))
                         .child(detail(&game.black, &game.black_search))
                         .child(
-                            v_flex().gap(px(4.)).child(section_label("Line")).child(
+                            v_flex().gap(px(4.)).child(section_label("common.line")).child(
                                 div()
                                     .font_family(MONO)
                                     .text_size(px(13.))
@@ -722,7 +737,7 @@ impl TournamentScreen {
                 div()
                     .text_size(px(18.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(ui::i18n::t("Engine against engine")),
+                    .child(ui::i18n::t("tournament.results.engine_against_engine")),
             )
             .child(div().text_color(rgb(T.fg_2)).child(
                 "Pick two or more engines and a time control, then start. fastchess plays the \
@@ -735,10 +750,13 @@ impl TournamentScreen {
             .child(self.render_folder(folder, cx))
             .child(
                 div().mt(px(6.)).child(
-                    btn("tournament-new-empty", ui::i18n::t("New tournament"))
-                        .primary()
-                        .h(38.)
-                        .on_click(new.listen(move |screen, _, cx| screen.open_setup(cx))),
+                    btn(
+                        "tournament-new-empty",
+                        ui::i18n::t("tournament.new_tournament"),
+                    )
+                    .primary()
+                    .h(38.)
+                    .on_click(new.listen(move |screen, _, cx| screen.open_setup(cx))),
                 ),
             )
             .children(saved)

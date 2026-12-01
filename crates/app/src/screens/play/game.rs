@@ -219,10 +219,8 @@ impl PlayScreen {
             (black_base_ms, black_increment_ms, black_limit),
         )) = settings
         else {
-            self.model.toast(
-                "Enter a positive time and a nonnegative increment, or a positive search limit.",
-                cx,
-            );
+            self.model
+                .toast("play.game.enter_positive_time_nonnegative_increment", cx);
             return;
         };
         let fixed_limits = [white_limit, black_limit];
@@ -250,7 +248,8 @@ impl PlayScreen {
             .take()
             .or_else(|| self.start_tree(window, cx))
         else {
-            self.model.toast("Enter a valid starting position.", cx);
+            self.model
+                .toast("play.game.enter_valid_starting_position", cx);
             return;
         };
         if tree.variant == chess_core::Variant::Chess960 {
@@ -265,7 +264,7 @@ impl PlayScreen {
                 && !(supported(&config)
                     && white.iter().flatten().all(|(white, _)| supported(white)))
             {
-                self.model.toast("No Chess960 support", cx);
+                self.model.toast("common.no_chess960_support", cx);
                 return;
             }
             if let Some(number) = chess_core::chess960_number(&tree.node(GameTree::ROOT).pos) {
@@ -406,9 +405,9 @@ impl PlayScreen {
                         {
                             game.tree.set_header(
                                 if color == Color::White {
-                                    "White"
+                                    "common.white"
                                 } else {
-                                    "Black"
+                                    "common.black"
                                 },
                                 &info.name,
                             );
@@ -779,7 +778,7 @@ impl PlayScreen {
     pub(super) fn resign(&mut self, cx: &mut Context<Self>) {
         let Some(game) = &self.game else { return };
         if game.self_play() {
-            self.finish("Game stopped".to_owned(), cx);
+            self.finish("play.game.game_stopped".to_owned(), cx);
             return;
         }
         let text = if game.user == Color::White {
@@ -794,7 +793,7 @@ impl PlayScreen {
     /// game stays available through Back to game.
     pub(super) fn new_engine_game(&mut self, cx: &mut Context<Self>) {
         if self.game.as_ref().is_some_and(|game| game.result.is_none()) {
-            self.finish("Game stopped".to_owned(), cx);
+            self.finish("play.game.game_stopped".to_owned(), cx);
         }
         self.show_setup = true;
         cx.notify();

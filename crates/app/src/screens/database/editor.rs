@@ -146,19 +146,22 @@ impl DatabaseScreen {
             .py(px(14.))
             .gap(px(10.))
             .child(pair(
-                input("White", &editor.white),
-                input("Black", &editor.black),
+                input("common.white", &editor.white),
+                input("common.black", &editor.black),
             ))
             .child(pair(
-                input("White rating", &editor.white_elo),
-                input("Black rating", &editor.black_elo),
+                input("database.editor.white_rating", &editor.white_elo),
+                input("database.editor.black_rating", &editor.black_elo),
             ))
-            .child(field("Result", result))
+            .child(field("common.result", result))
             .child(pair(
-                input("Event", &editor.event),
-                input("Round", &editor.round),
+                input("common.event", &editor.event),
+                input("common.round", &editor.round),
             ))
-            .child(pair(input("Date", &editor.date), input("ECO", &editor.eco)));
+            .child(pair(
+                input("common.date", &editor.date),
+                input("database.eco", &editor.eco),
+            ));
         let (cancel, save) = (this.clone(), this.clone());
         let footer = h_flex()
             .justify_end()
@@ -166,20 +169,20 @@ impl DatabaseScreen {
             .px(px(16.))
             .py(px(12.))
             .border_t_as(T.border)
-            .child(
-                btn("edit-cancel", "Cancel").on_click(cancel.listen(move |screen, _, cx| {
+            .child(btn("edit-cancel", "common.cancel").on_click(cancel.listen(
+                move |screen, _, cx| {
                     screen.editing = None;
                     cx.notify();
-                })),
-            )
+                },
+            )))
             .child(
-                btn("edit-save", "Save")
+                btn("edit-save", "common.save")
                     .primary()
                     .on_click(save.listen(move |screen, _, cx| screen.save_editor(cx))),
             );
         Some(dialog(
             "game-editor",
-            "Edit game",
+            "database.editor.edit_game",
             480.,
             body.child(footer).into_any_element(),
             this,

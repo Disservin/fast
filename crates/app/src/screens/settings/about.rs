@@ -26,7 +26,7 @@ pub fn date_of(seconds: i64) -> String {
 pub(super) fn render_changelog() -> Div {
     let mut page = v_flex()
         .gap(px(16.))
-        .child(page_title(ui::i18n::t("Changelog")));
+        .child(page_title(ui::i18n::t("settings.changelog")));
     let mut release: Option<Div> = None;
     for line in include_str!("../../../../../CHANGELOG.md").lines() {
         if let Some(heading) = line.strip_prefix("## ") {
@@ -59,9 +59,9 @@ fn bundled_assets_table() -> gpui::Div {
             .w_full()
             .h(px(30.))
             .px(px(12.))
-            .child(col_heading(asset_name, "Asset"))
-            .child(col_heading(asset_license, "Licence"))
-            .child(section_label("By")),
+            .child(col_heading(asset_name, "settings.about.asset"))
+            .child(col_heading(asset_license, "settings.about.licence"))
+            .child(section_label("settings.about.by")),
     );
     let mut asset_rows = v_flex().w_full();
     for (name, author, license) in ASSETS {
@@ -115,7 +115,7 @@ impl SettingsScreen {
     pub(super) fn render_general(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         v_flex()
             .gap(px(16.))
-            .child(page_title(ui::i18n::t("General")))
+            .child(page_title(ui::i18n::t("settings.general")))
             .child(self.render_appearance(cx))
             .child(self.render_app_update(cx))
             .child(self.render_opening_data(cx))
@@ -126,12 +126,16 @@ impl SettingsScreen {
                 },
                 |page| {
                     page.child(
-                        btn("retry-saves", "Retry saving settings and repertoire").on_click(
-                            self.model.listen(move |model, _, cx| {
+                        btn(
+                            "retry-saves",
+                            "settings.about.retry_saving_settings_repertoire",
+                        )
+                        .on_click(self.model.listen(
+                            move |model, _, cx| {
                                 model.save_config(cx);
                                 model.save_repertoire(cx);
-                            }),
-                        ),
+                            },
+                        )),
                     )
                 },
             )
@@ -144,39 +148,40 @@ impl SettingsScreen {
         let buttons = h_flex()
             .gap(px(8.))
             .child(
-                btn("check-fast-update", "Check for updates")
+                btn("check-fast-update", "settings.about.check_updates")
                     .compact()
                     .disabled(busy)
                     .on_click(this.listen(move |screen, _, cx| screen.check_app_update(cx))),
             )
             .when(self.app_update.is_some(), |row| {
                 row.child(
-                    btn("install-fast-update", "Download and install update")
-                        .compact()
-                        .primary()
-                        .disabled(busy)
-                        .on_click(this.listen(move |screen, _, cx| screen.install_app_update(cx))),
+                    btn(
+                        "install-fast-update",
+                        "settings.about.download_install_update",
+                    )
+                    .compact()
+                    .primary()
+                    .disabled(busy)
+                    .on_click(this.listen(move |screen, _, cx| screen.install_app_update(cx))),
                 )
             });
         let available = self.app_update.as_ref().map(|update| {
             h_flex()
                 .gap(px(8.))
-                .child(ui::i18n::t("Available version"))
+                .child(ui::i18n::t("settings.about.available_version"))
                 .child(mono(update.version.clone()))
         });
         panel().p(px(16.)).child(
             v_flex()
                 .gap(px(8.))
-                .child(section_label("Fast updates"))
+                .child(section_label("settings.about.fast_updates"))
                 .child(
                     h_flex()
                         .gap(px(8.))
-                        .child(ui::i18n::t("Installed version"))
+                        .child(ui::i18n::t("settings.about.installed_version"))
                         .child(mono(crate::app_update::VERSION)),
                 )
-                .child(ui::i18n::t(
-                    "Check for a new Fast release. Updates keep your settings, databases and engines.",
-                ))
+                .child(ui::i18n::t("settings.about.check_new_fast_release_updates"))
                 .child(buttons)
                 .children(available)
                 .children(
@@ -193,7 +198,7 @@ impl SettingsScreen {
             return;
         }
         self.app_update = None;
-        self.app_update_status = Some(ui::i18n::t("Checking for updates…").into());
+        self.app_update_status = Some(ui::i18n::t("settings.about.checking_updates").into());
         let worker = cx.background_spawn(async { crate::app_update::check() });
         self.app_update_task = Some(cx.spawn(async move |this, cx| {
             let result = worker.await;
@@ -202,12 +207,12 @@ impl SettingsScreen {
                 screen.app_update_status = Some(match result {
                     Ok(Some(update)) => {
                         screen.app_update = Some(update);
-                        ui::i18n::t("A new version is available.").into()
+                        ui::i18n::t("settings.about.new_version_available").into()
                     }
-                    Ok(None) => ui::i18n::t("Fast is up to date.").into(),
+                    Ok(None) => ui::i18n::t("settings.about.fast_up_date").into(),
                     Err(error) => format!(
                         "{} {error:#}",
-                        ui::i18n::t("Could not check for updates. Try again later.")
+                        ui::i18n::t("settings.about.could_not_check_updates_try")
                     )
                     .into(),
                 });
@@ -225,7 +230,8 @@ impl SettingsScreen {
         let Some(update) = self.app_update.clone() else {
             return;
         };
-        self.app_update_status = Some(ui::i18n::t("Downloading and verifying update…").into());
+        self.app_update_status =
+            Some(ui::i18n::t("settings.about.downloading_verifying_update").into());
         self.app_update_task = Some(spawn_job(
             cx,
             move || crate::app_update::install(&update),
@@ -235,15 +241,17 @@ impl SettingsScreen {
                     Ok(replaced) => {
                         screen.app_update = None;
                         ui::i18n::t(if replaced {
-                            "Update installed. Close and reopen Fast to use the new version."
+                            "settings.about.update_installed_close_reopen_fast"
                         } else {
-                            "Installer opened. Finish installation, then close and reopen Fast."
+                            "settings.about.installer_opened_finish_installation_then"
                         })
                         .into()
                     }
-                    Err(error) => {
-                        format!("{} {error:#}", ui::i18n::t("Update failed. You can retry.")).into()
-                    }
+                    Err(error) => format!(
+                        "{} {error:#}",
+                        ui::i18n::t("settings.about.update_failed_can_retry")
+                    )
+                    .into(),
                 });
             },
         ));
@@ -379,7 +387,7 @@ impl SettingsScreen {
                                         .text_color(rgb(T.accent))
                                         .hover(|style| style.underline())
                                         .on_click(move |_, _, cx| cx.open_url(&url))
-                                        .child(ui::i18n::t("Source"))
+                                        .child(ui::i18n::t("common.source"))
                                 })),
                         )
                     })
@@ -390,7 +398,7 @@ impl SettingsScreen {
         .h(px(460.));
         v_flex()
             .gap(px(16.))
-            .child(page_title(ui::i18n::t("Licenses")))
+            .child(page_title(ui::i18n::t("settings.licenses")))
             .child(
                 section("Fast").child(
                     div()
@@ -400,9 +408,9 @@ impl SettingsScreen {
                         )),
                 ),
             )
-            .child(section(ui::i18n::t("Bundled assets")).child(assets))
+            .child(section(ui::i18n::t("settings.about.bundled_assets")).child(assets))
             .child(
-                section(ui::i18n::t("Libraries"))
+                section(ui::i18n::t("settings.about.libraries"))
                     .child(
                         div()
                             .mb(px(10.))
@@ -426,7 +434,7 @@ impl SettingsScreen {
                     .child(
                         panel()
                             .overflow_hidden()
-                            .child(header(["Crate", "Version", "Licence", "Source"]))
+                            .child(header(["settings.about.crate", "settings.about.version", "settings.about.licence", "common.source"]))
                             .child(
                                 div()
                                     .relative()
@@ -441,18 +449,20 @@ impl SettingsScreen {
     pub(super) fn render_thanks(&self) -> impl IntoElement + use<> {
         v_flex()
             .gap(px(16.))
-            .child(page_title(ui::i18n::t("Thanks")))
+            .child(page_title(ui::i18n::t("settings.thanks")))
             .child(
                 section("En Croissant")
                     .child(div().text_color(rgb(T.fg_2)).child(ui::i18n::t(
-                        "Thanks to En Croissant and its contributors for a carefully handcrafted chess GUI with a rich set of features. Its project history and community requests were valuable resources for the implementation of this GUI.",
+                        "settings.about.thanks_en_croissant_contributors_carefully",
                     )))
                     .child(
                         h_flex().mt(px(12.)).child(
-                            btn("en-croissant-project", "Visit En Croissant")
+                            btn("en-croissant-project", "settings.about.visit_en_croissant")
                                 .compact()
                                 .on_click(|_, cx| {
-                                    cx.open_url("https://github.com/franciscoBSalgueiro/en-croissant");
+                                    cx.open_url(
+                                        "https://github.com/franciscoBSalgueiro/en-croissant",
+                                    );
                                 }),
                         ),
                     ),

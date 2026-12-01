@@ -80,14 +80,14 @@ impl SettingsScreen {
                     })),
             );
         }
-        section(ui::i18n::t("Appearance"))
+        section(ui::i18n::t("settings.board.appearance"))
             .child(option_row(
-                ui::i18n::t("Theme"),
-                Some(ui::i18n::t("Applies to the entire interface")),
+                ui::i18n::t("settings.board.theme"),
+                Some(ui::i18n::t("settings.board.applies_entire_interface")),
                 choices,
             ))
             .child(option_row(
-                ui::i18n::t("Language"),
+                ui::i18n::t("settings.board.language"),
                 None,
                 div().w(px(190.)).child(select_el(&self.language)),
             ))
@@ -111,18 +111,26 @@ impl SettingsScreen {
         )
         .flex_wrap()
         .gap_y(px(6.));
-        section(ui::i18n::t("Board & pieces"))
-            .child(option_row(ui::i18n::t("Board"), None, boards))
-            .child(option_row(ui::i18n::t("Pieces"), None, pieces))
+        section(ui::i18n::t("settings.board_pieces"))
             .child(option_row(
-                ui::i18n::t("Coordinates"),
+                ui::i18n::t("settings.board.board"),
+                None,
+                boards,
+            ))
+            .child(option_row(
+                ui::i18n::t("settings.board.pieces"),
+                None,
+                pieces,
+            ))
+            .child(option_row(
+                ui::i18n::t("settings.board.coordinates"),
                 None,
                 segmented(
                     "coords",
                     [
-                        (ui::CoordinateStyle::OnSquares, "On squares"),
-                        (ui::CoordinateStyle::Outside, "Outside"),
-                        (ui::CoordinateStyle::Off, "Off"),
+                        (ui::CoordinateStyle::OnSquares, "settings.board.squares"),
+                        (ui::CoordinateStyle::Outside, "settings.board.outside"),
+                        (ui::CoordinateStyle::Off, "common.off"),
                     ],
                     config.coordinates,
                     this.listen_with(|screen, value, _, cx| {
@@ -131,16 +139,16 @@ impl SettingsScreen {
                 ),
             ))
             .child(option_row(
-                ui::i18n::t("Move sound"),
+                ui::i18n::t("settings.board.move_sound"),
                 Some(ui::i18n::t(
-                    "Choose a sound and preview it at your current volume",
+                    "settings.board.choose_sound_preview_current_volume",
                 )),
                 h_flex()
                     .flex_wrap()
                     .gap(px(10.))
                     .child(sound_choices)
                     .child(
-                        btn("preview-move-sound", ui::i18n::t("Preview"))
+                        btn("preview-move-sound", ui::i18n::t("common.preview"))
                             .disabled(!config.move_sounds || config.sound_volume == 0)
                             .on_click(move |_, cx| {
                                 preview_this
@@ -154,8 +162,8 @@ impl SettingsScreen {
                     ),
             ))
             .child(option_row(
-                ui::i18n::t("Sound volume"),
-                Some(ui::i18n::t("For move sounds")),
+                ui::i18n::t("settings.board.sound_volume"),
+                Some(ui::i18n::t("settings.board.for_move_sounds")),
                 h_flex()
                     .gap(px(10.))
                     .child(
@@ -167,13 +175,13 @@ impl SettingsScreen {
                         mono(if config.move_sounds {
                             format!("{}%", config.sound_volume)
                         } else {
-                            ui::i18n::t("Off").to_owned()
+                            ui::i18n::t("common.off").to_owned()
                         })
                         .text_as(13., T.muted),
                     ),
             ))
             .child(option_row(
-                ui::i18n::t("Move animation"),
+                ui::i18n::t("settings.board.move_animation"),
                 None,
                 h_flex()
                     .gap(px(10.))
@@ -184,7 +192,7 @@ impl SettingsScreen {
                     )
                     .child(mono(format!("{} ms", config.animation_ms)).text_as(13., T.muted)),
             ))
-            .child(option_row(ui::i18n::t("Notation"), None, {
+            .child(option_row(ui::i18n::t("common.notation"), None, {
                 let mut row = h_flex().gap(px(6.));
                 for (index, (value, label)) in [
                     (Notation::San, "Nf3"),
@@ -206,7 +214,11 @@ impl SettingsScreen {
                 }
                 row
             }))
-            .child(option_row(ui::i18n::t("Board behaviour"), None, check_row))
+            .child(option_row(
+                ui::i18n::t("settings.board.board_behaviour"),
+                None,
+                check_row,
+            ))
     }
 
     /// The board colour tiles.
@@ -312,14 +324,14 @@ impl SettingsScreen {
             .child(board_check(
                 "legal",
                 config.show_legal,
-                ui::i18n::t("Show legal moves"),
+                ui::i18n::t("settings.board.show_legal_moves"),
                 this.clone(),
                 |b, v| b.show_legal = v,
             ))
             .child(board_check(
                 "last",
                 config.highlight_last,
-                ui::i18n::t("Highlight last move"),
+                ui::i18n::t("settings.board.highlight_last_move"),
                 this.clone(),
                 |b, v| b.highlight_last = v,
             ))
@@ -333,7 +345,7 @@ impl SettingsScreen {
             .child(board_check(
                 "live-move-badges",
                 config.live_move_badges,
-                "Badge moves from live analysis",
+                "settings.board.badge_moves_live_analysis",
                 this.clone(),
                 |b, v| b.live_move_badges = v,
             ))
@@ -354,7 +366,7 @@ impl SettingsScreen {
             .child(board_check(
                 "sounds",
                 config.move_sounds,
-                ui::i18n::t("Move sounds"),
+                ui::i18n::t("settings.board.move_sounds"),
                 this.clone(),
                 |b, v| b.move_sounds = v,
             ))
@@ -363,7 +375,7 @@ impl SettingsScreen {
     pub(super) fn render_board_page(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         v_flex()
             .gap(px(16.))
-            .child(page_title(ui::i18n::t("Board & pieces")))
+            .child(page_title(ui::i18n::t("settings.board_pieces")))
             .child(self.render_board_section(cx))
     }
 }

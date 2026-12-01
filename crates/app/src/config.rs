@@ -322,10 +322,10 @@ impl GraphTab {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Timeline => "Bars",
-            Self::Eval => "Eval",
-            Self::Time => "Time",
-            Self::Depth => "Depth",
+            Self::Timeline => "app.config.bars",
+            Self::Eval => "common.eval",
+            Self::Time => "common.time",
+            Self::Depth => "common.depth",
         }
     }
 }
@@ -683,12 +683,12 @@ impl AnalysePane {
     /// The panel's title.
     pub fn name(self) -> &'static str {
         match self {
-            AnalysePane::Engines => "Engines",
-            AnalysePane::Explorer => "Explorer",
-            AnalysePane::Log => "Log",
-            AnalysePane::Note => "Position note",
-            AnalysePane::Review => "Game review",
-            AnalysePane::Moves => "Moves",
+            AnalysePane::Engines => "common.engines",
+            AnalysePane::Explorer => "common.explorer",
+            AnalysePane::Log => "common.log",
+            AnalysePane::Note => "common.position_note",
+            AnalysePane::Review => "common.game_review",
+            AnalysePane::Moves => "common.moves",
         }
     }
 }

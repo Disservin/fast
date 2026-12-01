@@ -88,10 +88,10 @@ impl GameFilter {
 
     fn label(self) -> &'static str {
         match self {
-            Self::All => ui::i18n::t("All"),
-            Self::Decisive => ui::i18n::t("Decisive"),
-            Self::Adjudicated => ui::i18n::t("Adjudicated"),
-            Self::Repetition => ui::i18n::t("Repetition"),
+            Self::All => ui::i18n::t("common.all"),
+            Self::Decisive => ui::i18n::t("tournament.decisive"),
+            Self::Adjudicated => ui::i18n::t("tournament.adjudicated"),
+            Self::Repetition => ui::i18n::t("tournament.repetition"),
         }
     }
 
@@ -442,10 +442,10 @@ impl TournamentScreen {
                 window,
                 cx,
             ),
-            tb_pieces: new_input("", "All", window, cx),
+            tb_pieces: new_input("", "common.all", window, cx),
             tb_ignore50: false,
             tb_adjudicate: "BOTH",
-            engine_args: new_input("", "None", window, cx),
+            engine_args: new_input("", "common.none", window, cx),
             pgn: PgnOut::default(),
             pgn_match_line: new_input("", "e.g. ^info string", window, cx),
             draw_adjudication: true,
@@ -473,7 +473,7 @@ impl TournamentScreen {
                 crate::opening_books::BOOKS
                     .iter()
                     .copied()
-                    .chain(["No book", "Custom file…"])
+                    .chain(["tournament.no_book", "tournament.custom_file"])
                     .map(SharedString::from)
                     .collect(),
                 0,
@@ -487,13 +487,13 @@ impl TournamentScreen {
                 window,
                 cx,
             ),
-            plies: new_input("", "All", window, cx),
+            plies: new_input("", "common.all", window, cx),
             elo0: new_input("0", "0", window, cx),
             elo1: new_input("2", "2", window, cx),
             alpha: new_input("0.05", "0.05", window, cx),
             beta: new_input("0.05", "0.05", window, cx),
-            maxmoves: new_input("", "No limit", window, cx),
-            seed: new_input("", "Automatic", window, cx),
+            maxmoves: new_input("", "tournament.no_limit", window, cx),
+            seed: new_input("", "tournament.automatic", window, cx),
             wait: new_input("", "0", window, cx),
             time_margin: new_input("", "Fastchess default", window, cx),
             restart: false,
@@ -543,7 +543,7 @@ impl TournamentScreen {
     pub fn breadcrumb(&self) -> SharedString {
         match self.tab_detail() {
             Some(detail) => format!("Tournament, {detail}").into(),
-            None => "Tournament".into(),
+            None => ui::i18n::t("common.tournament").into(),
         }
     }
 

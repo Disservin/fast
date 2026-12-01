@@ -189,7 +189,7 @@ impl Render for DebugWindow {
                         h_flex()
                             .gap(px(6.))
                             .child(
-                                btn("debug-info", "Info lines")
+                                btn("debug-info", "app.debug_window.info_lines")
                                     .compact()
                                     .selected(self.show_info)
                                     .on_click(this.listen(move |this, _, cx| {
@@ -199,7 +199,7 @@ impl Render for DebugWindow {
                                     })),
                             )
                             .child(
-                                btn("debug-follow", "Follow")
+                                btn("debug-follow", "common.follow")
                                     .compact()
                                     .selected(self.follow)
                                     .on_click(this.listen(move |this, _, cx| {
@@ -208,24 +208,26 @@ impl Render for DebugWindow {
                                         cx.notify();
                                     })),
                             )
-                            .child(btn("debug-copy", "Copy all").compact().on_click(
-                                move |_, cx| {
-                                    let text = copy_this
-                                        .read(cx)
-                                        .lines
-                                        .iter()
-                                        .map(|line| line.text.as_str())
-                                        .collect::<Vec<_>>()
-                                        .join("\n");
-                                    cx.write_to_clipboard(ClipboardItem::new_string(text));
-                                },
-                            ))
-                            .child(btn("debug-clear", "Clear").compact().on_click(this.listen(
-                                move |this, _, cx| {
+                            .child(
+                                btn("debug-copy", "app.debug_window.copy_all")
+                                    .compact()
+                                    .on_click(move |_, cx| {
+                                        let text = copy_this
+                                            .read(cx)
+                                            .lines
+                                            .iter()
+                                            .map(|line| line.text.as_str())
+                                            .collect::<Vec<_>>()
+                                            .join("\n");
+                                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                                    }),
+                            )
+                            .child(btn("debug-clear", "common.clear").compact().on_click(
+                                this.listen(move |this, _, cx| {
                                     this.log.clear();
                                     cx.notify();
-                                },
-                            ))),
+                                }),
+                            )),
                     ),
             )
             .child(

@@ -74,7 +74,7 @@ impl AnalyseScreen {
         self.online.fen = Some(fen.clone());
 
         if pos.board().occupied().count() > TABLEBASE_PIECES {
-            self.online.tablebase = Lookup::Skipped("Too many pieces for the tablebase");
+            self.online.tablebase = Lookup::Skipped("analyse.online.too_many_pieces_tablebase");
             self.online._tb_task = None;
         } else if let Some(hit) = self.online.tb_cache.get(&fen) {
             self.online.tablebase = Lookup::Ready(hit.clone());
@@ -187,9 +187,11 @@ impl AnalyseScreen {
                         .child(mono(score).text_color(rgb(colour)))
                         .child(mono(best.san.clone()).text_color(rgb(T.fg_2)))
                 }
-                None => h_flex().child(note("No moves")),
+                None => h_flex().child(note("analyse.online.no_moves")),
             },
-            Lookup::Ready(CloudReply::Unknown) => h_flex().child(note("Not analysed yet")),
+            Lookup::Ready(CloudReply::Unknown) => {
+                h_flex().child(note("analyse.online.not_analysed_yet"))
+            }
             Lookup::Ready(CloudReply::Over(reason)) => h_flex().child(note(reason.clone())),
             other => h_flex().child(status(other)),
         };
@@ -198,15 +200,17 @@ impl AnalyseScreen {
                 let (text, colour) = tb_verdict(probe, white);
                 div().text_color(rgb(colour)).child(text)
             }
-            Lookup::Ready(None) => note("Not in the tablebase"),
-            Lookup::Skipped(_) => note(ui::i18n::t("{} pieces").replace("{}", &pieces.to_string())),
+            Lookup::Ready(None) => note("analyse.online.not_tablebase"),
+            Lookup::Skipped(_) => {
+                note(ui::i18n::t("analyse.online.pieces").replace("{}", &pieces.to_string()))
+            }
             other => status(other),
         };
         let cloud_moves = match &self.online.cloud {
             Lookup::Ready(CloudReply::Moves(moves)) => moves.clone(),
             _ => Vec::new(),
         };
-        let tb_tip = ui::i18n::t("The tablebase knows positions with up to {} pieces")
+        let tb_tip = ui::i18n::t("analyse.online.tablebase_knows_positions_up_pieces")
             .replace("{}", &TABLEBASE_PIECES.to_string());
         let mut footer = v_flex().border_t_as(T.border).child(
             h_flex()
@@ -233,14 +237,14 @@ impl AnalyseScreen {
                         .child(
                             div()
                                 .text_color(rgb(T.muted))
-                                .child(ui::i18n::t("Tablebase")),
+                                .child(ui::i18n::t("analyse.online.tablebase")),
                         )
                         .child(tablebase),
                 )
                 .child(div().flex_1())
                 .when(!cloud_moves.is_empty(), |row| {
                     row.child(
-                        btn("all-cloud-moves", "All cloud moves")
+                        btn("all-cloud-moves", "analyse.online.all_cloud_moves")
                             .mini()
                             .kind(ui::widgets::BtnKind::Ghost)
                             .color(T.accent)
@@ -262,7 +266,7 @@ impl AnalyseScreen {
                         .mini()
                         .mono()
                         .pad(6.)
-                        .tooltip("Play this move")
+                        .tooltip("analyse.online.play_move")
                         .on_click(this.listen(move |screen, window, cx| {
                             if let Some(&node) = screen.add_line(std::slice::from_ref(&san)).last()
                             {
@@ -281,20 +285,24 @@ impl AnalyseScreen {
 fn tb_verdict(probe: &TbProbe, white: bool) -> (String, u32) {
     let side = |win: bool| {
         if win == white {
-            ui::i18n::t("White")
+            ui::i18n::t("common.white")
         } else {
-            ui::i18n::t("Black")
+            ui::i18n::t("common.black")
         }
     };
     let verdict = match probe.outcome() {
-        Outcome::Win => ui::i18n::t("{} wins").replace("{}", side(true)),
-        Outcome::Loss => ui::i18n::t("{} wins").replace("{}", side(false)),
+        Outcome::Win => ui::i18n::t("analyse.online.wins").replace("{}", side(true)),
+        Outcome::Loss => ui::i18n::t("analyse.online.wins").replace("{}", side(false)),
         Outcome::CursedWin | Outcome::BlessedLoss => {
-            ui::i18n::t("Draw by the 50-move rule").to_owned()
+            ui::i18n::t("analyse.online.draw_50_move_rule").to_owned()
         }
         _ => match &probe.draw_reason {
-            Some(reason) => format!("{} ({})", ui::i18n::t("Draw"), reason.replace('_', " ")),
-            None => ui::i18n::t("Draw").to_owned(),
+            Some(reason) => format!(
+                "{} ({})",
+                ui::i18n::t("common.draw"),
+                reason.replace('_', " ")
+            ),
+            None => ui::i18n::t("common.draw").to_owned(),
         },
     };
     let distance = probe
@@ -345,7 +353,7 @@ fn note(text: impl Into<gpui::SharedString>) -> Div {
 
 fn status<T>(lookup: &Lookup<T>) -> Div {
     match lookup {
-        Lookup::Loading => note("Looking up…"),
+        Lookup::Loading => note("analyse.online.looking_up"),
         Lookup::Skipped(reason) => note(*reason),
         Lookup::Failed(err) => note(err.clone()).text_color(rgb(T.warn)),
         Lookup::Ready(_) => note(""),

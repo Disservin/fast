@@ -42,7 +42,7 @@ fn download(
         output.write_all(&buffer[..read])?;
         bytes += read as u64;
         progress(ui::i18n::tf(
-            "Downloaded {} MB",
+            "app.database_sources.downloaded_mb",
             &[&format!("{:.1}", bytes as f64 / 1_048_576.)],
         ));
     }
@@ -61,7 +61,7 @@ fn import_path(
 ) -> Result<()> {
     let report = |value: db::ImportProgress| {
         progress(ui::i18n::tf(
-            "Imported {} games",
+            "app.database_sources.imported_games",
             &[&value.games.to_string()],
         ))
     };
@@ -268,7 +268,7 @@ mod tests {
             let path = install(
                 &target,
                 Source::Local(source),
-                "Games",
+                "common.games",
                 "",
                 &options,
                 &control,
@@ -322,8 +322,8 @@ mod tests {
         let installed = install(
             &directory,
             Source::Local(source.clone()),
-            "Games",
-            "Notes",
+            "common.games",
+            "common.notes",
             &options,
             &control,
             |_| {},
@@ -332,7 +332,7 @@ mod tests {
         let copy = install(
             &directory,
             Source::Local(installed.clone()),
-            "Copy",
+            "common.copy",
             "",
             &options,
             &control,
@@ -340,10 +340,13 @@ mod tests {
         )
         .unwrap();
         assert_eq!(Database::open(&copy).unwrap().game_count().unwrap(), 1);
-        assert_eq!(Database::open(&installed).unwrap().name().unwrap(), "Games");
+        assert_eq!(
+            Database::open(&installed).unwrap().name().unwrap(),
+            "common.games"
+        );
         assert_eq!(
             Database::open(&installed).unwrap().description().unwrap(),
-            "Notes"
+            "common.notes"
         );
         control.cancel();
         assert!(

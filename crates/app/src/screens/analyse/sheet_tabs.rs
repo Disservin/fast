@@ -17,12 +17,12 @@ pub(super) enum SheetTab {
 
 /// The annotation symbols offered under the moves, good to bad.
 const NAG_BUTTONS: [(&str, u8, &str); 6] = [
-    ("!", 1, "Good move"),
-    ("!!", 3, "Brilliant move"),
-    ("!?", 5, "Interesting move"),
-    ("?!", 6, "Dubious move"),
-    ("?", 2, "Mistake"),
-    ("??", 4, "Blunder"),
+    ("!", 1, "common.good_move"),
+    ("!!", 3, "analyse.sheet_tabs.brilliant_move"),
+    ("!?", 5, "analyse.sheet_tabs.interesting_move"),
+    ("?!", 6, "analyse.sheet_tabs.dubious_move"),
+    ("?", 2, "common.mistake"),
+    ("??", 4, "common.blunder"),
 ];
 
 impl AnalyseScreen {
@@ -53,9 +53,9 @@ impl AnalyseScreen {
             .gap(px(14.))
             .overflow_x_scroll();
         for (index, (tab, label)) in [
-            (SheetTab::Moves, "Moves"),
-            (SheetTab::Notes, "Notes"),
-            (SheetTab::Headers, "Headers"),
+            (SheetTab::Moves, "common.moves"),
+            (SheetTab::Notes, "common.notes"),
+            (SheetTab::Headers, "analyse.sheet_tabs.headers"),
         ]
         .into_iter()
         .enumerate()
@@ -89,15 +89,15 @@ impl AnalyseScreen {
             .when(self.sheet_tab == SheetTab::Moves, |row| {
                 row.child(layout(
                     "sheet-table",
-                    "Table",
+                    "analyse.sheet_tabs.table",
                     ScoresheetStyle::Table,
-                    "One row per move, as on a scoresheet",
+                    "analyse.sheet_tabs.one_row_per_move_scoresheet",
                 ))
                 .child(layout(
                     "sheet-text",
-                    "Text",
+                    "analyse.sheet_tabs.text",
                     ScoresheetStyle::Inline,
-                    "Running text with variations in brackets",
+                    "analyse.sheet_tabs.running_text_variations_brackets",
                 ))
             })
     }
@@ -119,7 +119,7 @@ impl AnalyseScreen {
             }
             count += 1;
             let label = if id == GameTree::ROOT {
-                ui::i18n::t("Start").to_owned()
+                ui::i18n::t("analyse.sheet_tabs.start").to_owned()
             } else {
                 let san = chess_core::display_san(&node.san, node.mv.as_ref(), notation);
                 chess_core::notation::numbered(node.ply, &san)
@@ -142,7 +142,7 @@ impl AnalyseScreen {
             );
         }
         if count == 0 {
-            return ui::widgets::note("No comments yet. Select a move and press Comment.")
+            return ui::widgets::note("analyse.sheet_tabs.no_comments_yet_select_move")
                 .into_any_element();
         }
         list.into_any_element()
@@ -192,7 +192,7 @@ impl AnalyseScreen {
                             .w(28.)
                             .pad(0.)
                             .selected(self.editing_comment.is_some())
-                            .tooltip("Comment on this move")
+                            .tooltip("analyse.sheet_tabs.comment_move")
                             .on_click(this.listen(move |screen, window, cx| {
                                 screen.toggle_comment_editor(window, cx)
                             })),
@@ -203,7 +203,7 @@ impl AnalyseScreen {
                             .w(28.)
                             .pad(0.)
                             .disabled(on_mainline)
-                            .tooltip("Promote variation")
+                            .tooltip("analyse.promote_variation")
                             .on_click(this.listen(move |screen, _, cx| {
                                 let current = screen.current;
                                 screen.promote(current, cx);
@@ -215,7 +215,7 @@ impl AnalyseScreen {
                             .w(28.)
                             .pad(0.)
                             .disabled(at_root)
-                            .tooltip("Delete from here")
+                            .tooltip("analyse.delete_here")
                             .on_click(this.listen(move |screen, window, cx| {
                                 let current = screen.current;
                                 screen.delete_from(current, window, cx);

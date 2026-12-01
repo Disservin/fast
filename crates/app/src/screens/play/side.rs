@@ -28,9 +28,9 @@ fn move_columns_header() -> gpui::Div {
                 .flex_1()
                 .min_w_0()
                 .gap(px(6.))
-                .child(section_label("Move").flex_1().min_w_0())
-                .child(section_label("Eval").w(px(52.)).text_right())
-                .child(section_label("Time").w(px(56.)).text_right())
+                .child(section_label("common.move").flex_1().min_w_0())
+                .child(section_label("common.eval").w(px(52.)).text_right())
+                .child(section_label("common.time").w(px(56.)).text_right())
         }))
 }
 
@@ -54,14 +54,14 @@ impl PlayScreen {
         let name: SharedString = match (opponent, game) {
             (true, Some(game)) => game.opponent_name.clone().into(),
             (true, None) => self.opponents.first().map_or_else(
-                || ui::i18n::t("Opponent").into(),
+                || ui::i18n::t("play.opponent").into(),
                 |engine| engine.name.clone().into(),
             ),
             (false, Some(game)) if game.self_play() => game
                 .white
                 .as_ref()
                 .map_or_else(SharedString::default, |white| white.name.clone().into()),
-            (false, _) => ui::i18n::t("You").into(),
+            (false, _) => ui::i18n::t("common.you").into(),
         };
         let self_play = game.is_some_and(|game| game.self_play());
         let rating = if opponent {
@@ -77,7 +77,7 @@ impl PlayScreen {
                 .player_rating
                 .map(|rating| rating.to_string())
         };
-        let status = (!opponent && active && !self_play).then_some(ui::i18n::t("your move"));
+        let status = (!opponent && active && !self_play).then_some(ui::i18n::t("play.side.move"));
         // The pieces this side is up on, in the opponent's colour.
         let material = game.zip(side).map(|(game, side)| {
             let balance = chess_core::material_balance(game.tree.node(game.current).pos.board());
@@ -166,7 +166,10 @@ impl PlayScreen {
     /// Compares both engines' evaluations and search effort throughout the game.
     pub(super) fn render_graph(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let mut header = h_flex().h(px(44.)).border_b_as(T.divider);
-        for (index, label) in ["Eval", "Nodes", "Depth", "Time"].into_iter().enumerate() {
+        for (index, label) in ["common.eval", "common.nodes", "common.depth", "common.time"]
+            .into_iter()
+            .enumerate()
+        {
             let this = cx.entity();
             header = header.child(header_tab(
                 ("match-graph-tab", index),
@@ -284,10 +287,8 @@ impl PlayScreen {
                         });
                     }
                 }),
-                empty: ui::i18n::t(
-                    "No search data yet. Scores and search effort appear after each move.",
-                ),
-                name: "Search graph",
+                empty: ui::i18n::t("play.side.no_search_data_yet_scores"),
+                name: "play.side.search_graph",
                 sides: None,
                 marks: Vec::new(),
                 x_ticks: Vec::new(),
@@ -300,11 +301,11 @@ impl PlayScreen {
         let mut column = panel().p(px(16.)).child(
             h_flex()
                 .justify_between()
-                .child(section_label("Engines"))
+                .child(section_label("common.engines"))
                 .child(
-                    btn("match-log-toggle", "Log")
+                    btn("match-log-toggle", "common.log")
                         .mini()
-                        .tooltip(ui::i18n::t("Show or hide engine output"))
+                        .tooltip(ui::i18n::t("play.side.show_hide_engine_output"))
                         .selected(self.log_open)
                         .on_click(this.listen(move |screen, _, cx| {
                             screen.log_open = !screen.log_open;
@@ -331,7 +332,11 @@ impl PlayScreen {
                         .child(
                             h_flex()
                                 .gap(px(8.))
-                                .child(section_label(if index == 0 { "White" } else { "Black" }))
+                                .child(section_label(if index == 0 {
+                                    "common.white"
+                                } else {
+                                    "common.black"
+                                }))
                                 .child(
                                     div()
                                         .text_size(px(13.))
@@ -443,9 +448,9 @@ impl PlayScreen {
                     .whitespace_nowrap()
                     .font_weight(FontWeight::SEMIBOLD),
             )
-            .child(cell("Depth", depth, 56.))
+            .child(cell("common.depth", depth, 56.))
             .child(cell(
-                "Nodes",
+                "common.nodes",
                 line.nodes.map_or_else(dash, engine::format_nodes),
                 72.,
             ))
@@ -456,7 +461,7 @@ impl PlayScreen {
                 44.,
             ))
             .child(cell(
-                "Time",
+                "common.time",
                 time_ms.map_or_else(dash, crate::screens::analyse::search_time),
                 64.,
             ))
@@ -503,8 +508,8 @@ impl PlayScreen {
             .px(px(16.))
             .gap(px(10.))
             .border_b_as(T.border)
-            .child(section_label("Log"));
-        for (side, label) in ["White", "Black"].into_iter().enumerate() {
+            .child(section_label("common.log"));
+        for (side, label) in ["common.white", "common.black"].into_iter().enumerate() {
             let this = cx.entity();
             header = header.child(header_tab(
                 ("match-log-side", side),
@@ -522,7 +527,7 @@ impl PlayScreen {
             .child(div().flex_1())
             .child(
                 div().flex_none().child(
-                    check("match-log-follow", self.log_follow, "Follow")
+                    check("match-log-follow", self.log_follow, "common.follow")
                         .text(13.)
                         .on_change(follow_this.listen_with(move |screen, value, _, cx| {
                             screen.log_follow = value;
@@ -531,12 +536,10 @@ impl PlayScreen {
                 ),
             )
             .child(
-                btn("match-log-window", "Window")
+                btn("match-log-window", "common.window")
                     .compact()
                     .disabled(self.shown_log().is_none())
-                    .tooltip(ui::i18n::t(
-                        "Follow this engine's raw output in its own window",
-                    ))
+                    .tooltip(ui::i18n::t("common.follow_engines_raw_output_own"))
                     .on_click(move |_, cx| {
                         let screen = window_this.read(cx);
                         let Some(game) = &screen.game else { return };
@@ -560,7 +563,7 @@ impl PlayScreen {
             .max_by_key(|(_, line)| line.text.len())
             .map(|(index, _)| index);
         let body = if count == 0 {
-            ui::widgets::note("Nothing logged yet.").into_any_element()
+            ui::widgets::note("play.side.nothing_logged_yet").into_any_element()
         } else {
             uniform_list(
                 "match-log",
@@ -613,7 +616,7 @@ impl PlayScreen {
             .font_family(MONO)
             .text_size(px(13.));
         let mut columns = None;
-        let mut opening_text = String::from("Starting position");
+        let mut opening_text = String::from(ui::i18n::t("common.starting_position"));
         if let Some(game) = game {
             let ids = game.tree.path_to(game.current);
             let first_ply = ids.first().map_or(1, |&id| game.tree.node(id).ply);
@@ -658,12 +661,15 @@ impl PlayScreen {
                 panel()
                     .p(px(16.))
                     .child(
-                        h_flex().gap(px(8.)).child(section_label("Moves")).when(
-                            self.game.as_ref().is_some_and(|game| {
-                                game.tree.variant == chess_core::Variant::Chess960
-                            }),
-                            |row| row.child(ui::widgets::badge("Chess960")),
-                        ),
+                        h_flex()
+                            .gap(px(8.))
+                            .child(section_label("common.moves"))
+                            .when(
+                                self.game.as_ref().is_some_and(|game| {
+                                    game.tree.variant == chess_core::Variant::Chess960
+                                }),
+                                |row| row.child(ui::widgets::badge("common.chess960")),
+                            ),
                     )
                     .children(columns)
                     .child(
@@ -689,14 +695,14 @@ impl PlayScreen {
                         div()
                             .mt(px(8.))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(text)
+                            .child(ui::i18n::t(&text).to_owned())
                     })),
             )
             .when(actions, |column| {
                 column
                     .child(if self_play {
                         h_flex().child(
-                            btn("stop-self-play", "Stop")
+                            btn("stop-self-play", "common.stop")
                                 .flex_1()
                                 .disabled(!in_game)
                                 .on_click(this.listen(move |screen, _, cx| screen.resign(cx))),
@@ -705,7 +711,7 @@ impl PlayScreen {
                         h_flex()
                             .gap(px(6.))
                             .child(
-                                btn("offer-draw", ui::i18n::t("Offer draw"))
+                                btn("offer-draw", ui::i18n::t("play.side.offer_draw"))
                                     .flex_1()
                                     .disabled(!in_game)
                                     .on_click(
@@ -713,7 +719,7 @@ impl PlayScreen {
                                     ),
                             )
                             .child(
-                                btn("takeback", "Takeback")
+                                btn("takeback", "play.side.takeback")
                                     .flex_1()
                                     .disabled(!in_game)
                                     .on_click(
@@ -721,14 +727,14 @@ impl PlayScreen {
                                     ),
                             )
                             .child(
-                                btn("resign", ui::i18n::t("Resign"))
+                                btn("resign", ui::i18n::t("play.side.resign"))
                                     .flex_1()
                                     .disabled(!in_game)
                                     .on_click(this.listen(move |screen, _, cx| screen.resign(cx))),
                             )
                     })
                     .child(
-                        btn("analyse-game", "Analyse this game")
+                        btn("analyse-game", "play.analyse_game")
                             .full()
                             .h(40.)
                             .disabled(game.is_none())
