@@ -2,56 +2,24 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
+## 0.1.5
+
+- Analyse: drag any panel, including the moves and the game review, left of the board, under it or beside it. The board can be made wider, and narrow windows stack the panels under it.
+- Analyse: one compact Engines panel shows each engine's lines, WDL, nodes and hash, with cloud and tablebase results. Click a move in a line to preview it, and add engines from the panel.
+- Analyse: a new Explorer panel shows moves from a database, your own games or your repertoire, with results and average rating.
+- Analyse: the game review shows each side's accuracy and errors over a shaded eval graph. Backwards analysis uses one engine chosen in Settings › Analysis.
+- Analyse: a game card above the moves shows the players, event and opening. The moves gain Notes and Headers tabs, coloured symbols and marked book moves.
+- Analyse: auto-play and a move scrubber under the board, an arrow legend, and a status bar with the FEN and main shortcuts.
+- Analyse: position notes have quick tags, which you can edit in Settings › Analysis.
+- Analyse: panels no longer jump while engine lines or Explorer moves load.
+- Database: Add database › Web offers free collections such as The Week in Chess, Lichess Elite and TCEC, and shows the download size first.
+- Database: imports also read PGN.zst and 7z archives.
+- Top bar: the engine button shows how many engines are running and opens a menu to manage them. A + button opens a new tab.
+- German: labels that still showed in English are translated.
+- Demo: new Analyse tabs start on an empty board.
+
 ## 0.1.4
 
-- German: labels that still showed in English are translated, including empty graphs, file dialog titles, Play's result line, repertoire states and the tournament summary.
-- Analyse: in a narrow column the Moves, Notes and Headers tabs scroll sideways instead of running past the edge, and an engine's figures, hash included, wrap onto a second line.
-- Analyse: while dragging a panel, every other panel takes the drop, above it from its top half and below it from its bottom half, and the drop areas are larger.
-- Analyse: the Explorer shows up to ten moves and scrolls with a scrollbar past that, keeping its headings and total in place.
-- Analyse: every panel, including the moves and the game review, can be dragged left of the board, under it or beside it.
-- Analyse: the board can be dragged wider, leaving the panels beside it narrower than before.
-- The mode switch in the top bar ends with a + that opens the new tab picker, including Tournament and Test positions.
-- Analyse: the moves can be dragged by their grip from the left of the board into the column beside it, and back.
-- Analyse: clicking a move in a folded engine line opens the line and previews from that move, without expanding it first.
-- Analyse: the evaluation in each engine line is plain text under its caption instead of sitting in a box.
-- Analyse: the Explorer's moves are plain text with a hover highlight instead of boxed buttons.
-- Analyse: the Explorer's result bars only print a percentage where it fits, so narrow panels no longer show overlapping numbers.
-- Analyse: once a line ends by repetition, the move rules, mate or stalemate, the Explorer says so instead of offering the repeating move again and again.
-- Database: Add database › Web shows the chosen file's download size before you download it, or says when the server does not give one.
-- Settings: add, rename and delete the position note tags in Settings › Analysis. Renaming a tag also renames it in saved notes.
-- Database: Add database › Web offers free collections to download: The Week in Chess, Lichess Elite, Lichess broadcasts, PGN Mentor, TCEC and CCRL 40/15, each with a list of its files.
-- Database: imports read PGN.zst and 7z archives as well as PGN, PGN.gz and ZIP.
-- Analyse: with no database, the Explorer now says to import a PGN on the Database screen instead of pointing to Settings › Databases, which has no way to add one.
-- Demo: new Analyse tabs, including the one opened after closing the last tab, start on an empty board instead of repeating the sample game.
-- Analyse: add a local engine from the Engines panel with the same file picker as Settings.
-- Analyse: the scoresheet and board dividers highlight when you hover over them to resize.
-- Analyse: clicking a move in an expanded engine line keeps that line open under its row while the board previews it, and hovering moves during a preview shows the peek board again.
-- Analyse: each engine row shows its node count and hash usage again, next to depth, speed and time.
-- Analyse: the Log panel has an engine menu in its header, so you can read any engine's log, not only the one the panels show.
-- Analyse: the Explorer keeps the last position's moves on screen until the new position's moves load, instead of collapsing to its column headings.
-- Analyse: the engine lines keep their height while a new position waits for its first lines, so the panels no longer jump at each step of backwards analysis.
-- Analyse: the panels beside the board sit closer together and closer to the window edge, and meet the board column with a single line.
-- Analyse: the game review tiles name their counts ("1 inaccuracy, 2 mistakes").
-- Analyse: the Explorer sources and the game review graphs sit in a tab group, with the chosen one raised on an inset track.
-- Analyse: backwards analysis for the game review runs one engine, chosen in Settings › Analysis, instead of all analysis engines at once.
-- Analyse: backwards analysis shows the depth its node limit reaches, and its results replace deeper evaluations left from earlier searches under another limit.
-- Analyse: narrow windows put the engine, explorer and note panels under the board, and screen readers hear names for buttons, tabs, the eval bar and the graphs.
-- Analyse: a status bar shows the position's FEN with a copy button and the main shortcuts.
-- Analyse: the position note says it is kept for the position in every game and offers quick tags such as Critical and Review later.
-- Analyse: the Explorer panel shows moves from a database, your own games or your repertoire with results and average rating, and says where the game left theory when no game reaches the position.
-- Analyse: one compact Engines panel lists each engine with its lines, WDL, cloud scores and an add-to-game button, with Online, Log, search settings and pause in its header and the ChessDB and tablebase results in its footer.
-- Analyse: the game review shows each side's accuracy with counts of inaccuracies, mistakes and blunders, and the eval graph shades White's and Black's share with marked errors and move numbers.
-- Analyse: the bar under the board adds auto-play and a scrubber along the line, and its tooltips name the shortcuts.
-- Analyse: the board header says what the evaluation means, the players show a colour swatch, a material badge and Add name, and a legend under the board names each engine's arrow and best move.
-- Analyse: the moves have Moves, Notes and Headers tabs, coloured move symbols, muted book moves with a row where the game leaves theory, and a note saying who plays next in an unfinished game.
-- Analyse: the annotation toolbar adds Delete from here and shows which symbols the current move has.
-- Analyse: a game card above the moves shows both players, ratings, event, date, time control, result and opening, with a form to edit the headers.
-- Top bar: the engine button says how many engines are running and opens a menu to pick engines, pause them or open their settings.
-- Analyse: group candidates by engine with compact inline PVs, hover previews and a chevron to expand each line.
-- Analyse: expanded PVs fit their content without repeating figures or moves, and collapsed lines leave room for the chevron.
-- Analyse: Lines, Reset and Max in Search options change only the selected engine.
-- Analyse: Bars fills the game graph height so evaluation bars are visible around the centre line.
-- Analyse: Line preview keeps its evaluation when the main engine drops the previewed move while a kibitzer is running.
 - Board: larger pieces pick up immediately on press, stay where dropped and deselect when clicked again.
 - Board: draw arrows and circles in green, red, blue or yellow with Lichess-style modifier keys.
 - Analyse: choose Time, Depth, Nodes or Infinite search limits with an editable value.
