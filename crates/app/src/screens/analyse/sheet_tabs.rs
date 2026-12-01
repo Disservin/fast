@@ -44,7 +44,14 @@ impl AnalyseScreen {
     /// moves on the right.
     pub(super) fn render_sheet_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
-        let mut tabs = h_flex().h_full().gap(px(14.));
+        // In a narrow column the tabs scroll sideways rather than pushing the layout
+        // buttons past the edge.
+        let mut tabs = h_flex()
+            .id("sheet-tabs")
+            .min_w_0()
+            .h_full()
+            .gap(px(14.))
+            .overflow_x_scroll();
         for (index, (tab, label)) in [
             (SheetTab::Moves, "Moves"),
             (SheetTab::Notes, "Notes"),
@@ -78,7 +85,7 @@ impl AnalyseScreen {
             .gap(px(4.))
             .border_b_as(T.border)
             .child(tabs)
-            .child(div().flex_1())
+            .child(div().flex_1().min_w(px(4.)))
             .when(self.sheet_tab == SheetTab::Moves, |row| {
                 row.child(layout(
                     "sheet-table",

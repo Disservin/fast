@@ -307,17 +307,17 @@ impl AnalyseScreen {
                 .options
                 .iter()
                 .any(|option| option.name == "UCI_Chess960");
-        let summary = if !config.use_analysis {
-            ui::i18n::t("off").to_owned()
+        let summary: Vec<String> = if !config.use_analysis {
+            vec![ui::i18n::t("off").to_owned()]
         } else if unsupported {
-            ui::i18n::t("No Chess960 support").to_owned()
+            vec![ui::i18n::t("No Chess960 support").to_owned()]
         } else if stale {
-            ui::i18n::t("stale").to_owned()
+            vec![ui::i18n::t("stale").to_owned()]
         } else if cached {
-            ui::i18n::t("cached").to_owned()
+            vec![ui::i18n::t("cached").to_owned()]
         } else {
             stats.as_ref().map_or_else(
-                || "—".to_owned(),
+                || vec!["—".to_owned()],
                 |stats| {
                     let mut parts = vec![format!("d{}", stats.depth)];
                     parts.extend(stats.nodes.map(engine::format_nodes));
@@ -326,7 +326,7 @@ impl AnalyseScreen {
                     parts.extend(stats.hashfull.map(|full| {
                         format!("{} {:.0}%", ui::i18n::t("Hash"), f64::from(full) / 10.)
                     }));
-                    parts.join("  ")
+                    parts
                 },
             )
         };
@@ -360,7 +360,8 @@ impl AnalyseScreen {
             .border_b_as(T.divider)
             .child(
                 h_flex()
-                    .h(px(36.))
+                    .min_h(px(36.))
+                    .py(px(6.))
                     .px(px(16.))
                     .gap(px(8.))
                     .child(
@@ -386,7 +387,7 @@ impl AnalyseScreen {
                     .child(
                         div()
                             .flex_1()
-                            .min_w_0()
+                            .min_w(px(60.))
                             .truncate()
                             .text_size(px(13.))
                             .font_weight(FontWeight::MEDIUM)
@@ -394,10 +395,20 @@ impl AnalyseScreen {
                             .child(config.name.clone()),
                     )
                     .child(
-                        mono(summary)
+                        // In a narrow panel the figures wrap onto a second line instead of
+                        // running past the edge, each one kept whole.
+                        h_flex()
                             .id(SharedString::from(format!("engine-stats-{id}")))
-                            .flex_none()
-                            .whitespace_nowrap()
+                            .flex_shrink(1.)
+                            .min_w_0()
+                            .flex_wrap()
+                            .justify_end()
+                            .gap_x(px(12.))
+                            .children(
+                                summary
+                                    .into_iter()
+                                    .map(|part| mono(part).whitespace_nowrap()),
+                            )
                             .text_as(12., if unsupported { T.warn } else { T.fg_2 })
                             .tooltip(move |window, cx| {
                                 gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
