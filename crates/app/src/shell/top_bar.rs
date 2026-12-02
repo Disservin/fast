@@ -6,10 +6,17 @@ use std::path::Path;
 /// Displays a saved file path on its own line, wrapping between path components.
 fn toast_path(path: &str) -> Div {
     h_flex()
+        .w_full()
+        .min_w_0()
         .items_start()
         .flex_wrap()
         .font_family(ui::MONO)
         .text_as(13., T.fg_2)
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(4.))
+        .bg(rgb(T.surface_2))
+        .border_as(T.border)
         .children(path.split_inclusive(std::path::is_separator).map(|part| {
             div()
                 .flex_none()
