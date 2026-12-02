@@ -52,6 +52,9 @@ a separate Zed git rev, which would give two incompatible copies of GPUI. Bump t
 
 - `AppModel` (`Entity`) holds configuration, the database list, the repertoire, notes, toasts and
   the engine manager. Screens read it and subscribe to `ModelEvent`.
+- Repertoire leak and book-gap scans run independent games on Rayon’s worker pool. They read a
+  shared immutable repertoire and merge per-worker tallies before returning results; database
+  reads and writes remain on their existing background workers.
 - Each screen is a `Render` struct holding an `Entity<BoardView>` and its own state. Boards report
   moves through `BoardEvent`; they never change a game themselves.
 - `Workspace` routes between screens and owns global shortcuts. Its key context is dropped while
