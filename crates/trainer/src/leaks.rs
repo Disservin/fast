@@ -247,8 +247,9 @@ pub fn find_book_gaps(repertoire: &Repertoire, games: &[GameLine]) -> Vec<BookGa
                 }
 
                 let opponent_move = (ply % 2 == 0) != game.user_white;
+                let is_gap = moves.is_empty() && opponent_move;
 
-                if moves.is_empty() && opponent_move {
+                if is_gap {
                     let path = game.sans[..=ply].to_vec();
 
                     if let Some(key) = Repertoire::position_key(&path) {
@@ -271,7 +272,7 @@ pub fn find_book_gaps(repertoire: &Repertoire, games: &[GameLine]) -> Vec<BookGa
 
     let mut out: Vec<BookGap> = gaps
         .into_iter()
-        .map(|(_, (_, path, games))| BookGap { path, games })
+        .map(|(_key, (_, path, games))| BookGap { path, games })
         .collect();
 
     out.sort_by(|a, b| b.games.cmp(&a.games).then(a.path.cmp(&b.path)));
