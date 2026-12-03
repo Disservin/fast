@@ -743,7 +743,6 @@ impl Workspace {
         for toast in self.model.read(cx).toasts.clone() {
             let toast_id = toast.id;
 
-            // might not be necessary ?
             // Keep paths with invalid UTF-8 visible by replacing invalid sequences with U+FFFD.
             // Path::to_str returns None for these paths.
             // https://doc.rust-lang.org/std/path/struct.Path.html#method.to_string_lossy
