@@ -188,7 +188,7 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
 }
 
 /// The last game id in the position index.
-fn through(conn: &Connection) -> Result<i64> {
+pub(crate) fn through(conn: &Connection) -> Result<i64> {
     Ok(crate::meta(conn, THROUGH_KEY)?
         .and_then(|value| value.parse().ok())
         .unwrap_or(0))

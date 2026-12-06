@@ -11,6 +11,8 @@ pub(super) struct Manager {
     into: Entity<InputState>,
     reference: bool,
     stats: Option<db::DatabaseStats>,
+    /// Another database to merge into this one.
+    pub(super) merge: super::transfer::Merge,
     bytes: u64,
     busy: bool,
     error: Option<String>,
@@ -213,6 +215,7 @@ impl DatabaseScreen {
             from: new_input("", "database.management.player_replace", window, cx),
             into: new_input("", "database.management.player_keep", window, cx),
             stats: None,
+            merge: self.new_merge(&path, window, cx),
             bytes: 0,
             busy: true,
             error: None,
@@ -634,6 +637,7 @@ impl DatabaseScreen {
             .child(div().text_as(13., T.muted).child(merge_hint))
             .child(merge_names)
             .child(h_flex().child(merge))
+            .child(self.render_merge(&manager.path, &manager.merge, busy, cx))
             .child(section_label("database.management.clean_up"))
             .child(div().text_as(13., T.muted).child(clean_hint))
             .child(h_flex().gap(px(8.)).children(clean));

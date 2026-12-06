@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `chess_core` | no | Game tree (mainline, variations, NAGs, comments), PGN in/out, notation, opening table |
 | `engine` | no | UCI parser, supervised engine processes, analysis events |
-| `db` | no | One SQLite file per database, streaming PGN import, filters, position search, editing and deleting games, copying a database, notes |
+| `db` | no | One SQLite file per database, streaming PGN import, filters, position search, editing and deleting games, copying a database or games between databases, notes |
 | `trainer` | no | Repertoire tree, SM-2 scheduler, leak and gap detection |
 | `ui` | yes | Design tokens and shared views: `BoardView`, scoresheet, timeline, buttons |
 | `fast` (`crates/app`) | yes | Window, routing, shortcuts, screens, configuration, demo mode |
@@ -91,6 +91,18 @@ Code shared across screens lives outside them:
 - `format.rs`: counts, byte sizes, durations and the current time.
 - `review.rs`: engine review of stored games (accuracy and findings), used by Database and
   Analyse. It has no GPUI code.
+
+## Copying games between databases
+
+`Database::copy_games_from` attaches the source file to the target's connection and copies
+game rows, annotations and engine reviews in batches of 10,000, one transaction each, so
+Cancel keeps the finished batches. Copies get ids above the target's
+`position_index_through` mark, even after its last games were deleted, so the copied
+positions are left to the background position index update that follows the database
+re-scan. The structure index, when the target has one, is written with each batch. The
+Database screen runs the copy in `cx.background_spawn` with progress and Cancel in the
+collection bar; moving deletes the copied games from the source afterwards, and a merge
+can remove the source database once it is complete.
 
 ## Window decorations
 

@@ -7,6 +7,7 @@ mod notes;
 mod positions;
 mod queries;
 mod structure;
+mod transfer;
 
 pub use edit::GameInfo;
 pub use import::{ImportControl, ImportOptions, ImportProgress, ImportSummary, import_games};

@@ -117,7 +117,7 @@ impl DatabaseScreen {
         )
     }
 
-    /// More actions: review settings and Analyse all, export, rename, duplicate,
+    /// More actions: review settings and Analyse all, export, copying games, rename, duplicate,
     /// re-import and updating linked accounts.
     fn render_more_actions(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         use gpui_component::{button::Button, menu::DropdownMenu as _};
@@ -133,6 +133,7 @@ impl DatabaseScreen {
                 .map(|file| (entry.path.clone(), file))
         });
         let review_running = self.reviewing.is_some();
+        let no_games = self.ids.is_empty() || self.collection_busy();
         let review_disabled = !review_running
             && (selected.is_none() || self.review_selected_only && self.selected.is_none());
         let accounts: Vec<_> = self
@@ -177,6 +178,14 @@ impl DatabaseScreen {
                             .on_click(
                                 this.listen_event(move |screen, _, _, cx| screen.export_pgn(cx)),
                             ),
+                    )
+                    .item(
+                        PopupMenuItem::new(ui::i18n::t("database.table.copy_matching_games"))
+                            .disabled(selected.is_none() || no_games)
+                            .on_click(this.listen_event(move |screen, _, window, cx| {
+                                let ids = screen.ids.clone();
+                                screen.open_copy_games(ids, window, cx)
+                            })),
                     )
                     .item(
                         PopupMenuItem::new(ui::i18n::t("database.table.rename_database"))
@@ -373,6 +382,13 @@ impl DatabaseScreen {
                         PopupMenuItem::new(ui::i18n::t("database.table.edit_game")).on_click(
                             this.listen_event(move |screen, _, window, cx| {
                                 screen.open_editor(id, window, cx)
+                            }),
+                        ),
+                    )
+                    .item(
+                        PopupMenuItem::new(ui::i18n::t("database.table.copy_game")).on_click(
+                            this.listen_event(move |screen, _, window, cx| {
+                                screen.open_copy_games(vec![id], window, cx)
                             }),
                         ),
                     )

@@ -53,6 +53,7 @@ mod public_sources;
 mod query;
 mod review;
 mod table;
+mod transfer;
 
 /// The results a game can be given in the game editor, as stored.
 const RESULTS: [&str; 4] = ["1-0", "1/2-1/2", "0-1", "*"];
@@ -322,6 +323,8 @@ pub struct DatabaseScreen {
     /// Collection settings and sources, separate from the game table's filters.
     manager: Option<management::Manager>,
     add_database: Option<management::AddDatabase>,
+    /// The Copy games dialog, while it is open.
+    copy_games: Option<transfer::CopyGames>,
     collection_control: Option<ImportControl>,
     collection_progress: String,
     /// How far the running collection step is, when it is known.
@@ -411,6 +414,7 @@ impl DatabaseScreen {
     fn close_dialogs(&mut self, cx: &mut Context<Self>) {
         self.manager = None;
         self.add_database = None;
+        self.copy_games = None;
         self.editing = None;
         self.confirm_delete = None;
         self.import_dialog = false;
@@ -554,6 +558,7 @@ impl DatabaseScreen {
             import_dialog: false,
             manager: None,
             add_database: None,
+            copy_games: None,
             collection_control: None,
             collection_progress: String::new(),
             collection_fraction: None,
@@ -723,6 +728,7 @@ impl Render for DatabaseScreen {
         let confirm_reimport = self.render_confirm_reimport(cx);
         let manager = self.render_manager(cx);
         let add_database = self.render_add_database(cx);
+        let copy_games = self.render_copy_games(cx);
         let collection_bar = self.render_collection_bar(cx);
         v_flex()
             .relative()
@@ -777,6 +783,7 @@ impl Render for DatabaseScreen {
             .children(confirm_reimport)
             .children(manager)
             .children(add_database)
+            .children(copy_games)
     }
 }
 

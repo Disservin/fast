@@ -2,6 +2,31 @@
 
 use super::*;
 
+/// Creates an empty database file in `dir` under an unused file name and gives it the
+/// user's name and description.
+pub(super) fn new_database_file(
+    dir: &std::path::Path,
+    name: &str,
+    description: &str,
+) -> anyhow::Result<PathBuf> {
+    std::fs::create_dir_all(dir)?;
+    for number in 1_u64.. {
+        let path = dir.join(format!("custom-{number}.sqlite"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(err.into()),
+        }
+        Database::open(&path)?.set_details(name, description)?;
+        return Ok(path);
+    }
+    unreachable!("an unused database file name")
+}
+
 impl DatabaseScreen {
     /// Whether a database's name can be changed. "My games" keeps its name, since saving
     /// games from Analyse looks for it.
@@ -95,24 +120,7 @@ impl DatabaseScreen {
         };
         let dir = self.model.read(cx).paths.databases_dir();
         let entry_name: SharedString = name.clone().into();
-        let task = cx.background_spawn(async move {
-            std::fs::create_dir_all(&dir)?;
-            for number in 1_u64.. {
-                let path = dir.join(format!("custom-{number}.sqlite"));
-                match std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&path)
-                {
-                    Ok(_) => {}
-                    Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                    Err(err) => return Err(err.into()),
-                }
-                Database::open(&path)?.set_details(&name, &description)?;
-                return Ok::<_, anyhow::Error>(path);
-            }
-            unreachable!("an unused database file name")
-        });
+        let task = cx.background_spawn(async move { new_database_file(&dir, &name, &description) });
         cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
             let _ = this.update_in(cx, |this, window, cx| match result {
