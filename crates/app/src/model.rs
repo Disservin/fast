@@ -14,7 +14,7 @@ use engine::{EngineConfig, EngineId, EngineManager, EngineStatus};
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, PathPromptOptions, SharedString, Task,
 };
-use trainer::{BookGap, GameLine, Leak, Repertoire, deviation, find_book_gaps, find_leaks};
+use trainer::{BookGap, GameLine, Leak, Repertoire, RepertoireIndex, find_book_gaps, find_leaks};
 
 use crate::config::{Config, Paths};
 
@@ -917,9 +917,11 @@ pub fn compute_leaks(
 ) -> Result<(Vec<Leak>, Vec<BookGap>)> {
     let mut database = Database::open(path)?;
     let lines = database.player_lines(players)?;
+    let index = RepertoireIndex::new(repertoire);
     database.in_transaction(|db| {
         for (id, sans, white, _) in &lines {
-            let left = deviation(repertoire, sans, *white)
+            let left = index
+                .deviation(sans, *white)
                 .map(|ply| numbered(ply as u32 + 1, sans[ply].trim_end_matches(['+', '#'])));
             db.set_left_rep(*id, left.as_deref())?;
         }
