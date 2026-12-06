@@ -637,4 +637,54 @@ impl DatabaseScreen {
             ),
         )
     }
+
+    /// "Updating the position index of Reference" with games done, a 2px bar and
+    /// Cancel, while a database from before the compact index is rebuilt.
+    pub(super) fn render_position_index_bar(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let running = self.model.read(cx).position_indexing.as_ref()?;
+        let fraction = (running.total > 0).then(|| running.done as f32 / running.total as f32);
+        let bar = match fraction {
+            Some(fraction) => ui::widgets::progress_bar(fraction).into_any_element(),
+            None => ui::widgets::busy_bar("position-index-bar").into_any_element(),
+        };
+        let counts = ui::i18n::tf(
+            "database.import.games_of",
+            &[&format_count(running.done), &format_count(running.total)],
+        );
+        let title = ui::i18n::tf(
+            "database.import.updating_position_index_of",
+            &[&running.name],
+        );
+        let this = cx.entity();
+        Some(
+            panel().flex_none().overflow_hidden().child(
+                v_flex()
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .px(px(16.))
+                            .py(px(8.))
+                            .child(
+                                v_flex()
+                                    .gap(px(4.))
+                                    .child(div().text_size(px(14.)).child(title))
+                                    .child(mono(counts).text_as(12., T.fg_2)),
+                            )
+                            .child(
+                                btn("cancel-position-index", ui::i18n::t("common.cancel"))
+                                    .compact()
+                                    .on_click(this.listen(move |screen, _, cx| {
+                                        screen
+                                            .model
+                                            .update(cx, |model, cx| model.cancel_position_index(cx))
+                                    })),
+                            ),
+                    )
+                    .child(bar),
+            ),
+        )
+    }
 }

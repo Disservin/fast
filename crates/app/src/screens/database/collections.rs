@@ -125,6 +125,7 @@ impl DatabaseScreen {
                             name: entry_name,
                             games: 0,
                             source_file: None,
+                            positions_ready: true,
                         });
                         model.refresh_databases(cx);
                     });

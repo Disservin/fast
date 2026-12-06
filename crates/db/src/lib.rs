@@ -4,6 +4,7 @@ mod edit;
 mod import;
 mod management;
 mod notes;
+mod positions;
 mod queries;
 mod structure;
 
@@ -27,6 +28,9 @@ pub enum DbError {
     Sqlite(#[from] rusqlite::Error),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+    /// Explorer or position search asked while the position index is being updated.
+    #[error("the position index is being updated")]
+    PositionIndexUpdating,
 }
 
 pub type Result<T> = std::result::Result<T, DbError>;
@@ -68,12 +72,11 @@ CREATE TABLE IF NOT EXISTS games (
 CREATE INDEX IF NOT EXISTS games_date ON games (date DESC, id DESC);
 CREATE INDEX IF NOT EXISTS games_white ON games (white COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS games_black ON games (black COLLATE NOCASE);
-CREATE TABLE IF NOT EXISTS positions (
+CREATE TABLE IF NOT EXISTS position_index (
     hash INTEGER NOT NULL,
     game_id INTEGER NOT NULL,
-    ply INTEGER NOT NULL,
-    next_san TEXT,
-    PRIMARY KEY (hash, game_id, ply)
+    next_move INTEGER,
+    PRIMARY KEY (hash, game_id)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS structure_positions (
     game_id INTEGER NOT NULL,
@@ -145,6 +148,7 @@ impl Database {
         let path = path.as_ref().to_path_buf();
         let conn = open_sqlite(&path)?;
         conn.execute_batch(SCHEMA)?;
+        positions::migrate(&conn)?;
         for (table, column, kind) in ADDED_COLUMNS {
             let mut info = conn.prepare(&format!("PRAGMA table_info({table})"))?;
             let columns = info
@@ -197,9 +201,11 @@ impl Database {
     pub fn clear_games(&mut self) -> Result<()> {
         let tx = self.conn.transaction()?;
         tx.execute_batch(
-            "DELETE FROM structure_positions; DELETE FROM positions; DELETE FROM review_positions;
+            "DELETE FROM structure_positions; DELETE FROM position_index;
+             DROP TABLE IF EXISTS positions; DELETE FROM review_positions;
              DELETE FROM review_summaries; DELETE FROM games;",
         )?;
+        positions::set_through(&tx, 0)?;
         tx.commit()?;
         Ok(())
     }

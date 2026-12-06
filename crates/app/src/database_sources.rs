@@ -204,7 +204,7 @@ fn copy_local_database(source: &Path, target: &Path) -> Result<()> {
     let connection =
         rusqlite::Connection::open_with_flags(source, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     connection.prepare("SELECT id, white, black, moves, start_fen, chess960 FROM games LIMIT 0")?;
-    connection.prepare("SELECT hash, game_id, ply, next_san FROM positions LIMIT 0")?;
+    // The position index is not checked: a copy without the current one rebuilds it.
     connection.prepare("SELECT key, value FROM meta LIMIT 0")?;
     connection.execute("VACUUM INTO ?1", [target.to_string_lossy().as_ref()])?;
     Ok(())

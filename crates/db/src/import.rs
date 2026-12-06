@@ -17,7 +17,7 @@ use chess_core::{Chess, Position, position_hash};
 use pgn_reader::{Nag, RawComment, RawTag, Reader, SanPlus, Skip, Visitor};
 use rusqlite::{Transaction, params};
 
-use crate::{Database, DbError, Result, queries::TimeClass};
+use crate::{Database, DbError, Result, positions::PositionRow, queries::TimeClass};
 
 const BATCH_GAMES: u64 = 10_000;
 
@@ -163,6 +163,8 @@ pub(crate) struct Game {
     pub(crate) tags: Tags,
     pub(crate) start_fen: String,
     pub(crate) sans: Vec<String>,
+    /// The mainline moves as position index codes.
+    pub(crate) codes: Vec<u16>,
     /// The position before every move and after the last one.
     pub(crate) hashes: Vec<u64>,
     /// The full movetext with comments, NAGs and variations, when the game has any and
@@ -300,6 +302,7 @@ impl Visitor for ImportVisitor {
             tags,
             start_fen,
             sans: Vec::with_capacity(100),
+            codes: Vec::with_capacity(100),
             hashes: Vec::with_capacity(100),
             annotated: None,
             variations_dropped: 0,
@@ -412,6 +415,7 @@ impl Visitor for ImportVisitor {
         line.pos.play_unchecked(mv);
         line.ply += 1;
         let hash_before = (!in_variation).then(|| position_hash(&before));
+        let code = crate::positions::move_code(mv);
         line.before_last = Some(before);
         let san = san_plus.to_string();
         if keep {
@@ -428,6 +432,7 @@ impl Visitor for ImportVisitor {
         if let Some(hash) = hash_before {
             game.hashes.push(hash);
             game.sans.push(san);
+            game.codes.push(code);
         }
         ControlFlow::Continue(())
     }
@@ -512,63 +517,6 @@ impl Game {
     }
 }
 
-/// One row of the position index, held until its batch is written.
-struct PositionRow {
-    hash: i64,
-    game_id: i64,
-    ply: u32,
-    next_san: Option<String>,
-}
-
-/// Writes a batch's position rows in key order. Hashes are random, so inserting them as
-/// games arrive touches a different page of the index for nearly every row; sorted,
-/// neighbouring rows share pages and the import runs several times faster.
-fn flush_positions(tx: &Transaction<'_>, positions: &mut Vec<PositionRow>) -> Result<()> {
-    positions.sort_unstable_by_key(|row| (row.hash, row.game_id, row.ply));
-    let (chunks, rest) = positions.as_chunks::<POSITION_ROWS_PER_INSERT>();
-    let mut insert = tx.prepare_cached(&insert_positions_sql(POSITION_ROWS_PER_INSERT))?;
-    for chunk in chunks {
-        bind_positions(&mut insert, chunk)?;
-        insert.raw_execute()?;
-    }
-    if !rest.is_empty() {
-        let mut insert = tx.prepare(&insert_positions_sql(rest.len()))?;
-        bind_positions(&mut insert, rest)?;
-        insert.raw_execute()?;
-    }
-    positions.clear();
-    Ok(())
-}
-
-/// Position rows written by one statement: one statement step per row costs more than
-/// the row itself.
-const POSITION_ROWS_PER_INSERT: usize = 64;
-
-/// An insert of `rows` position rows.
-fn insert_positions_sql(rows: usize) -> String {
-    let mut sql =
-        String::from("INSERT OR IGNORE INTO positions (hash, game_id, ply, next_san) VALUES ");
-    for row in 0..rows {
-        if row > 0 {
-            sql.push(',');
-        }
-        sql.push_str("(?,?,?,?)");
-    }
-    sql
-}
-
-/// Binds `rows` to an insert from `insert_positions_sql`.
-fn bind_positions(insert: &mut rusqlite::Statement<'_>, rows: &[PositionRow]) -> Result<()> {
-    for (index, row) in rows.iter().enumerate() {
-        let at = index * 4;
-        insert.raw_bind_parameter(at + 1, row.hash)?;
-        insert.raw_bind_parameter(at + 2, row.game_id)?;
-        insert.raw_bind_parameter(at + 3, row.ply)?;
-        insert.raw_bind_parameter(at + 4, row.next_san.as_deref())?;
-    }
-    Ok(())
-}
-
 /// A game with the columns derived from it already worked out, so the reading thread
 /// does that work and the thread writing to SQLite does not.
 struct PreparedGame {
@@ -591,8 +539,8 @@ impl PreparedGame {
     }
 }
 
-/// Stores a game and queues its positions in `positions` for `flush_positions`. The
-/// game's moves are moved into the queued rows.
+/// Stores a game and queues its positions in `positions` for
+/// `positions::insert_rows`.
 fn insert_game(
     tx: &Transaction<'_>,
     prepared: &mut PreparedGame,
@@ -635,13 +583,12 @@ fn insert_game(
         prepared.chess960,
     ])?;
     let game_id = tx.last_insert_rowid();
-    let mut sans = std::mem::take(&mut game.sans).into_iter();
     for (ply, hash) in game.hashes.iter().enumerate() {
         positions.push(PositionRow {
             hash: *hash as i64,
             game_id,
             ply: ply as u32,
-            next_san: sans.next(),
+            next_move: game.codes.get(ply).copied(),
         });
     }
     Ok(())
@@ -682,6 +629,8 @@ fn write_batches(
     indexed: bool,
     progress_tx: std::sync::mpsc::Sender<ImportProgress>,
 ) -> Result<(ImportProgress, Vec<u64>)> {
+    // Games added to an index that lags behind are left to `update_position_index`.
+    let index_ready = database.position_index_ready()?;
     let mut progress = ImportProgress::default();
     let mut games_with_dropped = Vec::new();
     let mut positions = Vec::new();
@@ -724,7 +673,16 @@ fn write_batches(
                 None => progress.skipped += 1,
             }
         }
-        flush_positions(&tx, &mut positions)?;
+        crate::positions::insert_rows(&tx, &mut positions)?;
+        if index_ready {
+            // The index was complete before this batch and holds all of it now.
+            crate::positions::set_through(
+                &tx,
+                tx.query_row("SELECT COALESCE(MAX(id), 0) FROM games", [], |row| {
+                    row.get(0)
+                })?,
+            )?;
+        }
         tx.commit()?;
         progress.bytes = batch.bytes;
         let _ = progress_tx.send(progress);
@@ -974,7 +932,7 @@ mod tests {
         pos.play_unchecked(mv.to_move(&pos).unwrap());
         let mv = "c5".parse::<chess_core::shakmaty::san::San>().unwrap();
         pos.play_unchecked(mv.to_move(&pos).unwrap());
-        let moves = db.moves_from(position_hash(&pos)).unwrap();
+        let moves = db.moves_from(&pos).unwrap();
         assert_eq!(moves.len(), 1);
         assert_eq!(moves[0].san, "Nf3");
         let game = db.game(1).unwrap().unwrap();

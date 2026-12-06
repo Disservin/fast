@@ -269,7 +269,8 @@ impl AnalyseScreen {
 
     pub(super) fn query_databases(&mut self, cx: &mut Context<Self>) {
         self.reference_error = None;
-        let hash = position_hash(&self.analysed_pos());
+        let pos = self.analysed_pos();
+        let hash = position_hash(&pos);
         let reference = self.explorer_database(cx).map(|entry| entry.path);
         let same_database = self.explorer_used == reference;
         self.explorer_used = reference.clone();
@@ -324,12 +325,17 @@ impl AnalyseScreen {
                                 .map(str::to_owned)
                                 .collect();
                             if names.is_empty() {
-                                db.moves_from(hash)
+                                db.moves_from(&pos)
                             } else {
-                                db.moves_from_players(hash, &names)
+                                db.moves_from_players(&pos, &names)
                             }
                         })
-                        .map_err(|err| err.to_string()),
+                        .map_err(|err| match err {
+                            db::DbError::PositionIndexUpdating => {
+                                ui::i18n::t("common.updating_position_index").to_owned()
+                            }
+                            err => err.to_string(),
+                        }),
                 )
             };
             (query(query_reference, ""), query(query_mine, &query_player))

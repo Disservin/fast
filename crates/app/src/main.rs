@@ -35,6 +35,7 @@ mod online;
 mod opening_books;
 mod opening_data;
 mod persistence;
+mod position_index;
 mod process_guard;
 mod public_databases;
 mod recovery;
@@ -92,7 +93,12 @@ impl Cli {
 }
 
 fn open_main_window(cli: Cli, cx: &mut App) -> anyhow::Result<()> {
-    let model = cx.new(|_| AppModel::load(cli.demo));
+    let model = cx.new(|cx| {
+        let mut model = AppModel::load(cli.demo);
+        // Databases from before the compact position index are rebuilt in the background.
+        model.update_position_indexes(cx);
+        model
+    });
     shell::refresh_menus(cx);
     let saved = model.read(cx).config.window.clone();
     let (width, height) = cli.size.unwrap_or_else(|| {

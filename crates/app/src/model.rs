@@ -26,6 +26,8 @@ pub struct DbEntry {
     pub games: u64,
     /// The PGN file the database was last imported from, for "Re-import from file".
     pub source_file: Option<PathBuf>,
+    /// Every game is in the position index, so Explorer and position search are complete.
+    pub positions_ready: bool,
 }
 
 pub type PathCallback = Box<dyn FnOnce(Vec<PathBuf>, &mut App)>;
@@ -103,6 +105,9 @@ pub struct AppModel {
     leak_task: Option<Task<()>>,
     config_save_task: Option<Task<()>>,
     database_scan: Option<Task<()>>,
+    /// The position index update running in the background, if any.
+    pub position_indexing: Option<crate::position_index::PositionIndexing>,
+    pub(crate) position_index_paused: crate::position_index::Paused,
     config_writer: Arc<crate::config_writer::ConfigWriter>,
     pub manager: EngineManager,
     pub engine_status: std::collections::BTreeMap<EngineId, EngineStatus>,
@@ -337,6 +342,8 @@ impl AppModel {
             leak_task: None,
             config_save_task: None,
             database_scan: None,
+            position_indexing: None,
+            position_index_paused: Default::default(),
             config_writer: Arc::default(),
             manager: EngineManager::default(),
             engine_status,
@@ -415,6 +422,7 @@ impl AppModel {
                 model.databases = entries;
                 model.database_scan = None;
                 cx.emit(ModelEvent::Databases);
+                model.update_position_indexes(cx);
             },
         ));
     }
@@ -833,14 +841,20 @@ pub fn scan_databases(dir: &Path) -> Vec<DbEntry> {
             if path.extension().is_none_or(|ext| ext != "sqlite") {
                 continue;
             }
-            match Database::open(&path)
-                .and_then(|db| Ok((db.name()?, db.game_count()?, db.source_file()?)))
-            {
-                Ok((name, games, source_file)) => entries.push(DbEntry {
+            match Database::open(&path).and_then(|db| {
+                Ok((
+                    db.name()?,
+                    db.game_count()?,
+                    db.source_file()?,
+                    db.position_index_ready()?,
+                ))
+            }) {
+                Ok((name, games, source_file, positions_ready)) => entries.push(DbEntry {
                     path,
                     name: name.into(),
                     games,
                     source_file,
+                    positions_ready,
                 }),
                 Err(err) => log::warn!("skipping {}: {err}", path.display()),
             }

@@ -338,17 +338,29 @@ The UI thread never blocks on engines or databases.
   thread while a scoped writer thread stores the previous batch; each batch of 10,000 games is
   one transaction, so readers keep working. The reading thread also works out each game's
   movetext, ECO and time class, so the writer, the bottleneck, only runs SQLite. A batch's
-  `positions` rows are inserted sorted by hash, 64 rows per statement, the import connection uses a 256 MB page cache and holds WAL checkpoints back until the
-  end. A staged collection (`scratch_file`) is written without a journal, since a failed
+  `position_index` rows are inserted sorted by hash, 64 rows per statement, the import
+  connection uses a 256 MB page cache and holds WAL checkpoints back until the end. A staged collection (`scratch_file`) is written without a journal, since a failed
   install deletes it. The app uses mimalloc as its allocator, since the system allocators
   slow down when one thread frees what another allocated.
   Import writes each game's full movetext (comments, NAGs and legal variations) to
   `games.annotated` while parsing, using a position stack per open variation; plain games keep
-  it NULL. Only mainline moves go into `moves` and the `positions` index. A variation with an
+  it NULL. Only mainline moves go into `moves` and the position index. A variation with an
   illegal move is cut from the text and counted; an illegal mainline move skips the game. The
   source file is kept in `meta` for re-importing.
+  The position index (`db::positions`) is the `position_index` table: one row per position
+  and game, keyed `(hash, game_id)`, with the next move as a 16-bit code (from, to and
+  promotion; the rook square for castling) that `moves_from` turns back into SAN against the
+  queried position. A repeated position counts once per game. `meta.position_index_through`
+  is the last game id indexed; `Database::update_position_index` replays later games from
+  `games.moves` on several threads, one transaction per 5,000 games, so it resumes after a
+  cancel or crash. Explorer and position search fail with `PositionIndexUpdating` until the
+  index holds every game. `PRAGMA user_version` is the file format: opening a version 0 file
+  (the old `positions` table with SAN text and ply) sets it to 1 with an empty new index, and
+  the old table is dropped once the update completes. `position_index.rs` in the app updates
+  incomplete databases one at a time in the background at start-up and after each re-scan,
+  shown on the Database screen with Cancel; a cancelled or failed one waits for the next start.
   Editing or deleting a game removes its position-index rows by recomputing its own hashes, so
-  it never scans the whole `positions` table. A database's display name lives in its `meta`
+  it never scans the whole index. A database's display name lives in its `meta`
   table; duplicating uses `VACUUM INTO`. Settings › Databases edits the aliases used
   by My games and leak detection. Removing a reference database checkpoints its WAL
   in a background task, moves the file into `databases/removed`, clears linked accounts

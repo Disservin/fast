@@ -71,7 +71,7 @@ impl Database {
 #[cfg(test)]
 mod tests {
     use crate::ImportOptions;
-    use chess_core::{Chess, position_hash};
+    use chess_core::Chess;
 
     /// Maintenance keeps index entries, annotations and unrelated player names intact.
     #[test]
@@ -95,13 +95,7 @@ mod tests {
         let duplicates = database.duplicate_game_ids().unwrap();
         assert_eq!(duplicates, vec![2]);
         database.delete_games(&duplicates).unwrap();
-        assert_eq!(
-            database
-                .moves_from(position_hash(&Chess::default()))
-                .unwrap()[0]
-                .games,
-            2
-        );
+        assert_eq!(database.moves_from(&Chess::default()).unwrap()[0].games, 2);
         assert!(
             database
                 .game(3)

@@ -75,6 +75,9 @@ impl DatabaseScreen {
                         }
                         this.ensure_rows(0..PAGE.min(this.ids.len()), cx);
                     }
+                    Err(db::DbError::PositionIndexUpdating) => {
+                        this.model.toast("common.updating_position_index", cx)
+                    }
                     Err(err) => this.model.toast(format!("Query failed: {err}"), cx),
                 }
             },

@@ -130,7 +130,7 @@ impl Database {
         };
         let mut delete = self
             .conn
-            .prepare_cached("DELETE FROM positions WHERE hash = ?1 AND game_id = ?2")?;
+            .prepare_cached("DELETE FROM position_index WHERE hash = ?1 AND game_id = ?2")?;
         for hash in line_hashes(&start_fen, &moves) {
             delete.execute(params![hash as i64, id])?;
         }
@@ -261,13 +261,8 @@ impl Database {
                 "UPDATE games SET start_fen = ?2, moves = ?3, plies = ?4, chess960 = ?5 WHERE id = ?1",
                 params![id, game.start_fen, moves, game.sans.len() as i64, chess960],
             )?;
-            let mut insert = db.conn.prepare_cached(
-                "INSERT OR IGNORE INTO positions (hash, game_id, ply, next_san)
-                 VALUES (?1, ?2, ?3, ?4)",
-            )?;
-            for (ply, hash) in game.hashes.iter().enumerate() {
-                insert.execute(params![*hash as i64, id, ply as i64, game.sans.get(ply)])?;
-            }
+            let mut rows = crate::positions::line_rows(id, &game.start_fen, &moves);
+            crate::positions::insert_rows(&db.conn, &mut rows)?;
             Ok(true)
         })
     }
@@ -303,7 +298,7 @@ mod tests {
     fn position_rows(db: &Database, id: i64) -> i64 {
         db.conn
             .query_row(
-                "SELECT COUNT(*) FROM positions WHERE game_id = ?1",
+                "SELECT COUNT(*) FROM position_index WHERE game_id = ?1",
                 params![id],
                 |row| row.get(0),
             )
@@ -364,13 +359,16 @@ mod tests {
         assert_eq!(game.row.result, "0-1");
         assert_eq!(game.row.plies, 5);
         assert_eq!(position_rows(&db, id), 6);
-        let after_e5 = db.moves_from(line_hashes("", "e4 e5")[2]).unwrap();
-        assert_eq!(after_e5[0].san, "Nf3");
-        assert!(
-            db.moves_from(line_hashes("", "e4 c5")[2])
-                .unwrap()
-                .is_empty()
-        );
+        let after = |moves: &str| {
+            let mut pos = Chess::default();
+            for san in moves.split(' ') {
+                let mv = san.parse::<San>().unwrap().to_move(&pos).unwrap();
+                pos.play_unchecked(mv);
+            }
+            db.moves_from(&pos).unwrap()
+        };
+        assert_eq!(after("e4 e5")[0].san, "Nf3");
+        assert!(after("e4 c5").is_empty());
         assert!(!db.replace_game(id, "").unwrap());
     }
 

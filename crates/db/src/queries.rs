@@ -1,6 +1,8 @@
 use rusqlite::{OptionalExtension, Row, ToSql, params, params_from_iter};
 
-use crate::{Database, Result};
+use chess_core::Chess;
+
+use crate::{Database, DbError, Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TimeClass {
@@ -324,7 +326,7 @@ impl Filter {
             }
         }
         if let Some(hash) = self.position {
-            clauses.push("id IN (SELECT game_id FROM positions WHERE hash = ?)".to_owned());
+            clauses.push("id IN (SELECT game_id FROM position_index WHERE hash = ?)".to_owned());
             values.push(Box::new(hash as i64));
         }
         if self.only_left_repertoire {
@@ -609,6 +611,7 @@ impl Database {
     /// Ids matching the filter, in the filter's sort order. Cheap enough for 1M+ rows
     /// and lets the table virtualize by fetching row data only for the visible range.
     pub fn filtered_ids(&self, filter: &Filter) -> Result<Vec<i64>> {
+        self.check_position_search(filter)?;
         let (clause, values) = filter.sql();
         let order = filter.sort.order_by(!clause.is_empty());
         let mut statement = self
@@ -812,6 +815,7 @@ impl Database {
     }
 
     pub fn stats(&self, filter: &Filter) -> Result<FilterStats> {
+        self.check_position_search(filter)?;
         let (clause, values) = filter.sql();
         let names = filter.player_names();
         // Score from the filtered player's perspective, else White's.
@@ -860,18 +864,30 @@ impl Database {
         })
     }
 
+    /// Fails with [`DbError::PositionIndexUpdating`] when `filter` searches for a
+    /// position the index may not hold yet.
+    fn check_position_search(&self, filter: &Filter) -> Result<()> {
+        if filter.position.is_some() && !self.position_index_ready()? {
+            return Err(DbError::PositionIndexUpdating);
+        }
+        Ok(())
+    }
+
     /// Moves played from a position, most popular first.
-    pub fn moves_from(&self, hash: u64) -> Result<Vec<MoveStat>> {
-        self.moves_from_filtered(hash, &[])
+    pub fn moves_from(&self, pos: &Chess) -> Result<Vec<MoveStat>> {
+        self.moves_from_filtered(pos, &[])
     }
 
     /// Like [`Self::moves_from`] but only counting games where one of `players` (names
     /// of the same person) took part.
-    pub fn moves_from_players(&self, hash: u64, players: &[String]) -> Result<Vec<MoveStat>> {
-        self.moves_from_filtered(hash, players)
+    pub fn moves_from_players(&self, pos: &Chess, players: &[String]) -> Result<Vec<MoveStat>> {
+        self.moves_from_filtered(pos, players)
     }
 
-    fn moves_from_filtered(&self, hash: u64, players: &[String]) -> Result<Vec<MoveStat>> {
+    fn moves_from_filtered(&self, pos: &Chess, players: &[String]) -> Result<Vec<MoveStat>> {
+        if !self.position_index_ready()? {
+            return Err(DbError::PositionIndexUpdating);
+        }
         let list = (2..players.len() + 2)
             .map(|index| format!("?{index}"))
             .collect::<Vec<_>>()
@@ -884,35 +900,44 @@ impl Database {
             )
         };
         let sql = format!(
-            "SELECT p.next_san, COUNT(*) AS n,
+            "SELECT p.next_move, COUNT(*) AS n,
                     SUM(g.result = '1-0'), SUM(g.result = '1/2-1/2'), SUM(g.result = '0-1'),
                     AVG(CASE WHEN g.white_elo > 0 AND g.black_elo > 0
                         THEN (g.white_elo + g.black_elo) / 2.0 END)
-             FROM positions p JOIN games g ON g.id = p.game_id
-             WHERE p.hash = ?1 AND p.next_san IS NOT NULL {player_clause}
-             GROUP BY p.next_san ORDER BY n DESC, p.next_san"
+             FROM position_index p JOIN games g ON g.id = p.game_id
+             WHERE p.hash = ?1 AND p.next_move IS NOT NULL {player_clause}
+             GROUP BY p.next_move"
         );
         let mut statement = self.conn.prepare(&sql)?;
+        // A code that is no legal move here comes from a hash collision and is left out.
         let map = |row: &Row<'_>| {
-            Ok(MoveStat {
-                san: row.get(0)?,
-                games: row.get::<_, i64>(1)? as u64,
-                white_wins: row.get::<_, i64>(2)? as u64,
-                draws: row.get::<_, i64>(3)? as u64,
-                black_wins: row.get::<_, i64>(4)? as u64,
-                avg_elo: row.get::<_, Option<f64>>(5)?.map(|elo| elo.round() as u32),
-            })
+            Ok(
+                crate::positions::move_san(pos, row.get(0)?).map(|san| MoveStat {
+                    san,
+                    games: row.get::<_, i64>(1).unwrap_or(0) as u64,
+                    white_wins: row.get::<_, i64>(2).unwrap_or(0) as u64,
+                    draws: row.get::<_, i64>(3).unwrap_or(0) as u64,
+                    black_wins: row.get::<_, i64>(4).unwrap_or(0) as u64,
+                    avg_elo: row
+                        .get::<_, Option<f64>>(5)
+                        .ok()
+                        .flatten()
+                        .map(|elo| elo.round() as u32),
+                }),
+            )
         };
         let mut values: Vec<&dyn ToSql> = Vec::new();
-        let hash = hash as i64;
+        let hash = chess_core::position_hash(pos) as i64;
         values.push(&hash);
         for player in players {
             values.push(player);
         }
-        let rows: rusqlite::Result<Vec<MoveStat>> = statement
+        let mut moves = statement
             .query_map(params_from_iter(values.iter()), map)?
-            .collect();
-        Ok(rows?)
+            .filter_map(|row| row.transpose())
+            .collect::<rusqlite::Result<Vec<MoveStat>>>()?;
+        moves.sort_by(|a, b| b.games.cmp(&a.games).then_with(|| a.san.cmp(&b.san)));
+        Ok(moves)
     }
 
     pub fn set_left_rep(&self, id: i64, left_rep: Option<&str>) -> Result<()> {
@@ -1034,12 +1059,16 @@ mod tests {
     }
 
     fn hash_after(moves: &[&str]) -> u64 {
+        position_hash(&pos_after(moves))
+    }
+
+    fn pos_after(moves: &[&str]) -> Chess {
         let mut pos = Chess::default();
         for san in moves {
             let mv = san.parse::<San>().unwrap().to_move(&pos).unwrap();
             pos.play_unchecked(mv);
         }
-        position_hash(&pos)
+        pos
     }
 
     /// Global search accepts partial names and opening codes without treating wildcards as input syntax.
@@ -1140,7 +1169,7 @@ mod tests {
     #[test]
     fn position_search_finds_transpositions_and_next_moves() {
         let (_dir, db) = database();
-        let moves = db.moves_from(hash_after(&["e4", "c5"])).unwrap();
+        let moves = db.moves_from(&pos_after(&["e4", "c5"])).unwrap();
         assert_eq!(moves.len(), 2);
         let nf3 = moves.iter().find(|stat| stat.san == "Nf3").unwrap();
         assert_eq!(
@@ -1148,16 +1177,16 @@ mod tests {
             (1, 1, 0, 0)
         );
         assert!((nf3.score_percent(true) - 100.0).abs() < f32::EPSILON);
-        let start = db.moves_from(hash_after(&[])).unwrap();
+        let start = db.moves_from(&pos_after(&[])).unwrap();
         assert_eq!(start[0].san, "e4");
         assert_eq!(start[0].games, 3);
         assert!((start[0].score_percent(true) - 50.0).abs() < f32::EPSILON);
         let bob = db
-            .moves_from_players(hash_after(&[]), &["bob".to_owned()])
+            .moves_from_players(&pos_after(&[]), &["bob".to_owned()])
             .unwrap();
         assert_eq!(bob[0].games, 1);
         let both = db
-            .moves_from_players(hash_after(&[]), &["bob".to_owned(), "CAROL".to_owned()])
+            .moves_from_players(&pos_after(&[]), &["bob".to_owned(), "CAROL".to_owned()])
             .unwrap();
         assert_eq!(both[0].games, 2);
     }

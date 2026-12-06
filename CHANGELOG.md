@@ -4,6 +4,8 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
+- Database: a smaller position index makes imports faster again; existing databases are updated once in the background, with progress on the Database screen.
+- Analyse: the Explorer counts a position that repeats within a game once.
 - Database: adding a database from the web or a local archive shows a progress bar for the download and the import.
 - Database: importing PGN files is many times faster, and adding a database from the web faster still.
 - Database: importing a PGN shows a progress bar with the share of the file read so far.

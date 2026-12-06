@@ -711,6 +711,7 @@ impl Render for DatabaseScreen {
         let table = self.render_table(cx);
         let preview = self.render_preview(window.scale_factor(), cx);
         let import_bar = self.render_import_bar(cx);
+        let position_index_bar = self.render_position_index_bar(cx);
         let download_bar = self.render_download_bar(cx);
         let review_dialog = self
             .review_settings_open
@@ -751,6 +752,7 @@ impl Render for DatabaseScreen {
                             .gap(px(16.))
                             .child(header)
                             .children(import_bar)
+                            .children(position_index_bar)
                             .children(download_bar)
                             .children(collection_bar)
                             .child(stats)
