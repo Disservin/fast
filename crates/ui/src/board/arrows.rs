@@ -49,7 +49,7 @@ pub(super) fn arrow_path(
     to: Point<Pixels>,
     cell: Pixels,
     scale: f32,
-) -> Option<gpui::Path<Pixels>> {
+) -> Option<gpui::Path> {
     let dx = f32::from(to.x - from.x);
     let dy = f32::from(to.y - from.y);
     let length = (dx * dx + dy * dy).sqrt();

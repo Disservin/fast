@@ -13,7 +13,7 @@ path = "src/main.rs"
 gpui.workspace = true
 gpui_platform.workspace = true
 gpui-component.workspace = true
-gpui-kit-assets = { git = "https://github.com/longbridge/gpui-component", rev = "48ac25b50c81ca5e34ec1631e3efabe22f4af64a" }
+gpui-kit-assets = { git = "https://github.com/longbridge/gpui-component", rev = "9c23699cebdf9222964a41dd12e9825ada246fde" }
 chess_core.workspace = true
 engine.workspace = true
 db.workspace = true
@@ -38,7 +38,7 @@ dirs.workspace = true
 smol.workspace = true
 rust-embed = "8"
 # Same version and features as gpui, so it adds nothing to the build.
-resvg = { version = "0.46", default-features = false, features = ["text"] }
+resvg = { version = "0.49", default-features = false, features = ["text"] }
 rodio = { version = "0.23", default-features = false, features = ["playback"] }
 
 tempfile.workspace = true

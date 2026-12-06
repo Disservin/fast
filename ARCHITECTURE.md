@@ -44,7 +44,7 @@ drafts or prereleases and does not check automatically at startup.
 
 ## Pinned dependencies
 
-`gpui-component` is pinned to a git rev. That rev builds against the `gpui-pre` 0.3.11 snapshot of
+`gpui-component` is pinned to a git rev. That rev builds against the `gpui-pre` 0.3.15 snapshot of
 Zed's crates from crates.io, so `gpui` and `gpui_platform` use that exact snapshot rather than
 a separate Zed git rev, which would give two incompatible copies of GPUI. Bump them together.
 
