@@ -36,6 +36,20 @@ pub struct ScoresheetProps {
     pub book: Option<(usize, SharedString)>,
     /// The game has no result yet, so the end of the main line says who is to play.
     pub unfinished: bool,
+    /// The game review's symbol (`?!`, `?` or `??` as a NAG) for each move it judged,
+    /// shown on moves that carry no move symbol of their own.
+    pub review: Rc<HashMap<NodeId, u8>>,
+}
+
+/// A move's symbols: its own, or the review's when it has no move symbol.
+fn nags_of(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> Vec<u8> {
+    let mut nags = tree.node(id).nags.clone();
+    if !nags.iter().any(|nag| (1..=6).contains(nag))
+        && let Some(&nag) = props.review.get(&id)
+    {
+        nags.insert(0, nag);
+    }
+    nags
 }
 
 /// The colour of a move's annotation symbol: good moves green, doubtful ones in
@@ -121,8 +135,9 @@ fn in_book(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> bool {
 /// "book" for theory) at the right edge of the cell.
 fn move_cell(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> impl IntoElement + use<> {
     let node = tree.node(id);
-    let text = display_san(&node.san, node.mv.as_ref(), props.notation) + &move_symbols(&node.nags);
-    let colour = move_color(&node.nags);
+    let nags = nags_of(tree, id, props);
+    let text = display_san(&node.san, node.mv.as_ref(), props.notation) + &move_symbols(&nags);
+    let colour = move_color(&nags);
     let current = props.current == id;
     let book = in_book(tree, id, props);
     let select = props.on_select.clone();
@@ -171,7 +186,7 @@ fn move_cell(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> impl IntoE
                 .when(!current, |pill| pill.hover(move |style| style.bg(hover)))
                 .child(text),
         )
-        .children(judgement(&node.nags))
+        .children(judgement(&nags))
         .child(div().flex_1())
         .children(eval)
 }
@@ -200,7 +215,7 @@ fn move_text(tree: &GameTree, id: NodeId, numbered: bool, props: &ScoresheetProp
     } else {
         san
     };
-    if let Some(nags) = nag_text(&node.nags) {
+    if let Some(nags) = nag_text(&nags_of(tree, id, props)) {
         text.push_str(&nags);
     }
     text
@@ -213,7 +228,7 @@ fn inline_move(
     props: &ScoresheetProps,
 ) -> impl IntoElement + use<> {
     let text = move_text(tree, id, numbered, props);
-    let colour = move_color(&tree.node(id).nags);
+    let colour = move_color(&nags_of(tree, id, props));
     let current = props.current == id;
     let select = props.on_select.clone();
     let context = props.on_context.clone();
@@ -546,6 +561,7 @@ pub fn scoresheet_inline(tree: &GameTree, props: &ScoresheetProps) -> impl IntoE
                 depth,
             } => {
                 let text = move_text(tree, id, numbered, props);
+                let colour = move_color(&nags_of(tree, id, props));
                 let current = props.current == id;
                 let select = props.on_select.clone();
                 let context = props.on_context.clone();
@@ -555,7 +571,7 @@ pub fn scoresheet_inline(tree: &GameTree, props: &ScoresheetProps) -> impl IntoE
                         .cursor_pointer()
                         .px(px(3.))
                         .rounded(px(3.))
-                        .text_color(rgb(depth_color(depth)))
+                        .text_color(rgb(colour.unwrap_or(depth_color(depth))))
                         .when(depth == 0, |el| el.font_weight(FontWeight::SEMIBOLD))
                         .when(depth > 0, |el| el.text_size(px(13.)))
                         .relative()

@@ -205,6 +205,7 @@ impl AnalyseScreen {
             }),
             book: self.book_line(),
             unfinished: game_card::result_label(self.tree.header("Result")) == "analyse.unfinished",
+            review: Rc::new(self.review_nags(cx)),
         };
         let style = self.model.read(cx).config.view.scoresheet;
         let sheet = match self.sheet_tab {

@@ -58,6 +58,40 @@ pub(super) fn review_line(
 }
 
 impl AnalyseScreen {
+    /// The review's judgement of each move in the shown line as a NAG (`?!`, `?` or
+    /// `??`), for the moves pane to show beside the move. Like the board's badges, live
+    /// evals count only from `MIN_BADGE_DEPTH` and while Settings › Board allows it, so
+    /// early search results do not flash symbols on moves.
+    pub(super) fn review_nags(&self, cx: &gpui::App) -> HashMap<NodeId, u8> {
+        let live_badges = self.model.read(cx).config.board.live_move_badges;
+        let trusted = |(cp, depth): (Option<i32>, Option<u32>)| {
+            cp.filter(|_| depth.is_none_or(|depth| live_badges && depth >= MIN_BADGE_DEPTH))
+        };
+        let ids = self.timeline_ids();
+        let (root_eval, root_depth) = self.line_evals(&[GameTree::ROOT], cx);
+        let (evals, depths) = self.line_evals(&ids, cx);
+        let first_ply = ids.first().map_or(0, |id| self.tree.node(*id).ply - 1);
+        let line: Vec<Option<i32>> = root_eval
+            .into_iter()
+            .chain(evals)
+            .zip(root_depth.into_iter().chain(depths))
+            .map(trusted)
+            .collect();
+        let (_, qualities) = review_line(&line, first_ply);
+        qualities
+            .into_iter()
+            .filter_map(|(index, quality)| {
+                let nag = match quality {
+                    Quality::Inaccuracy => 6,
+                    Quality::Mistake => 2,
+                    Quality::Blunder => 4,
+                    _ => return None,
+                };
+                Some((*ids.get(index)?, nag))
+            })
+            .collect()
+    }
+
     /// How deep the line's evaluations were searched: "depth 22 per move", or a range.
     fn review_source(depths: &[Option<u32>]) -> Option<String> {
         let min = depths.iter().flatten().min()?;
