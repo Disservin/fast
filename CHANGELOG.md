@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
+- Database: importing PGN files is several times faster.
 - Database: importing a PGN shows a progress bar with the share of the file read so far.
 - Analyse: Engines, Explorer and Position note are tidier rounded cards with larger buttons and the best engine line marked.
 - Analyse: annotated moves are coloured as a whole, with matching move-quality colours in every theme.

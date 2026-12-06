@@ -19,7 +19,7 @@ use rusqlite::{Transaction, params};
 
 use crate::{Database, Result, queries::TimeClass};
 
-const BATCH_GAMES: u64 = 2_000;
+const BATCH_GAMES: u64 = 10_000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ImportProgress {
@@ -508,7 +508,35 @@ impl Game {
     }
 }
 
-fn insert_game(tx: &Transaction<'_>, game: &Game, source: &str) -> Result<()> {
+/// One row of the position index, held until its batch is written.
+struct PositionRow {
+    hash: i64,
+    game_id: i64,
+    ply: u32,
+    next_san: Option<String>,
+}
+
+/// Writes a batch's position rows in key order. Hashes are random, so inserting them as
+/// games arrive touches a different page of the index for nearly every row; sorted,
+/// neighbouring rows share pages and the import runs several times faster.
+fn flush_positions(tx: &Transaction<'_>, positions: &mut Vec<PositionRow>) -> Result<()> {
+    positions.sort_unstable_by_key(|row| (row.hash, row.game_id, row.ply));
+    let mut insert = tx.prepare_cached(
+        "INSERT OR IGNORE INTO positions (hash, game_id, ply, next_san) VALUES (?1, ?2, ?3, ?4)",
+    )?;
+    for row in positions.drain(..) {
+        insert.execute(params![row.hash, row.game_id, row.ply, row.next_san])?;
+    }
+    Ok(())
+}
+
+/// Stores a game and queues its positions in `positions` for `flush_positions`.
+fn insert_game(
+    tx: &Transaction<'_>,
+    game: &Game,
+    source: &str,
+    positions: &mut Vec<PositionRow>,
+) -> Result<()> {
     let tags = &game.tags;
     let eco = game_eco(game);
     let mut insert_game = tx.prepare_cached(
@@ -545,16 +573,13 @@ fn insert_game(tx: &Transaction<'_>, game: &Game, source: &str) -> Result<()> {
         game.is_chess960(),
     ])?;
     let game_id = tx.last_insert_rowid();
-    let mut insert_position = tx.prepare_cached(
-        "INSERT OR IGNORE INTO positions (hash, game_id, ply, next_san) VALUES (?1, ?2, ?3, ?4)",
-    )?;
     for (ply, hash) in game.hashes.iter().enumerate() {
-        insert_position.execute(params![
-            *hash as i64,
+        positions.push(PositionRow {
+            hash: *hash as i64,
             game_id,
-            ply as i64,
-            game.sans.get(ply)
-        ])?;
+            ply: ply as u32,
+            next_san: game.sans.get(ply).cloned(),
+        });
     }
     Ok(())
 }
@@ -589,6 +614,12 @@ pub fn import_games(
     mut on_progress: impl FnMut(ImportProgress),
 ) -> Result<ImportSummary> {
     let mut database = Database::open(path)?;
+    // The position index outgrows SQLite's 2 MB default cache at once, after which
+    // nearly every insert waits on a page read. Memory is only taken as pages are used.
+    // Rare checkpoints keep pages from being copied out of the log after every batch.
+    database
+        .conn
+        .execute_batch("PRAGMA cache_size = -262144; PRAGMA temp_store = MEMORY; PRAGMA wal_autocheckpoint = 65536;")?;
     let mut indexed = database.has_structure_index()?;
     if options.build_structure_index && !indexed {
         indexed = database.build_structure_index(control, |_, _| {})?;
@@ -606,16 +637,19 @@ pub fn import_games(
     let mut games_with_dropped = Vec::new();
     let mut read = 0u64;
     let mut cancelled = false;
+    let mut positions = Vec::new();
     'outer: loop {
         let tx = database.conn.transaction()?;
         let mut in_batch = 0;
         while in_batch < BATCH_GAMES {
             if control.is_cancelled() {
+                flush_positions(&tx, &mut positions)?;
                 tx.commit()?;
                 cancelled = true;
                 break 'outer;
             }
             let Some(game) = pgn.read_game(&mut visitor)? else {
+                flush_positions(&tx, &mut positions)?;
                 tx.commit()?;
                 break 'outer;
             };
@@ -634,7 +668,7 @@ pub fn import_games(
                     progress.duplicates += 1;
                 }
                 Some(game) => {
-                    insert_game(&tx, &game, &options.source)?;
+                    insert_game(&tx, &game, &options.source, &mut positions)?;
                     if indexed {
                         // Finish this game atomically; cancellation is checked before the next game.
                         crate::structure::index_game(
@@ -657,11 +691,17 @@ pub fn import_games(
                 None => progress.skipped += 1,
             }
         }
+        flush_positions(&tx, &mut positions)?;
         tx.commit()?;
         progress.bytes = bytes_read.get();
         on_progress(progress);
     }
     progress.bytes = bytes_read.get();
+    // Checkpoints were held back during the import; fold the log into the file now so
+    // it does not stay large while other connections keep it open.
+    let _ = database
+        .conn
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
     on_progress(progress);
     Ok(ImportSummary {
         games: progress.games,
