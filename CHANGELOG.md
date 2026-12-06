@@ -2,35 +2,28 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
-## 0.1.6
-
-- Database: batch review runs engines with its own threads and hash, typed or stepped in its dialog, instead of their analysis settings.
-- Database: the actions on the matching games (review, export, copy or move, delete) are buttons above the table instead of a menu.
-- Database: the batch review bar moves within each game, and a review stopped by an engine crash keeps its error in the job strip with a button that opens the engine's log.
-- Database: a Databases view compares all databases by games, players, events, size and index state, and shows every action on the selected one as a button.
-- Database: every database action has one place: Add games beside the picker, the Databases view for the database itself, and a Matching games menu above the table for review, export, copying and deleting.
-- Database: imports, downloads, copies, index builds and reviews show together in one strip above the table, each with its own Cancel, and work on different databases can run at the same time.
-- Database: the Position filter takes the Analyse board with Use board and finds games reaching it or sharing its pawns or material; saved searches keep it.
-- Database: on narrow windows a Preview button shows the preview in place of the filters.
-- Database: the score and most common leak show only when a player is set, and the preview opens at the position the search matched.
-- Database: removing a database asks first, and exporting games never leaves half a file behind.
-- Analyse: the Table and Text layouts of the moves pane are one switch, so only one can be chosen.
-
-- Settings: clearer Simplified Chinese wording for analysis, engine settings, database tools and training.
+## 0.2.0
 
 - Settings: the interface is available in Simplified Chinese.
 - Settings: a new OLED theme with a pure black background.
-- Analyse: the moves pane marks inaccuracies, mistakes and blunders found by the game review with ?!, ? and ?? in their quality colour.
-- Database: drag games in the table to put them in your own order while it is sorted by #.
+- Database: a Databases view compares all databases by games, players, events, size and index state, with every action on the selected one as a button; removing a database asks first.
+- Database: every action has one place: Add games beside the picker, the Databases view for the database itself, and buttons above the table to review, export, copy or move and delete the matching games.
+- Database: imports, downloads, copies, index builds and reviews show together in one strip above the table, each with a progress bar and its own Cancel, and work on different databases can run at the same time.
+- Database: importing PGN files is many times faster and lists the games about twice as soon, indexing their positions afterwards in a smaller index; existing databases are updated once in the background.
+- Database: copy or move games into another database or a new one, and merge a whole database into another.
+- Database: batch review runs engines with its own threads and hash, set in its dialog; its progress moves within each game, and an engine crash keeps its error with a button that opens the engine's log.
+- Database: the Position filter takes the Analyse board with Use board and finds games reaching it or sharing its pawns or material; saved searches keep it.
+- Database: drag games in the table into your own order while it is sorted by #.
 - Database: the preview and Analyse show your side at the bottom when you played Black, matched by your player name and accounts; turn it off in Settings › Board.
-- Database: a structure index build keeps its progress and Cancel above the table after Manage closes, and other databases can be managed meanwhile.
-- Database: copy or move games into another database or a new one from a game's menu or More actions, and merge a whole database into another from Manage.
-- Database: imported games are listed about twice as soon; their positions are indexed afterwards, with its own progress.
-- Database: a smaller position index makes imports faster again; existing databases are updated once in the background, with progress on the Database screen.
+- Database: the preview opens at the position the search matched, and on narrow windows a Preview button shows it in place of the filters.
+- Database: the score and most common leak show only when a player is set.
+- Database: exporting games never leaves half a file behind.
+- Analyse: the moves pane marks inaccuracies, mistakes and blunders from the game review with ?!, ? and ?? in their quality colour.
+- Analyse: the Table and Text layouts of the moves pane are one switch.
 - Analyse: the Explorer counts a position that repeats within a game once.
-- Database: adding a database from the web or a local archive shows a progress bar for the download and the import.
-- Database: importing PGN files is many times faster, and adding a database from the web faster still.
-- Database: importing a PGN shows a progress bar with the share of the file read so far.
+
+## 0.1.6
+
 - Analyse: Engines, Explorer and Position note are tidier rounded cards with larger buttons and the best engine line marked.
 - Analyse: annotated moves are coloured as a whole, with matching move-quality colours in every theme.
 - Analyse: engine rows show tablebase hits.
