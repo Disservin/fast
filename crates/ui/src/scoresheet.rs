@@ -42,7 +42,8 @@ pub struct ScoresheetProps {
 /// rising shades toward a blunder, and position judgements `muted`.
 pub fn nag_color(nag: u8) -> u32 {
     match nag {
-        1 | 5 => T.q_good,
+        1 => T.q_good,
+        5 => T.q_interesting,
         3 => T.q_best,
         6 => T.q_inaccuracy,
         2 => T.q_mistake,
@@ -75,35 +76,36 @@ fn nag_text(nags: &[u8]) -> Option<String> {
     (!out.is_empty()).then_some(out)
 }
 
-/// The main line's symbols. A move symbol such as `??` is a small chip tinted in its
-/// quality colour; a position judgement such as `=` is plain `muted` text after it.
-fn nag_glyphs(nags: &[u8]) -> Option<Div> {
-    let symbols: Vec<_> = nags
+/// The colour of an annotated move: its first move symbol's colour, so the whole move
+/// reads as good or bad at a glance.
+fn move_color(nags: &[u8]) -> Option<u32> {
+    nags.iter()
+        .copied()
+        .find(|nag| (1..=6).contains(nag))
+        .map(nag_color)
+}
+
+/// A main-line move's symbols, such as `?!`, written right after the move in its colour.
+fn move_symbols(nags: &[u8]) -> String {
+    nags.iter()
+        .filter(|nag| (1..=6).contains(*nag))
+        .filter_map(|&nag| nag_symbol(nag))
+        .collect()
+}
+
+/// A main-line move's position judgement, such as `=` or `±`, `muted` after the move.
+fn judgement(nags: &[u8]) -> Option<Div> {
+    let text: Vec<&str> = nags
         .iter()
-        .filter_map(|&nag| nag_symbol(nag).map(|symbol| (nag, symbol)))
+        .filter(|nag| **nag >= 10)
+        .filter_map(|&nag| nag_symbol(nag))
         .collect();
-    (!symbols.is_empty()).then(|| {
-        h_flex()
+    (!text.is_empty()).then(|| {
+        div()
             .flex_none()
-            .ml(px(2.))
-            .gap(px(4.))
-            .children(symbols.into_iter().map(|(nag, symbol)| {
-                let colour = nag_color(nag);
-                if nag >= 10 {
-                    return div().text_as(12., colour).child(symbol);
-                }
-                h_flex()
-                    .h(px(16.))
-                    .min_w(px(16.))
-                    .px(px(4.))
-                    .justify_center()
-                    .rounded(px(4.))
-                    .bg(gpui::rgba((colour << 8) | 0x1C))
-                    .font_family(MONO)
-                    .font_weight(FontWeight::BOLD)
-                    .text_as(11., colour)
-                    .child(symbol)
-            }))
+            .ml(px(4.))
+            .text_color(rgb(T.muted))
+            .child(text.join(" "))
     })
 }
 
@@ -119,7 +121,8 @@ fn in_book(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> bool {
 /// "book" for theory) at the right edge of the cell.
 fn move_cell(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> impl IntoElement + use<> {
     let node = tree.node(id);
-    let text = display_san(&node.san, node.mv.as_ref(), props.notation);
+    let text = display_san(&node.san, node.mv.as_ref(), props.notation) + &move_symbols(&node.nags);
+    let colour = move_color(&node.nags);
     let current = props.current == id;
     let book = in_book(tree, id, props);
     let select = props.on_select.clone();
@@ -156,6 +159,10 @@ fn move_cell(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> impl IntoE
                 .rounded(px(4.))
                 .relative()
                 .when(book && !current, |pill| pill.text_color(rgb(T.muted)))
+                .when_some(colour.filter(|_| !current), |pill, colour| {
+                    pill.text_color(rgb(colour))
+                        .font_weight(FontWeight::SEMIBOLD)
+                })
                 .when(current, |pill| {
                     pill.bg(rgb(T.accent))
                         .text_color(rgb(T.accent_fg))
@@ -164,7 +171,7 @@ fn move_cell(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> impl IntoE
                 .when(!current, |pill| pill.hover(move |style| style.bg(hover)))
                 .child(text),
         )
-        .children(nag_glyphs(&node.nags))
+        .children(judgement(&node.nags))
         .child(div().flex_1())
         .children(eval)
 }
@@ -206,6 +213,7 @@ fn inline_move(
     props: &ScoresheetProps,
 ) -> impl IntoElement + use<> {
     let text = move_text(tree, id, numbered, props);
+    let colour = move_color(&tree.node(id).nags);
     let current = props.current == id;
     let select = props.on_select.clone();
     let context = props.on_context.clone();
@@ -215,6 +223,9 @@ fn inline_move(
         .px(px(2.))
         .rounded(px(3.))
         .relative()
+        .when_some(colour.filter(|_| !current), |pill, colour| {
+            pill.text_color(rgb(colour))
+        })
         .when(current, |pill| {
             pill.bg(rgb(T.accent))
                 .text_color(rgb(T.accent_fg))

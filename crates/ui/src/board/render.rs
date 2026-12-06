@@ -329,7 +329,6 @@ impl BoardView {
                 .justify_center()
                 .border_2()
                 .border_color(rgb(0xffffff))
-                .shadow_sm()
                 .rounded_full()
                 .bg(rgb(color))
                 .font_weight(FontWeight::BOLD)

@@ -319,7 +319,7 @@ impl MoveTag {
         match self {
             Self::Brilliant => ("!!", "Brilliant", 0x00bfa5),
             Self::Good => ("!", "common.good_move", 0x22ac38),
-            Self::Interesting => ("!?", "Interesting", 0xea45d8),
+            Self::Interesting => ("!?", "Interesting", 0x7cb342),
             Self::Inaccuracy => ("?!", "common.inaccuracy", 0xf4b400),
             Self::Mistake => ("?", "common.mistake", 0xff8c32),
             Self::Blunder => ("??", "common.blunder", 0xf04464),

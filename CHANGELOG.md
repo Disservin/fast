@@ -4,7 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.5
 
-- Analyse: move symbols such as ?? and !! are small tinted chips in the moves, and every theme has its own move-quality colours that match it.
+- Analyse: annotated moves such as Bxh6!! or d6? are coloured as a whole in the moves, !? has its own colour, and every theme has its own move-quality colours that match it.
 - Analyse: engines are spaced apart, each starting with a tinted row under a full rule, the best engine line is marked, an opened line's actions sit under the engine's lines, Online and Log are one joined control, and quick tags are dashed chips with an accent plus.
 - Analyse: Engines, Explorer and Position note are rounded cards with matching headers and larger buttons. Engine rows show labelled figures and a running count, Explorer has a clearer source switch and drop-down, and the note box is taller and can be resized.
 - Analyse: the Threads stepper in the engine settings works again.
