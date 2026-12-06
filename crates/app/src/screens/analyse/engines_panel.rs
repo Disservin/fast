@@ -331,6 +331,13 @@ impl AnalyseScreen {
                     parts.extend(stats.hashfull.map(|full| {
                         format!("{} {:.0}%", ui::i18n::t("Hash"), f64::from(full) / 10.)
                     }));
+                    parts.extend(stats.tbhits.filter(|hits| *hits > 0).map(|hits| {
+                        format!(
+                            "{} {}",
+                            ui::i18n::t("analyse.engines_panel.tb"),
+                            engine::format_nodes(hits)
+                        )
+                    }));
                     parts
                 },
             )
@@ -341,21 +348,11 @@ impl AnalyseScreen {
                     .trim()
                     .to_owned(),
             ];
-            if let Some(stats) = &stats {
-                if let Some(sel) = stats.seldepth {
-                    lines.push(format!(
-                        "{} {}/{sel}",
-                        ui::i18n::t("common.depth"),
-                        stats.depth
-                    ));
-                }
-                if let Some(hits) = stats.tbhits.filter(|hits| *hits > 0) {
-                    lines.push(format!(
-                        "{} {}",
-                        ui::i18n::t("common.tablebase_hits"),
-                        engine::format_nodes(hits)
-                    ));
-                }
+            if let Some((depth, sel)) = stats
+                .as_ref()
+                .and_then(|stats| Some((stats.depth, stats.seldepth?)))
+            {
+                lines.push(format!("{} {depth}/{sel}", ui::i18n::t("common.depth")));
             }
             SharedString::from(lines.join("\n"))
         };

@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.5
 
+- Analyse: each engine row shows its tablebase hits next to hash when it reports any.
 - Analyse: the board image notification shows the saved path in a bordered inset and opens its folder when clicked.
 - Train: finding leaks and book gaps is hundreds of times faster on large game collections and repertoires.
 - Analyse: drag any panel, including the moves and the game review, left of the board, under it or beside it. The board can be made wider, and narrow windows stack the panels under it.

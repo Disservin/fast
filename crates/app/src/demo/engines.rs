@@ -85,7 +85,7 @@ pub fn scripted_lines(hash: u64) -> HashMap<&'static str, Vec<AnalysisUpdate>> {
         }),
         nodes: Some(1_200_000_000),
         nps: Some(58_000_000),
-        tbhits: None,
+        tbhits: Some(4_200_000),
         hashfull: Some(214),
         time_ms: Some(21_000),
         bound: false,
