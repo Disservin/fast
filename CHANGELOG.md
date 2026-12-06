@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
+- Settings: a new OLED theme with a pure black background.
 - Analyse: the moves pane marks inaccuracies, mistakes and blunders found by the game review with ?!, ? and ?? in their quality colour.
 - Database: drag games in the table to put them in your own order while it is sorted by #.
 - Database: the preview and Analyse show your side at the bottom when you played Black, matched by your player name and accounts; turn it off in Settings › Board.

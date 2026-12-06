@@ -1055,5 +1055,6 @@ left_theory = "Left theory"
 [ui.theme]
 forest = "Forest"
 obsidian = "Obsidian"
+oled = "OLED"
 sand = "Sand"
 slate = "Slate"

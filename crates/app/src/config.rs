@@ -864,7 +864,7 @@ impl Config {
         self.ui_theme = theme;
         self.board.theme = match theme {
             ui::UiTheme::Slate => BoardTheme::Blue,
-            ui::UiTheme::Obsidian => BoardTheme::Graphite,
+            ui::UiTheme::Obsidian | ui::UiTheme::Oled => BoardTheme::Graphite,
             ui::UiTheme::Paper => BoardTheme::Paper,
             ui::UiTheme::Plum => BoardTheme::Plum,
             ui::UiTheme::Sand => BoardTheme::Walnut,

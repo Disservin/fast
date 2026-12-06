@@ -1055,5 +1055,6 @@ left_theory = "Theorie verlassen"
 [ui.theme]
 forest = "Wald"
 obsidian = "Obsidian"
+oled = "OLED"
 sand = "Sand"
 slate = "Schiefer"

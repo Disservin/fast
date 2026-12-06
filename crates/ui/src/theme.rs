@@ -141,16 +141,19 @@ pub enum UiTheme {
     Forest,
     Plum,
     Obsidian,
+    /// Pure black background for OLED screens, so unlit areas stay switched off.
+    Oled,
 }
 
 impl UiTheme {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Slate,
         Self::Paper,
         Self::Sand,
         Self::Forest,
         Self::Plum,
         Self::Obsidian,
+        Self::Oled,
     ];
 
     pub fn palette(self) -> &'static Theme {
@@ -171,12 +174,13 @@ impl DisplayName for UiTheme {
             Self::Forest => "ui.theme.forest",
             Self::Plum => "ui.plum",
             Self::Obsidian => "ui.theme.obsidian",
+            Self::Oled => "ui.theme.oled",
         }
     }
 }
 
 // Every palette changes the full surface hierarchy, typography, and accent.
-const PALETTES: [Theme; 6] = [
+const PALETTES: [Theme; 7] = [
     SLATE,
     Theme {
         bg: 0xF3F5F8,
@@ -419,6 +423,57 @@ const PALETTES: [Theme; 6] = [
         chip_b_fg: 0xD5C5F2,
         live_bg: 0x222C3A,
         live_fg: 0xB0CCFF,
+        ..SLATE
+    },
+    // OLED: true black everywhere large, with panels set apart by their outlines.
+    Theme {
+        bg: 0x000000,
+        surface: 0x000000,
+        surface_2: 0x0A0A0A,
+        hover: 0x1A1A1A,
+        hover_strong: 0x2E2E2E,
+        selected: 0x1E1A2E,
+        tab_active: 0x1C1C1C,
+        border: 0x242424,
+        border_strong: 0x3A3A3A,
+        divider: 0x1A1A1A,
+        divider_soft: 0x121212,
+        surface_raised: 0x0D0D0D,
+        fg: 0xEDEDED,
+        fg_2: 0xC8C8C8,
+        muted: 0x9C9C9C,
+        faint: 0x7C7C7C,
+        accent: 0xB69CFF,
+        accent_hover: 0xCAB6FF,
+        accent_fg: 0x150C2B,
+        q_best: 0x6FCDE3,
+        q_good: 0x5ACFA3,
+        q_interesting: 0xADD35A,
+        q_inaccuracy: 0xDEC15A,
+        q_mistake: 0xEC9955,
+        q_blunder: 0xEF716B,
+        good: 0x5ACFA3,
+        warn: 0xE8B04F,
+        arrow: 0xEC9955,
+        bar: 0x6E6E6E,
+        tour_bg: 0x000000,
+        tour_card: 0x000000,
+        tour_card_border: 0x242424,
+        tour_tile: 0x0A0A0A,
+        tour_tile_border: 0x1A1A1A,
+        engine_a: 0xB69CFF,
+        engine_b: 0x7FD0C4,
+        live_bg: 0x1E1A2E,
+        live_fg: 0xCAB6FF,
+        danger_bg: 0x260F0F,
+        danger_border: 0x5C2424,
+        danger_fg: 0xFF9B9B,
+        chip_a_bg: 0x1E1A2E,
+        chip_a_fg: 0xCAB6FF,
+        chip_b_bg: 0x10241F,
+        chip_b_fg: 0x9FE0D6,
+        chip_draw_bg: 0x1A1A1A,
+        chip_draw_fg: 0x9C9C9C,
         ..SLATE
     },
 ];
