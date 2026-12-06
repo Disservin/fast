@@ -1,5 +1,6 @@
 //! Measures PGN import speed on generated random legal games.
-//! Run with `cargo run --release -p db --example import_bench [GAMES]`.
+//! Run with `cargo run --release -p db --example import_bench [GAMES]`. Set SCRATCH=1
+//! to import the way a new collection is built, without the write-ahead log.
 use chess_core::shakmaty::san::San;
 use chess_core::{Chess, Position};
 use db::{ImportControl, ImportOptions, import_games};
@@ -50,10 +51,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&dir)?;
     let path = dir.join("bench.sqlite");
     let start = Instant::now();
+    let scratch_file = std::env::var_os("SCRATCH").is_some();
     let summary = import_games(
         &path,
         pgn.as_bytes(),
-        &ImportOptions::default(),
+        &ImportOptions {
+            scratch_file,
+            ..Default::default()
+        },
         &ImportControl::default(),
         |_| {},
     )?;
@@ -63,6 +68,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         summary.games,
         pgn.len() as f64 / 1e6,
         summary.games as f64 / seconds
+    );
+    let size = std::fs::metadata(&path)?.len();
+    let io = std::fs::read_to_string("/proc/self/io").unwrap_or_default();
+    let written = io
+        .lines()
+        .find_map(|line| line.strip_prefix("wchar: "))
+        .unwrap_or("?");
+    println!(
+        "database {:.1} MB, bytes written {written}",
+        size as f64 / 1e6
     );
     std::fs::remove_dir_all(&dir)?;
     Ok(())

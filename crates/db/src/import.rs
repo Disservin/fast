@@ -17,7 +17,7 @@ use chess_core::{Chess, Position, position_hash};
 use pgn_reader::{Nag, RawComment, RawTag, Reader, SanPlus, Skip, Visitor};
 use rusqlite::{Transaction, params};
 
-use crate::{Database, Result, queries::TimeClass};
+use crate::{Database, DbError, Result, queries::TimeClass};
 
 const BATCH_GAMES: u64 = 10_000;
 
@@ -67,6 +67,9 @@ pub struct ImportOptions {
     pub skip_known_urls: bool,
     /// Build and maintain the optional exact pawn/material index.
     pub build_structure_index: bool,
+    /// The target is a new file nobody else has open, deleted if the import fails, so
+    /// pages are written once without a crash-safe log.
+    pub scratch_file: bool,
 }
 
 impl Default for ImportOptions {
@@ -76,6 +79,7 @@ impl Default for ImportOptions {
             keep_annotations: true,
             skip_known_urls: false,
             build_structure_index: false,
+            scratch_file: false,
         }
     }
 }
@@ -603,6 +607,71 @@ fn guess_source(site: &str) -> &'static str {
     }
 }
 
+/// Games read from the file, numbered from 1 in file order (`None` for one that could
+/// not be read), and how many bytes of the file had been read after them.
+struct Batch {
+    games: Vec<(u64, Option<Game>)>,
+    bytes: u64,
+}
+
+/// Stores each batch in its own transaction and reports progress after it. Returns the
+/// totals and the file numbers of games that lost a variation.
+fn write_batches(
+    database: &mut Database,
+    batches: std::sync::mpsc::Receiver<Batch>,
+    options: &ImportOptions,
+    indexed: bool,
+    progress_tx: std::sync::mpsc::Sender<ImportProgress>,
+) -> Result<(ImportProgress, Vec<u64>)> {
+    let mut progress = ImportProgress::default();
+    let mut games_with_dropped = Vec::new();
+    let mut positions = Vec::new();
+    for batch in batches {
+        let tx = database.conn.transaction()?;
+        for (read, game) in batch.games {
+            if let Some(game) = &game
+                && let Some(start) = game.tags.start_ms()
+            {
+                progress.latest_game_ms = Some(
+                    progress
+                        .latest_game_ms
+                        .map_or(start, |latest| latest.max(start)),
+                );
+            }
+            match game {
+                Some(game) if options.skip_known_urls && url_known(&tx, game.tags.url())? => {
+                    progress.duplicates += 1;
+                }
+                Some(game) => {
+                    insert_game(&tx, &game, &options.source, &mut positions)?;
+                    if indexed {
+                        crate::structure::index_game(
+                            &tx,
+                            tx.last_insert_rowid(),
+                            &game.start_fen,
+                            &game.sans.join(" "),
+                            game.is_chess960(),
+                            &ImportControl::default(),
+                        )?;
+                    }
+                    progress.games += 1;
+                    progress.annotated += u64::from(game.annotated.is_some());
+                    if game.variations_dropped > 0 {
+                        progress.variations_dropped += game.variations_dropped;
+                        games_with_dropped.push(read);
+                    }
+                }
+                None => progress.skipped += 1,
+            }
+        }
+        flush_positions(&tx, &mut positions)?;
+        tx.commit()?;
+        progress.bytes = batch.bytes;
+        let _ = progress_tx.send(progress);
+    }
+    Ok((progress, games_with_dropped))
+}
+
 /// Imports every readable game from `reader` in file order, so ascending ids follow
 /// the file. Invalid games are skipped and counted. Only mainline moves are indexed
 /// for position search and the opening tree.
@@ -620,6 +689,11 @@ pub fn import_games(
     database
         .conn
         .execute_batch("PRAGMA cache_size = -262144; PRAGMA temp_store = MEMORY; PRAGMA wal_autocheckpoint = 65536;")?;
+    if options.scratch_file {
+        database
+            .conn
+            .execute_batch("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;")?;
+    }
     let mut indexed = database.has_structure_index()?;
     if options.build_structure_index && !indexed {
         indexed = database.build_structure_index(control, |_, _| {})?;
@@ -633,75 +707,64 @@ pub fn import_games(
     let mut visitor = ImportVisitor {
         keep_annotations: options.keep_annotations,
     };
-    let mut progress = ImportProgress::default();
-    let mut games_with_dropped = Vec::new();
-    let mut read = 0u64;
-    let mut cancelled = false;
-    let mut positions = Vec::new();
-    'outer: loop {
-        let tx = database.conn.transaction()?;
-        let mut in_batch = 0;
-        while in_batch < BATCH_GAMES {
+    // Reading and replaying moves runs here while a second thread writes the previous
+    // batch, so parsing and SQLite work overlap.
+    let (batch_tx, batch_rx) = std::sync::mpsc::sync_channel::<Batch>(2);
+    let (progress_tx, progress_rx) = std::sync::mpsc::channel::<ImportProgress>();
+    let (written, read_result) = std::thread::scope(|scope| {
+        let writer = scope.spawn(move || {
+            write_batches(&mut database, batch_rx, options, indexed, progress_tx)
+                .map(|written| (written, database))
+        });
+        let mut games = Vec::with_capacity(BATCH_GAMES as usize);
+        let mut read = 0u64;
+        let read_result = loop {
             if control.is_cancelled() {
-                flush_positions(&tx, &mut positions)?;
-                tx.commit()?;
-                cancelled = true;
-                break 'outer;
+                break Ok(true);
             }
-            let Some(game) = pgn.read_game(&mut visitor)? else {
-                flush_positions(&tx, &mut positions)?;
-                tx.commit()?;
-                break 'outer;
+            let game = match pgn.read_game(&mut visitor) {
+                Ok(Some(game)) => game,
+                Ok(None) => break Ok(false),
+                Err(err) => break Err(DbError::from(err)),
             };
             read += 1;
-            if let Some(game) = &game
-                && let Some(start) = game.tags.start_ms()
-            {
-                progress.latest_game_ms = Some(
-                    progress
-                        .latest_game_ms
-                        .map_or(start, |latest| latest.max(start)),
-                );
-            }
-            match game {
-                Some(game) if options.skip_known_urls && url_known(&tx, game.tags.url())? => {
-                    progress.duplicates += 1;
+            games.push((read, game));
+            if games.len() as u64 == BATCH_GAMES {
+                let batch = Batch {
+                    games: std::mem::take(&mut games),
+                    bytes: bytes_read.get(),
+                };
+                if batch_tx.send(batch).is_err() {
+                    // The writer stopped with an error, which `join` reports.
+                    break Ok(false);
                 }
-                Some(game) => {
-                    insert_game(&tx, &game, &options.source, &mut positions)?;
-                    if indexed {
-                        // Finish this game atomically; cancellation is checked before the next game.
-                        crate::structure::index_game(
-                            &tx,
-                            tx.last_insert_rowid(),
-                            &game.start_fen,
-                            &game.sans.join(" "),
-                            game.is_chess960(),
-                            &ImportControl::default(),
-                        )?;
-                    }
-                    progress.games += 1;
-                    progress.annotated += u64::from(game.annotated.is_some());
-                    if game.variations_dropped > 0 {
-                        progress.variations_dropped += game.variations_dropped;
-                        games_with_dropped.push(read);
-                    }
-                    in_batch += 1;
+                while let Ok(progress) = progress_rx.try_recv() {
+                    on_progress(progress);
                 }
-                None => progress.skipped += 1,
             }
+        };
+        // Games read before a cancel or an unreadable file are still stored.
+        if !games.is_empty() {
+            let _ = batch_tx.send(Batch {
+                games,
+                bytes: bytes_read.get(),
+            });
         }
-        flush_positions(&tx, &mut positions)?;
-        tx.commit()?;
-        progress.bytes = bytes_read.get();
-        on_progress(progress);
-    }
+        drop(batch_tx);
+        let written = writer.join().expect("import writer panicked");
+        (written, read_result)
+    });
+    let ((mut progress, games_with_dropped), database) = written?;
+    let cancelled = read_result?;
     progress.bytes = bytes_read.get();
     // Checkpoints were held back during the import; fold the log into the file now so
     // it does not stay large while other connections keep it open.
     let _ = database
         .conn
         .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+    for progress in progress_rx.try_iter() {
+        on_progress(progress);
+    }
     on_progress(progress);
     Ok(ImportSummary {
         games: progress.games,

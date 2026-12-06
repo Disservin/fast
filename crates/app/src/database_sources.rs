@@ -247,7 +247,19 @@ pub fn install(
     if filename.to_ascii_lowercase().ends_with(".sqlite") {
         copy_local_database(&file, staged.path())?;
     } else {
-        import_path(&file, &filename, staged.path(), options, control, &progress)?;
+        // The staged file is new and deleted on failure, so it needs no crash-safe log.
+        let options = ImportOptions {
+            scratch_file: true,
+            ..options.clone()
+        };
+        import_path(
+            &file,
+            &filename,
+            staged.path(),
+            &options,
+            control,
+            &progress,
+        )?;
     }
     {
         let mut database = Database::open(staged.path())?;

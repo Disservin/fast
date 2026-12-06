@@ -287,7 +287,8 @@ read-only snapshots of Fast SQLite files. Web installation fetches an explicit H
 or a file from `public_databases.rs`, which reads the download listings of TWIC, Lichess
 Elite, Lichess broadcasts, PGN Mentor, TCEC and CCRL 40/15 only after the user picks one
 of them in Add database › Web. Streaming downloads and imports
-report progress and accept cancellation; only a complete checkpointed temporary
+report progress (with a fraction of the download, or of the file read) and accept
+cancellation; only a complete checkpointed temporary
 database is published to the database directory. Normal use stays offline until an
 installation is requested. `AppModel::remove_database` serves both Settings and the
 management dialog, preserving removed files in the recoverable `removed` folder.
@@ -333,7 +334,12 @@ The UI thread never blocks on engines or databases.
 - **Search cancellation:** the supervisor sends `stop`, discards output until the old `bestmove`,
   then starts the newest request. Stale lines cannot overwrite a new position's analysis.
 - **Databases:** queries run in `cx.background_spawn` with a new connection per task. Dropping the
-  task cancels a stale query's delivery. Imports commit every 2,000 games so readers keep working.
+  task cancels a stale query's delivery. Import parses and replays games on its background
+  thread while a scoped writer thread stores the previous batch; each batch of 10,000 games is
+  one transaction, so readers keep working. A batch's `positions` rows are inserted sorted by
+  hash, the import connection uses a 256 MB page cache and holds WAL checkpoints back until the
+  end. A staged collection (`scratch_file`) is written without a journal, since a failed
+  install deletes it.
   Import writes each game's full movetext (comments, NAGs and legal variations) to
   `games.annotated` while parsing, using a position stack per open variation; plain games keep
   it NULL. Only mainline moves go into `moves` and the `positions` index. A variation with an
