@@ -405,6 +405,9 @@ impl AnalyseScreen {
                             .nodes
                             .map(|nodes| (Some("common.nodes"), engine::format_nodes(nodes))),
                     );
+                    parts.extend(stats.tbhits.filter(|hits| *hits > 0).map(|hits| {
+                        (Some("analyse.engines_panel.tb"), engine::format_nodes(hits))
+                    }));
                     parts.extend(stats.nps.map(|nps| {
                         (
                             Some("analyse.engines_panel.speed"),
@@ -421,9 +424,6 @@ impl AnalyseScreen {
                             .hashfull
                             .map(|full| (Some("Hash"), format!("{:.0}%", f64::from(full) / 10.))),
                     );
-                    parts.extend(stats.tbhits.filter(|hits| *hits > 0).map(|hits| {
-                        (Some("analyse.engines_panel.tb"), engine::format_nodes(hits))
-                    }));
                     parts
                 },
             )

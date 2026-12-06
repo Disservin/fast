@@ -7,7 +7,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 - Analyse: each engine starts with a tinted row under a full rule, the best engine line is marked, an opened line's actions sit under the engine's lines, Online and Log are one joined control, and quick tags are dashed chips with an accent plus.
 - Analyse: Engines, Explorer and Position note are rounded cards with matching headers and larger buttons. Engine rows show labelled figures and a running count, Explorer has a clearer source switch and drop-down, and the note box is taller and can be resized.
 - Analyse: the Threads stepper in the engine settings works again.
-- Analyse: each engine row shows its tablebase hits next to hash when it reports any.
+- Analyse: each engine row shows its tablebase hits after nodes when it reports any.
 - Analyse: the board image notification shows the saved path in a bordered inset and opens its folder when clicked.
 - Train: finding leaks and book gaps is hundreds of times faster on large game collections and repertoires.
 - Analyse: drag any panel, including the moves and the game review, left of the board, under it or beside it. The board can be made wider, and narrow windows stack the panels under it.
