@@ -2,7 +2,7 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
-## Dev
+## 0.2.1
 
 - Menus: the Go, Edit and Engine menus are fully translated.
 - Settings: the OLED theme is now called Pure black.
