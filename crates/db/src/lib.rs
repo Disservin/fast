@@ -4,6 +4,7 @@ mod edit;
 mod import;
 mod management;
 mod notes;
+mod order;
 mod positions;
 mod queries;
 mod structure;
@@ -112,11 +113,13 @@ CREATE TABLE IF NOT EXISTS review_summaries (
 "#;
 
 /// Columns added after the first schema, with their types, so older files gain them on open.
-const ADDED_COLUMNS: [(&str, &str, &str); 5] = [
+const ADDED_COLUMNS: [(&str, &str, &str); 6] = [
     ("games", "chess960", "INTEGER NOT NULL DEFAULT 0"),
     ("games", "start_fen", "TEXT NOT NULL DEFAULT ''"),
     ("games", "annotated", "TEXT"),
     ("games", "site", "TEXT NOT NULL DEFAULT ''"),
+    // The user's own place for a game dragged in file order; `NULL` keeps its id's place.
+    ("games", "ord", "REAL"),
     ("review_positions", "mate_distance", "INTEGER"),
 ];
 

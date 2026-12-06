@@ -186,10 +186,14 @@ impl Sort {
     /// The ORDER BY clause. With `filtered`, the sort column is written as `+column`
     /// so SQLite scans the table and sorts the matches, which is several times faster
     /// than walking the sort index and fetching every row to test it.
-    fn order_by(self, filtered: bool) -> String {
+    /// With `custom`, file order follows the user's dragged order.
+    fn order_by(self, filtered: bool, custom: bool) -> String {
         let direction = if self.descending { "DESC" } else { "ASC" };
         let plus = if filtered { "+" } else { "" };
         match self.key {
+            SortKey::FileOrder if custom => {
+                format!("{} {direction}, id {direction}", crate::order::ORDER_KEY)
+            }
             SortKey::FileOrder => format!("id {direction}"),
             key => format!("{plus}{} {direction}, id {direction}", key.sql()),
         }
@@ -613,7 +617,9 @@ impl Database {
     pub fn filtered_ids(&self, filter: &Filter) -> Result<Vec<i64>> {
         self.check_position_search(filter)?;
         let (clause, values) = filter.sql();
-        let order = filter.sort.order_by(!clause.is_empty());
+        let order = filter
+            .sort
+            .order_by(!clause.is_empty(), self.has_custom_order()?);
         let mut statement = self
             .conn
             .prepare(&format!("SELECT id FROM games{clause} ORDER BY {order}"))?;

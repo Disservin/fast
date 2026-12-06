@@ -2,6 +2,27 @@
 
 use super::*;
 
+/// A game row being dragged to a new place in file order.
+#[derive(Clone)]
+pub(super) struct DraggedGame {
+    id: i64,
+    label: SharedString,
+}
+
+impl Render for DraggedGame {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px(px(12.))
+            .py(px(6.))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(rgb(T.accent))
+            .bg(rgb(T.selected))
+            .text_as(13., T.fg)
+            .child(self.label.clone())
+    }
+}
+
 impl DatabaseScreen {
     /// Separates game searching from less frequent review, export and collection actions.
     pub(super) fn render_main_header(
@@ -368,6 +389,21 @@ impl DatabaseScreen {
                     }
                 }),
             )
+            .when(self.sort.key == SortKey::FileOrder, |row| {
+                let label: SharedString = self
+                    .rows
+                    .get(&id)
+                    .map(|game| format!("{} – {}", game.white, game.black))
+                    .unwrap_or_default()
+                    .into();
+                row.on_drag(DraggedGame { id, label }, |drag, _, _, cx| {
+                    cx.new(|_| drag.clone())
+                })
+                .drag_over::<DraggedGame>(|style, _, _, _| style.bg(rgb(T.hover_strong)))
+                .on_drop(cx.listener(move |screen, drag: &DraggedGame, _, cx| {
+                    screen.move_game(drag.id, index, cx);
+                }))
+            })
             .context_menu({
                 let shown = self.ids.len();
                 move |menu, _, _| {

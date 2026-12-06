@@ -246,6 +246,39 @@ impl DatabaseScreen {
         .detach();
     }
 
+    /// Moves a game dragged in file order to the row it was dropped on, and saves the
+    /// new order in the database.
+    pub(super) fn move_game(&mut self, id: i64, target_index: usize, cx: &mut Context<Self>) {
+        let (Some(source), Some(&target), Some(path)) = (
+            self.ids.iter().position(|&game| game == id),
+            self.ids.get(target_index),
+            self.selected_db.clone(),
+        ) else {
+            return;
+        };
+        if target == id {
+            return;
+        }
+        // Dropping below its place puts the game after the target, as the list shows it.
+        let after = (source < target_index) != self.sort.descending;
+        let game = self.ids.remove(source);
+        self.ids.insert(target_index, game);
+        cx.notify();
+        let task =
+            cx.background_spawn(async move { Database::open(&path)?.move_game(id, target, after) });
+        let model = self.model.clone();
+        cx.spawn(async move |_, cx| {
+            let result = task.await;
+            model.update(cx, |model, cx| {
+                if let Err(err) = result {
+                    model.toast(format!("Could not move the game: {err}"), cx);
+                }
+                model.refresh_databases(cx);
+            });
+        })
+        .detach();
+    }
+
     /// Keeps the searchable picker aligned with collections added, renamed or selected elsewhere.
     pub(super) fn sync_collection_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let entries = self.model.read(cx).databases.clone();

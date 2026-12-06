@@ -386,7 +386,10 @@ The UI thread never blocks on engines or databases.
 - **Games table:** ids for the filter are loaded once and rows are paged on demand as
   `uniform_list` reveals them, so memory and render cost follow the viewport, not the row count.
   `Filter::sort` picks a fixed SQL expression per `SortKey` and always ends with `id` in the same
-  direction; ascending `id` is file order. The sort is saved per database in
+  direction; ascending `id` is file order. Dragging a row in file order (`db::order`) gives the
+  game a REAL `ord` key between its neighbours and sets the `custom_order` meta flag; from then
+  file order sorts by `COALESCE(ord, id)` through an expression index, and databases without the
+  flag keep the plain `id` order. The sort is saved per database in
   `config.database_sorts`. With any filter set the sort column is written `+column`, so SQLite
   scans the table and sorts the matches instead of walking the sort index row by row (0.27 s
   against up to 5 s on a million games). Filters run 200 ms after the last change; while a
