@@ -56,12 +56,12 @@ impl AnalyseScreen {
                     .child(self.render_line_captions())
                     .child(self.render_engine_lines(config.id, cx))
             });
-            // Each engine starts with a full rule, drawn over the last row divider of the
-            // engine before it, and a tinted row with its name and figures.
+            // Each engine starts after a gap with a full rule and a tinted row with its
+            // name and figures.
             body = body.child(
                 v_flex()
                     .when(index > 0, |section| {
-                        section.mt(px(-1.)).border_t_as(T.border)
+                        section.mt(px(8.)).border_t_as(T.border)
                     })
                     .child(heading)
                     .children(lines),
