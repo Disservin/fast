@@ -407,6 +407,8 @@ reject duplicate submission. Failed or revealed attempts schedule Again; hints c
 
 The visible repertoire remains a tree. Reply lookup, card propagation, unique coverage,
 drills, gaps and leak grouping compare full legal-en-passant FEN identity without clocks.
+Leak and gap scans build a `RepertoireIndex` (position to prepared moves) once, then play
+each game forward a single time and look each ply up, rather than walking the whole tree per ply.
 Legacy path cards are retained in `legacy_cards` when merging schedules. Any-reply practice
 accepts prepared alternatives; every-reply practice asks for the queued answer explicitly.
 

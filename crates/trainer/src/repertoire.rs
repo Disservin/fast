@@ -181,7 +181,8 @@ impl Repertoire {
         Some(identity(&pos))
     }
 
-    fn entries(&self) -> Vec<(String, Vec<String>, &RepNode)> {
+    /// Every move in the tree with the position it is played from and its path.
+    pub(crate) fn entries(&self) -> Vec<(String, Vec<String>, &RepNode)> {
         fn walk<'a>(
             nodes: &'a [RepNode],
             pos: &Chess,
@@ -583,7 +584,7 @@ impl Repertoire {
     }
 }
 
-fn identity(pos: &Chess) -> String {
+pub(crate) fn identity(pos: &Chess) -> String {
     chess_core::shakmaty::fen::Fen::from_position(pos, chess_core::shakmaty::EnPassantMode::Legal)
         .to_string()
         .split_whitespace()
@@ -594,7 +595,7 @@ fn identity(pos: &Chess) -> String {
 
 const MAX_ROW_PLIES: usize = 6;
 
-fn clean(san: &str) -> &str {
+pub(crate) fn clean(san: &str) -> &str {
     san.trim_end_matches(['+', '#', '!', '?'])
 }
 
