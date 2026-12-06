@@ -4,8 +4,8 @@ use super::*;
 
 impl AnalyseScreen {
     /// Shows the selected row's line without repeating its table figures, and with
-    /// `with_actions` the buttons for it under it. Inside an engine's box the buttons go
-    /// along the bottom of the box instead.
+    /// `with_actions` the buttons for it under it. Under an engine's row the buttons go
+    /// along the bottom of its lines instead.
     pub(super) fn render_line_preview(
         &mut self,
         with_actions: bool,

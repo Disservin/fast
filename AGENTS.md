@@ -66,7 +66,7 @@ decoration is kept to a minimum.
   | `border_strong` | Button and input outlines |
   | `divider` | Row separators, inner rules, empty progress tracks |
   | `divider_soft` | Rules between sub-sections inside a panel, fainter than row separators |
-  | `surface_raised` | A box set inside a panel, such as an engine's lines or the note field |
+  | `surface_raised` | A box set inside a panel, such as the note field |
   | `fg` | Primary text |
   | `fg_2` | Secondary text, values in dense tables, side variations |
   | `muted` | Labels, metadata, section labels |

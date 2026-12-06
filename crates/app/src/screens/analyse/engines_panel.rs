@@ -15,8 +15,6 @@ const COL_CLOUD: f32 = 44.;
 const COL_ADD: f32 = 28.;
 /// Height of one engine line.
 const LINE_H: f32 = 32.;
-/// Space at the sides of the box that holds an engine's lines.
-const LINE_PAD: f32 = 10.;
 
 impl AnalyseScreen {
     /// Shows the engine controls, search settings, engine lines and online results.
@@ -52,16 +50,9 @@ impl AnalyseScreen {
         }
         for (index, config) in engines.iter().enumerate() {
             let heading = self.render_engine_heading(config, index, limit, cx);
-            // A running engine's lines sit in their own box under its row, with the
-            // column captions on top.
+            // A running engine's lines follow its row, with the column captions on top.
             let lines = (config.use_analysis && running.contains(&config.id)).then(|| {
                 v_flex()
-                    .mx(px(16.))
-                    .mb(px(10.))
-                    .rounded(px(6.))
-                    .bg(rgb(T.surface_raised))
-                    .border_as(T.border)
-                    .overflow_hidden()
                     .child(self.render_line_captions())
                     .child(self.render_engine_lines(config.id, cx))
             });
@@ -351,7 +342,7 @@ impl AnalyseScreen {
         };
         h_flex()
             .h(px(24.))
-            .px(px(LINE_PAD))
+            .px(px(16.))
             .gap(px(8.))
             .bg(rgb(T.surface_2))
             .border_b_as(T.divider)
@@ -587,7 +578,7 @@ impl AnalyseScreen {
             let row = || {
                 div()
                     .h(px(LINE_H))
-                    .px(px(LINE_PAD))
+                    .px(px(16.))
                     .flex()
                     .items_center()
                     .border_b_as(T.divider)
@@ -659,7 +650,7 @@ impl AnalyseScreen {
                     .group(group.clone())
                     .relative()
                     .h(px(LINE_H))
-                    .px(px(LINE_PAD))
+                    .px(px(16.))
                     .gap(px(8.))
                     .border_b_as(T.divider)
                     .cursor_pointer()
@@ -801,7 +792,7 @@ impl AnalyseScreen {
             lines = lines.child(
                 div()
                     .h(px(LINE_H))
-                    .px(px(LINE_PAD))
+                    .px(px(16.))
                     .flex()
                     .items_center()
                     .border_b_as(T.divider)
@@ -813,11 +804,11 @@ impl AnalyseScreen {
                     })),
             );
         }
-        // The previewed line's actions run along the bottom of the box.
+        // The previewed line's actions run along the bottom of the engine's lines.
         if previewed {
             lines = lines.child(
                 div()
-                    .px(px(LINE_PAD))
+                    .px(px(16.))
                     .py(px(8.))
                     .border_t_as(T.divider_soft)
                     .child(self.render_preview_actions(cx)),
