@@ -1974,6 +1974,12 @@
   "repository": "https://github.com/rust-lang/compiler-builtins"
  },
  {
+  "name": "libmimalloc-sys",
+  "version": "0.1.49",
+  "license": "MIT",
+  "repository": "https://github.com/purpleprotocol/mimalloc_rust/tree/master/libmimalloc-sys"
+ },
+ {
   "name": "libredox",
   "version": "0.1.25",
   "license": "MIT",
@@ -2140,6 +2146,12 @@
   "version": "0.9.1",
   "license": "MIT",
   "repository": "https://github.com/Gilnaa/memoffset"
+ },
+ {
+  "name": "mimalloc",
+  "version": "0.1.52",
+  "license": "MIT",
+  "repository": "https://github.com/purpleprotocol/mimalloc_rust"
  },
  {
   "name": "mime",

@@ -10,6 +10,7 @@ name = "fast"
 path = "src/main.rs"
 
 [dependencies]
+mimalloc.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 gpui-component.workspace = true

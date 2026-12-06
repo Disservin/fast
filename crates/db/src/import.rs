@@ -525,24 +525,82 @@ struct PositionRow {
 /// neighbouring rows share pages and the import runs several times faster.
 fn flush_positions(tx: &Transaction<'_>, positions: &mut Vec<PositionRow>) -> Result<()> {
     positions.sort_unstable_by_key(|row| (row.hash, row.game_id, row.ply));
-    let mut insert = tx.prepare_cached(
-        "INSERT OR IGNORE INTO positions (hash, game_id, ply, next_san) VALUES (?1, ?2, ?3, ?4)",
-    )?;
-    for row in positions.drain(..) {
-        insert.execute(params![row.hash, row.game_id, row.ply, row.next_san])?;
+    let (chunks, rest) = positions.as_chunks::<POSITION_ROWS_PER_INSERT>();
+    let mut insert = tx.prepare_cached(&insert_positions_sql(POSITION_ROWS_PER_INSERT))?;
+    for chunk in chunks {
+        bind_positions(&mut insert, chunk)?;
+        insert.raw_execute()?;
+    }
+    if !rest.is_empty() {
+        let mut insert = tx.prepare(&insert_positions_sql(rest.len()))?;
+        bind_positions(&mut insert, rest)?;
+        insert.raw_execute()?;
+    }
+    positions.clear();
+    Ok(())
+}
+
+/// Position rows written by one statement: one statement step per row costs more than
+/// the row itself.
+const POSITION_ROWS_PER_INSERT: usize = 64;
+
+/// An insert of `rows` position rows.
+fn insert_positions_sql(rows: usize) -> String {
+    let mut sql =
+        String::from("INSERT OR IGNORE INTO positions (hash, game_id, ply, next_san) VALUES ");
+    for row in 0..rows {
+        if row > 0 {
+            sql.push(',');
+        }
+        sql.push_str("(?,?,?,?)");
+    }
+    sql
+}
+
+/// Binds `rows` to an insert from `insert_positions_sql`.
+fn bind_positions(insert: &mut rusqlite::Statement<'_>, rows: &[PositionRow]) -> Result<()> {
+    for (index, row) in rows.iter().enumerate() {
+        let at = index * 4;
+        insert.raw_bind_parameter(at + 1, row.hash)?;
+        insert.raw_bind_parameter(at + 2, row.game_id)?;
+        insert.raw_bind_parameter(at + 3, row.ply)?;
+        insert.raw_bind_parameter(at + 4, row.next_san.as_deref())?;
     }
     Ok(())
 }
 
-/// Stores a game and queues its positions in `positions` for `flush_positions`.
+/// A game with the columns derived from it already worked out, so the reading thread
+/// does that work and the thread writing to SQLite does not.
+struct PreparedGame {
+    game: Game,
+    eco: String,
+    moves: String,
+    time_class: &'static str,
+    chess960: bool,
+}
+
+impl PreparedGame {
+    fn new(game: Game) -> Self {
+        Self {
+            eco: game_eco(&game),
+            moves: game.sans.join(" "),
+            time_class: TimeClass::from_time_control(&game.tags.time_control).as_str(),
+            chess960: game.is_chess960(),
+            game,
+        }
+    }
+}
+
+/// Stores a game and queues its positions in `positions` for `flush_positions`. The
+/// game's moves are moved into the queued rows.
 fn insert_game(
     tx: &Transaction<'_>,
-    game: &Game,
+    prepared: &mut PreparedGame,
     source: &str,
     positions: &mut Vec<PositionRow>,
 ) -> Result<()> {
+    let game = &mut prepared.game;
     let tags = &game.tags;
-    let eco = game_eco(game);
     let mut insert_game = tx.prepare_cached(
         "INSERT INTO games (white, black, white_elo, black_elo, result, date, eco, event, round,
             start_fen, source, time_class, plies, moves, annotated, site, chess960)
@@ -564,25 +622,26 @@ fn insert_game(
             tags.result.as_str()
         },
         tags.date,
-        eco,
+        prepared.eco,
         tags.event,
         tags.round,
         game.start_fen,
         source,
-        TimeClass::from_time_control(&tags.time_control).as_str(),
+        prepared.time_class,
         game.sans.len() as i64,
-        game.sans.join(" "),
+        prepared.moves,
         game.annotated,
         tags.url(),
-        game.is_chess960(),
+        prepared.chess960,
     ])?;
     let game_id = tx.last_insert_rowid();
+    let mut sans = std::mem::take(&mut game.sans).into_iter();
     for (ply, hash) in game.hashes.iter().enumerate() {
         positions.push(PositionRow {
             hash: *hash as i64,
             game_id,
             ply: ply as u32,
-            next_san: game.sans.get(ply).cloned(),
+            next_san: sans.next(),
         });
     }
     Ok(())
@@ -610,7 +669,7 @@ fn guess_source(site: &str) -> &'static str {
 /// Games read from the file, numbered from 1 in file order (`None` for one that could
 /// not be read), and how many bytes of the file had been read after them.
 struct Batch {
-    games: Vec<(u64, Option<Game>)>,
+    games: Vec<(u64, Option<PreparedGame>)>,
     bytes: u64,
 }
 
@@ -630,7 +689,7 @@ fn write_batches(
         let tx = database.conn.transaction()?;
         for (read, game) in batch.games {
             if let Some(game) = &game
-                && let Some(start) = game.tags.start_ms()
+                && let Some(start) = game.game.tags.start_ms()
             {
                 progress.latest_game_ms = Some(
                     progress
@@ -639,18 +698,19 @@ fn write_batches(
                 );
             }
             match game {
-                Some(game) if options.skip_known_urls && url_known(&tx, game.tags.url())? => {
+                Some(game) if options.skip_known_urls && url_known(&tx, game.game.tags.url())? => {
                     progress.duplicates += 1;
                 }
-                Some(game) => {
-                    insert_game(&tx, &game, &options.source, &mut positions)?;
+                Some(mut prepared) => {
+                    insert_game(&tx, &mut prepared, &options.source, &mut positions)?;
+                    let game = &prepared.game;
                     if indexed {
                         crate::structure::index_game(
                             &tx,
                             tx.last_insert_rowid(),
                             &game.start_fen,
-                            &game.sans.join(" "),
-                            game.is_chess960(),
+                            &prepared.moves,
+                            prepared.chess960,
                             &ImportControl::default(),
                         )?;
                     }
@@ -728,7 +788,7 @@ pub fn import_games(
                 Err(err) => break Err(DbError::from(err)),
             };
             read += 1;
-            games.push((read, game));
+            games.push((read, game.map(PreparedGame::new)));
             if games.len() as u64 == BATCH_GAMES {
                 let batch = Batch {
                     games: std::mem::take(&mut games),

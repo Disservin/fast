@@ -336,10 +336,12 @@ The UI thread never blocks on engines or databases.
 - **Databases:** queries run in `cx.background_spawn` with a new connection per task. Dropping the
   task cancels a stale query's delivery. Import parses and replays games on its background
   thread while a scoped writer thread stores the previous batch; each batch of 10,000 games is
-  one transaction, so readers keep working. A batch's `positions` rows are inserted sorted by
-  hash, the import connection uses a 256 MB page cache and holds WAL checkpoints back until the
+  one transaction, so readers keep working. The reading thread also works out each game's
+  movetext, ECO and time class, so the writer, the bottleneck, only runs SQLite. A batch's
+  `positions` rows are inserted sorted by hash, 64 rows per statement, the import connection uses a 256 MB page cache and holds WAL checkpoints back until the
   end. A staged collection (`scratch_file`) is written without a journal, since a failed
-  install deletes it.
+  install deletes it. The app uses mimalloc as its allocator, since the system allocators
+  slow down when one thread frees what another allocated.
   Import writes each game's full movetext (comments, NAGs and legal variations) to
   `games.annotated` while parsing, using a position stack per open variation; plain games keep
   it NULL. Only mainline moves go into `moves` and the `positions` index. A variation with an

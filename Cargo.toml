@@ -33,6 +33,7 @@ trainer = { path = "crates/trainer" }
 ui = { path = "crates/ui" }
 
 shakmaty = "0.30"
+mimalloc = "0.1.52"
 pgn-reader = "0.29"
 rusqlite = { version = "0.41", features = ["bundled", "backup"] }
 serde = { version = "1", features = ["derive"] }

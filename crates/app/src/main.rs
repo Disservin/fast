@@ -5,6 +5,11 @@
     windows_subsystem = "windows"
 )]
 
+/// mimalloc instead of the system allocator: PGN import allocates move text on one
+/// thread and frees it on another, which the system allocators handle slowly.
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 mod analysis_store;
 mod app_update;
 mod assets;

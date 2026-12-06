@@ -6,6 +6,9 @@ use chess_core::{Chess, Position};
 use db::{ImportControl, ImportOptions, import_games};
 use std::{fmt::Write as _, time::Instant};
 
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Writes `games` random games of up to 120 plies as PGN, the same every run.
 fn random_pgn(games: usize) -> String {
     let mut seed = 0x9E37_79B9_7F4A_7C15u64;
