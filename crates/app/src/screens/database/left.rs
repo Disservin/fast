@@ -250,17 +250,17 @@ impl DatabaseScreen {
             )
     }
 
-    /// Runs a cancellable index build on a worker, leaving queries on the complete old index.
-    pub(super) fn build_pattern_index(&mut self, cx: &mut Context<Self>) {
+    /// Runs a cancellable index build of `path` on a worker, leaving queries on the complete
+    /// old index. Only one build runs at a time; it keeps going when its dialog closes or
+    /// another database is chosen, with its progress in a bar above the table.
+    pub(super) fn build_pattern_index(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         if self.pattern_control.is_some() || self.importing.is_some() || self.downloading.is_some()
         {
             return;
         }
-        let Some(path) = self.selected_db.clone() else {
-            return;
-        };
         let control = ImportControl::default();
         self.pattern_control = Some(control.clone());
+        self.pattern_db = Some(path.clone());
         self.pattern_progress = (0, 0);
         let (send, receive) = smol::channel::unbounded();
         let worker = cx.background_spawn(async move {
@@ -278,6 +278,7 @@ impl DatabaseScreen {
             let result = worker.await;
             let _ = this.update(cx, |screen, cx| {
                 screen.pattern_control = None;
+                let built = screen.pattern_db.take();
                 match result {
                     Ok(true) => screen
                         .model
@@ -289,9 +290,96 @@ impl DatabaseScreen {
                         .model
                         .toast(format!("Could not build structure index: {err}"), cx),
                 }
-                screen.apply_filter(cx);
+                if built.is_some() && built == screen.selected_db {
+                    screen.apply_filter(cx);
+                }
+                cx.notify();
             });
         }));
+        cx.notify();
+    }
+
+    /// Whether a structure index build for `path` is running.
+    pub(super) fn indexing_structure_of(&self, path: &std::path::Path) -> bool {
+        self.pattern_control.is_some() && self.pattern_db.as_deref() == Some(path)
+    }
+
+    /// The running structure index build's progress and Cancel, kept above the table so the
+    /// build stays visible after the Manage dialog closes or another database is chosen.
+    pub(super) fn render_structure_index_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        self.pattern_control.as_ref()?;
+        let path = self.pattern_db.as_ref()?;
+        if self
+            .manager
+            .as_ref()
+            .is_some_and(|manager| &manager.path == path)
+        {
+            return None;
+        }
+        let name = self
+            .model
+            .read(cx)
+            .databases
+            .iter()
+            .find(|entry| &entry.path == path)
+            .map(|entry| entry.name.to_string())
+            .unwrap_or_default();
+        let title = ui::i18n::tf("database.left.building_structure_index_of", &[&name]);
+        let this = cx.entity();
+        Some(
+            panel()
+                .flex_none()
+                .overflow_hidden()
+                .child(
+                    h_flex()
+                        .gap(px(12.))
+                        .justify_between()
+                        .px(px(16.))
+                        .py(px(8.))
+                        .child(
+                            v_flex()
+                                .gap(px(4.))
+                                .min_w_0()
+                                .child(div().text_size(px(14.)).child(title))
+                                .child(mono(self.structure_index_counts()).text_as(12., T.fg_2)),
+                        )
+                        .child(
+                            btn("cancel-structure-index", "common.cancel")
+                                .compact()
+                                .on_click(this.listen(move |screen, _, cx| {
+                                    screen.cancel_structure_index(cx)
+                                })),
+                        ),
+                )
+                .child(self.structure_index_progress_bar("structure-index-bar"))
+                .into_any_element(),
+        )
+    }
+
+    /// "1,200 of 5,000 games" for the running structure index build.
+    pub(super) fn structure_index_counts(&self) -> String {
+        let (done, total) = self.pattern_progress;
+        ui::i18n::tf(
+            "database.import.games_of",
+            &[&format_count(done), &format_count(total)],
+        )
+    }
+
+    /// The running structure index build's 2px bar, without a fill level until the total is known.
+    pub(super) fn structure_index_progress_bar(&self, id: &'static str) -> AnyElement {
+        let (done, total) = self.pattern_progress;
+        if total == 0 {
+            ui::widgets::busy_bar(id).into_any_element()
+        } else {
+            ui::widgets::progress_bar(done as f32 / total as f32).into_any_element()
+        }
+    }
+
+    /// Asks the running structure index build to stop; the old index stays in use.
+    pub(super) fn cancel_structure_index(&mut self, cx: &mut Context<Self>) {
+        if let Some(control) = &self.pattern_control {
+            control.cancel();
+        }
         cx.notify();
     }
 
@@ -299,7 +387,6 @@ impl DatabaseScreen {
     pub(super) fn render_pattern_filter(&self, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
         let build = this.clone();
-        let cancel = this.clone();
         let valid = GameTree::from_fen(self.pattern_fen.read(cx).value().trim()).is_ok();
         let mut body = v_flex()
             .gap(px(8.))
@@ -345,37 +432,11 @@ impl DatabaseScreen {
                     .text_as(13., T.muted)
                     .child(ui::i18n::t("database.left.exact_matches_either_side_move")),
             );
-        if self.pattern_control.is_some() {
-            let (done, total) = self.pattern_progress;
-            body = body
-                .child(
-                    h_flex()
-                        .gap(px(8.))
-                        .child(mono(format!("{done} / {total}")))
-                        .child(
-                            btn("cancel-structure-index", "common.cancel")
-                                .compact()
-                                .on_click(cancel.listen(move |screen, _, cx| {
-                                    if let Some(control) = &screen.pattern_control {
-                                        control.cancel();
-                                    }
-                                    cx.notify();
-                                })),
-                        ),
-                )
-                .child(
-                    div().h(px(2.)).w_full().bg(rgb(T.divider)).child(
-                        div()
-                            .h_full()
-                            .w(gpui::relative(if total == 0 {
-                                0.
-                            } else {
-                                done as f32 / total as f32
-                            }))
-                            .bg(rgb(T.accent)),
-                    ),
-                );
-        } else if !self.pattern_indexed {
+        let indexing_here = self
+            .selected_db
+            .as_deref()
+            .is_some_and(|path| self.indexing_structure_of(path));
+        if !indexing_here && !self.pattern_indexed {
             body = body
                 .child(
                     div()
@@ -385,9 +446,12 @@ impl DatabaseScreen {
                 .child(
                     btn("build-structure-index", "database.build_structure_index")
                         .compact()
-                        .on_click(
-                            build.listen(move |screen, _, cx| screen.build_pattern_index(cx)),
-                        ),
+                        .disabled(self.pattern_control.is_some())
+                        .on_click(build.listen(move |screen, _, cx| {
+                            if let Some(path) = screen.selected_db.clone() {
+                                screen.build_pattern_index(path, cx);
+                            }
+                        })),
                 );
         }
         body.into_any_element()

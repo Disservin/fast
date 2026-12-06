@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
+- Database: a structure index build keeps its progress and Cancel above the table after Manage closes, and other databases can be managed meanwhile.
 - Database: copy or move games into another database or a new one from a game's menu or More actions, and merge a whole database into another from Manage.
 - Database: imported games are listed about twice as soon; their positions are indexed afterwards, with its own progress.
 - Database: a smaller position index makes imports faster again; existing databases are updated once in the background, with progress on the Database screen.

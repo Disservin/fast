@@ -282,6 +282,8 @@ pub struct DatabaseScreen {
     pattern_material: bool,
     pattern_indexed: bool,
     pattern_control: Option<ImportControl>,
+    /// The database whose structure index is being built, which may not be the one shown.
+    pattern_db: Option<PathBuf>,
     pattern_progress: (u64, u64),
     pattern_task: Option<Task<()>>,
     /// Whether the "More filters" section is unfolded.
@@ -527,6 +529,7 @@ impl DatabaseScreen {
             pattern_material: false,
             pattern_indexed: false,
             pattern_control: None,
+            pattern_db: None,
             pattern_progress: (0, 0),
             pattern_task: None,
             more_filters: false,
@@ -717,6 +720,7 @@ impl Render for DatabaseScreen {
         let preview = self.render_preview(window.scale_factor(), cx);
         let import_bar = self.render_import_bar(cx);
         let position_index_bar = self.render_position_index_bar(cx);
+        let structure_index_bar = self.render_structure_index_bar(cx);
         let download_bar = self.render_download_bar(cx);
         let review_dialog = self
             .review_settings_open
@@ -759,6 +763,7 @@ impl Render for DatabaseScreen {
                             .child(header)
                             .children(import_bar)
                             .children(position_index_bar)
+                            .children(structure_index_bar)
                             .children(download_bar)
                             .children(collection_bar)
                             .child(stats)

@@ -488,6 +488,7 @@ variations_had_illegal_moves_were = "{} variations had illegal moves and were le
 variations_left_out = "Variations left out"
 
 [database.left]
+building_structure_index_of = "Building structure index of {}"
 build_structure_index_search = "Build the structure index to search"
 delete_saved_search = "Delete saved search"
 enter_valid_reference_fen = "Enter a valid reference FEN"
@@ -521,7 +522,6 @@ explore_games = "Explore games"
 exported_games = "Exported {} games."
 https_download_url = "HTTPS download URL"
 import_pgn_pgn_gz_pgn = "Import PGN, PGN.gz, PGN.zst, ZIP or 7z, or copy a Fast SQLite database."
-indexing_games = "Indexing {} / {} games"
 local = "Local"
 local_file = "Local file"
 manage_database = "Manage database"

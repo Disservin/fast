@@ -488,6 +488,7 @@ variations_had_illegal_moves_were = "{} Varianten enthielten unzulässige Züge 
 variations_left_out = "Ausgelassene Varianten"
 
 [database.left]
+building_structure_index_of = "Strukturindex von {} wird erstellt"
 build_structure_index_search = "Zum Suchen den Strukturindex erstellen"
 delete_saved_search = "Gespeicherte Suche löschen"
 enter_valid_reference_fen = "Eine gültige Referenz-FEN eingeben"
@@ -521,7 +522,6 @@ explore_games = "Partien durchsuchen"
 exported_games = "{} Partien exportiert."
 https_download_url = "HTTPS-Download-URL"
 import_pgn_pgn_gz_pgn = "PGN, PGN.gz, PGN.zst, ZIP oder 7z importieren oder eine Fast-SQLite-Datenbank kopieren."
-indexing_games = "{} / {} Partien werden indexiert"
 local = "Lokal"
 local_file = "Lokale Datei"
 manage_database = "Datenbank verwalten"

@@ -4,7 +4,7 @@ use super::*;
 
 /// The collection details being edited independently of table filters.
 pub(super) struct Manager {
-    path: PathBuf,
+    pub(super) path: PathBuf,
     name: Entity<InputState>,
     description: Entity<InputState>,
     from: Entity<InputState>,
@@ -38,14 +38,24 @@ enum Action {
 }
 
 impl DatabaseScreen {
-    /// Prevents collection maintenance while another writer on this screen is running.
+    /// Prevents collection maintenance while another writer on this screen is running. A
+    /// structure index build only blocks changes to its own database (`manager_busy`).
     pub(super) fn collection_busy(&self) -> bool {
         self.importing.is_some()
             || self.downloading.is_some()
             || self.reviewing.is_some()
-            || self.pattern_control.is_some()
             || self.collection_control.is_some()
             || self.manager.as_ref().is_some_and(|manager| manager.busy)
+    }
+
+    /// Whether the open Manage dialog's actions must wait, including for a structure index
+    /// build of the managed database.
+    fn manager_busy(&self) -> bool {
+        self.collection_busy()
+            || self
+                .manager
+                .as_ref()
+                .is_some_and(|manager| self.indexing_structure_of(&manager.path))
     }
 
     /// Opens the add dialog without starting any network traffic.
@@ -253,7 +263,7 @@ impl DatabaseScreen {
 
     /// Applies details or a player merge, or previews the precise games a cleanup would delete.
     fn manage_collection(&mut self, action: Action, cx: &mut Context<Self>) {
-        if self.collection_busy() {
+        if self.manager_busy() {
             return;
         }
         let Some(manager) = &mut self.manager else {
@@ -522,7 +532,8 @@ impl DatabaseScreen {
     /// Renders details, full-collection figures and explicit maintenance actions.
     pub(super) fn render_manager(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let manager = self.manager.as_ref()?;
-        let busy = self.collection_busy();
+        let busy = self.manager_busy();
+        let indexing_here = self.indexing_structure_of(&manager.path);
         let this = cx.entity();
         let mut body = v_flex()
             .p(px(16.))
@@ -593,8 +604,13 @@ impl DatabaseScreen {
                             },
                         )
                         .compact()
-                        .disabled(busy)
-                        .on_click(this.listen(move |screen, _, cx| screen.build_pattern_index(cx)))
+                        .disabled(busy || self.pattern_control.is_some())
+                        .on_click(this.listen(move |screen, _, cx| {
+                            if let Some(manager) = &screen.manager {
+                                let path = manager.path.clone();
+                                screen.build_pattern_index(path, cx);
+                            }
+                        }))
                     }),
             );
         } else {
@@ -641,30 +657,25 @@ impl DatabaseScreen {
             .child(section_label("database.management.clean_up"))
             .child(div().text_as(13., T.muted).child(clean_hint))
             .child(h_flex().gap(px(8.)).children(clean));
-        if self.pattern_control.is_some() {
+        if indexing_here {
             let this = this.clone();
-            body = body.child(
-                btn(
-                    "cancel-managed-index",
-                    "database.management.cancel_indexing",
-                )
-                .compact()
-                .on_click(this.listen(move |screen, _, _| {
-                    if let Some(control) = &screen.pattern_control {
-                        control.cancel();
-                    }
-                })),
-            );
-            body = body.child(
-                mono(ui::i18n::tf(
-                    "database.management.indexing_games",
-                    &[
-                        &self.pattern_progress.0.to_string(),
-                        &self.pattern_progress.1.to_string(),
-                    ],
-                ))
-                .text_size(px(12.)),
-            );
+            body = body
+                .child(self.structure_index_progress_bar("manage-structure-index-bar"))
+                .child(
+                    h_flex()
+                        .justify_between()
+                        .child(mono(self.structure_index_counts()).text_as(12., T.fg_2))
+                        .child(
+                            btn(
+                                "cancel-managed-index",
+                                "database.management.cancel_indexing",
+                            )
+                            .compact()
+                            .on_click(
+                                this.listen(move |screen, _, cx| screen.cancel_structure_index(cx)),
+                            ),
+                        ),
+                );
         }
         if let Some(error) = &manager.error {
             body = body.child(div().text_as(13., T.warn).child(error.clone()));
