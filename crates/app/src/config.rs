@@ -984,7 +984,11 @@ mod tests {
 
     #[test]
     fn language_uses_only_locale_codes() {
-        for (value, expected) in [("en", Language::English), ("de", Language::German)] {
+        for (value, expected) in [
+            ("en", Language::English),
+            ("de", Language::German),
+            ("zh", Language::Chinese),
+        ] {
             let config: Config = toml::from_str(&format!("language = {value:?}")).unwrap();
             assert_eq!(config.language, expected);
             let saved = toml::to_string(&config).unwrap();

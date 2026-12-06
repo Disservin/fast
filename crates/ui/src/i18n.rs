@@ -17,14 +17,17 @@ pub enum Language {
     English,
     #[serde(rename = "de")]
     German,
+    #[serde(rename = "zh")]
+    Chinese,
 }
 
 impl Language {
-    pub const ALL: [Self; 2] = [Self::English, Self::German];
+    pub const ALL: [Self; 3] = [Self::English, Self::German, Self::Chinese];
     pub fn code(self) -> &'static str {
         match self {
             Self::English => "en",
             Self::German => "de",
+            Self::Chinese => "zh",
         }
     }
 }
@@ -34,6 +37,7 @@ impl DisplayName for Language {
         match self {
             Self::English => "English",
             Self::German => "Deutsch",
+            Self::Chinese => "简体中文",
         }
     }
 }
@@ -50,9 +54,11 @@ pub fn set_language(language: Language) {
 fn catalog(language: Language) -> &'static HashMap<String, String> {
     static ENGLISH: OnceLock<HashMap<String, String>> = OnceLock::new();
     static GERMAN: OnceLock<HashMap<String, String>> = OnceLock::new();
+    static CHINESE: OnceLock<HashMap<String, String>> = OnceLock::new();
     match language {
         Language::English => ENGLISH.get_or_init(|| parse(include_str!("../locales/en.toml"))),
         Language::German => GERMAN.get_or_init(|| parse(include_str!("../locales/de.toml"))),
+        Language::Chinese => CHINESE.get_or_init(|| parse(include_str!("../locales/zh.toml"))),
     }
 }
 
@@ -106,11 +112,8 @@ pub fn translate(language: Language, key: &str) -> &str {
 
 /// The text for `key` in the current language.
 pub fn t(key: &str) -> &str {
-    let language = if LANGUAGE.load(Ordering::Relaxed) == 1 {
-        Language::German
-    } else {
-        Language::English
-    };
+    let index = usize::from(LANGUAGE.load(Ordering::Relaxed));
+    let language = Language::ALL.get(index).copied().unwrap_or_default();
     translate(language, key)
 }
 
@@ -143,6 +146,7 @@ mod tests {
         assert_eq!(translate(Language::English, "common.settings"), "Settings");
         assert_eq!(translate(Language::German, "Settings"), "Einstellungen");
         assert_eq!(translate(Language::German, "Stockfish 18"), "Stockfish 18");
+        assert_eq!(translate(Language::Chinese, "common.settings"), "设置");
     }
 
     #[test]

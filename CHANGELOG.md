@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
+- Settings: the interface is available in Simplified Chinese.
 - Settings: a new OLED theme with a pure black background.
 - Analyse: the moves pane marks inaccuracies, mistakes and blunders found by the game review with ?!, ? and ?? in their quality colour.
 - Database: drag games in the table to put them in your own order while it is sorted by #.

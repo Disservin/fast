@@ -166,7 +166,7 @@ decoration is kept to a minimum.
   (`analyse.engines_panel.expand`), `screen.name` for text shared within a screen, `common.name`
   across screens, `app.file.name` for files outside `screens`, and `ui.file.name` in the `ui` crate.
   Add each key to `crates/ui/locales/en.toml` and to every other language there (currently
-  `de.toml`); a missing translation falls back to English. Placeholders are `{}`, filled by `tf()`.
+  `de.toml` and `zh.toml`); a missing translation falls back to English. Placeholders are `{}`, filled by `tf()`.
   `btn`, `check`, `section_label` and the other widgets take a key and translate it. Keep PGN tag
   names, UCI option names and stored data (default tag and database names) in English.
 - Use sentence case for labels and buttons ("Replace cached analysis", not "Replace Cached
