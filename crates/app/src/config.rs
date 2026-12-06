@@ -524,8 +524,10 @@ pub struct Config {
     pub test_positions: TestPositionSettings,
     /// How many engine processes a Database batch review runs at once.
     pub review_engines: u32,
-    /// The hash each batch review engine gets in MB; `None` keeps the engine's own.
-    pub review_hash_mb: Option<u32>,
+    /// Threads each batch review engine gets, apart from its analysis settings.
+    pub review_threads: u32,
+    /// Hash in MB each batch review engine gets, apart from its analysis settings.
+    pub review_hash_mb: u32,
     /// The tabs open when Fast last closed, reopened on the next start.
     pub session: Option<SavedSession>,
     /// Keep comments, NAGs and variations when importing a PGN into a database.
@@ -795,7 +797,8 @@ impl Default for Config {
             panels: PanelSizes::default(),
             test_positions: TestPositionSettings::default(),
             review_engines: 1,
-            review_hash_mb: None,
+            review_threads: 1,
+            review_hash_mb: 16,
             session: None,
             import_keep_annotations: true,
             import_structure_index: false,

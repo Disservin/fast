@@ -49,7 +49,7 @@ use self::{
     picker::Picker,
     preview::{Preview, leak_context},
     results::GameList,
-    review::ReviewOptions,
+    review_dialog::ReviewOptions,
 };
 use crate::review::{ReviewFinding, review_accuracy, review_findings};
 
@@ -71,6 +71,7 @@ mod preview;
 mod public_sources;
 mod results;
 mod review;
+mod review_dialog;
 mod structure_index;
 mod table;
 mod transfer;
@@ -139,7 +140,8 @@ impl DatabaseScreen {
             .databases
             .first()
             .map(|entry| entry.path.clone());
-        let review = ReviewOptions::new(&model.read(cx).config);
+        let config = model.read(cx).config.clone();
+        let review = ReviewOptions::new(&config, window, cx);
         let mut this = Self {
             filters: FilterForm::new(&model, window, cx),
             picker: Picker::new(window, cx),

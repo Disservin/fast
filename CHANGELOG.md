@@ -4,7 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
-- Database: batch review sets the hash each engine gets.
+- Database: batch review runs engines with its own threads and hash, typed or stepped in its dialog, instead of their analysis settings.
 - Database: the actions on the matching games (review, export, copy or move, delete) are buttons above the table instead of a menu.
 - Database: the batch review bar moves within each game, and a review stopped by an engine crash keeps its error in the job strip with a button that opens the engine's log.
 - Database: a Databases view compares all databases by games, players, events, size and index state, and shows every action on the selected one as a button.
