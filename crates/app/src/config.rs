@@ -84,6 +84,8 @@ pub struct BoardConfig {
     pub flipped: bool,
     /// Clicking an engine arrow plays that move.
     pub click_arrows: bool,
+    /// Database previews and games opened from a database show the user's side at the bottom.
+    pub flip_to_my_side: bool,
     /// Move sound loudness, 0–100.
     pub sound_volume: u32,
     pub sound_profile: crate::sound::SoundProfile,
@@ -105,6 +107,7 @@ impl Default for BoardConfig {
             move_sounds: true,
             flipped: false,
             click_arrows: true,
+            flip_to_my_side: true,
             sound_volume: 80,
             sound_profile: crate::sound::SoundProfile::default(),
         }
@@ -813,6 +816,25 @@ impl Config {
         names
     }
 
+    /// Whether a game between these players should show Black at the bottom: the user
+    /// played Black under one of their names. `None` when auto-flipping is off or the
+    /// user is not (or is on both sides of) the game.
+    pub fn my_side_flipped(&self, white: &str, black: &str) -> Option<bool> {
+        if !self.board.flip_to_my_side {
+            return None;
+        }
+        let names = self.my_names();
+        let mine = |player: &str| {
+            let player = player.trim();
+            names.iter().any(|name| name.eq_ignore_ascii_case(player))
+        };
+        match (mine(white), mine(black)) {
+            (true, false) => Some(false),
+            (false, true) => Some(true),
+            _ => None,
+        }
+    }
+
     /// Adds a name the user plays under, unless it is already known.
     pub fn add_player_alias(&mut self, name: &str) {
         let name = name.trim();
@@ -896,6 +918,17 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn my_side_flips_only_when_the_user_played_black() {
+        let mut config = Config::default();
+        config.add_player_alias("MyChessCom");
+        assert_eq!(config.my_side_flipped("Someone", "mychesscom"), Some(true));
+        assert_eq!(config.my_side_flipped("me", "Someone"), Some(false));
+        assert_eq!(config.my_side_flipped("A", "B"), None);
+        config.board.flip_to_my_side = false;
+        assert_eq!(config.my_side_flipped("Someone", "mychesscom"), None);
+    }
+
     /// Old profiles get usable clocks, and saved values retain their units and precision.
     #[test]
     fn engine_match_clocks_restore_values_and_units() {

@@ -211,6 +211,13 @@ impl AnalyseScreen {
             .filter_map(|mark| Some((node_at(mark.ply + 1)?, mark)))
             .collect();
         self.load_tree(tree, window, cx);
+        // Show the user's side at the bottom without changing the saved flip.
+        let side =
+            (self.model.read(cx).config).my_side_flipped(&details.row.white, &details.row.black);
+        if let Some(flipped) = side {
+            self.board
+                .update(cx, |board, cx| board.set_flipped(flipped, cx));
+        }
         self.db_findings = findings;
         self.db_saved_pgn = write_pgn(&self.tree);
         let mate = chess_core::annotation::MATE_CP;

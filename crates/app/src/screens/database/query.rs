@@ -191,8 +191,16 @@ impl DatabaseScreen {
             .mv
             .as_ref()
             .and_then(|mv| Some((mv.from()?, mv.to())));
-        self.preview_board
-            .update(cx, |board, cx| board.set_position(pos, last, false, cx));
+        let flipped = self
+            .model
+            .read(cx)
+            .config
+            .my_side_flipped(&details.row.white, &details.row.black)
+            .unwrap_or(false);
+        self.preview_board.update(cx, |board, cx| {
+            board.set_flipped(flipped, cx);
+            board.set_position(pos, last, false, cx);
+        });
     }
 
     /// Shows the games in `path` that reach the position with this hash, labelled

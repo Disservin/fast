@@ -364,6 +364,13 @@ impl SettingsScreen {
                 |b, v| b.click_arrows = v,
             ))
             .child(board_check(
+                "flip-to-my-side",
+                config.flip_to_my_side,
+                ui::i18n::t("settings.board.flip_to_my_side"),
+                this.clone(),
+                |b, v| b.flip_to_my_side = v,
+            ))
+            .child(board_check(
                 "sounds",
                 config.move_sounds,
                 ui::i18n::t("settings.board.move_sounds"),
