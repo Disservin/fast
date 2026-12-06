@@ -90,9 +90,11 @@ impl DatabaseScreen {
             build_structure_index: self.model.read(cx).config.import_structure_index,
             ..Default::default()
         };
+        let size = std::fs::metadata(&file).map_or(0, |meta| meta.len());
         self.importing = Some(Importing {
             control: control.clone(),
             progress: ImportProgress::default(),
+            size,
             file: file
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
@@ -572,35 +574,67 @@ impl DatabaseScreen {
         ))
     }
 
+    /// "Importing games.pgn" with games so far, how far through the file it is, a 2px
+    /// bar and Cancel, while an import runs. Before any games are read (such as while the
+    /// structure index is built), the bar runs without a fill level.
     pub(super) fn render_import_bar(
         &self,
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let importing = self.importing.as_ref()?;
         let this = cx.entity();
+        let progress = &importing.progress;
+        let fraction = (importing.size > 0 && progress.bytes > 0)
+            .then(|| (progress.bytes as f64 / importing.size as f64).min(1.) as f32);
+        let counts = match fraction {
+            Some(fraction) => ui::i18n::tf(
+                "database.import.games_percent_read",
+                &[
+                    &format_count(progress.games),
+                    &format!("{:.0}", fraction * 100.),
+                ],
+            ),
+            None => ui::i18n::tf(
+                "database.import.games_so_far",
+                &[&format_count(progress.games)],
+            ),
+        };
+        let bar = match fraction {
+            Some(fraction) => ui::widgets::progress_bar(fraction).into_any_element(),
+            None => ui::widgets::busy_bar("import-bar").into_any_element(),
+        };
+        let cancelling = importing.control.is_cancelled();
         Some(
-            panel()
-                .flex()
-                .flex_row()
-                .flex_none()
-                .items_center()
-                .justify_between()
-                .px(px(16.))
-                .py(px(8.))
-                .child(div().text_size(px(14.)).child(format!(
-                    "Importing {}: {} games",
-                    importing.file,
-                    format_count(importing.progress.games)
-                )))
-                .child(
-                    btn("cancel-import", ui::i18n::t("common.cancel"))
-                        .h(30.)
-                        .on_click(this.listen(move |screen, _, _| {
-                            if let Some(importing) = &screen.importing {
-                                importing.control.cancel();
-                            }
-                        })),
-                ),
+            panel().flex_none().overflow_hidden().child(
+                v_flex()
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .px(px(16.))
+                            .py(px(8.))
+                            .child(
+                                v_flex()
+                                    .gap(px(4.))
+                                    .child(div().text_size(px(14.)).child(ui::i18n::tf(
+                                        "database.import.importing_file",
+                                        &[&importing.file],
+                                    )))
+                                    .child(mono(counts).text_as(12., T.fg_2)),
+                            )
+                            .child(
+                                btn("cancel-import", ui::i18n::t("common.cancel"))
+                                    .compact()
+                                    .disabled(cancelling)
+                                    .on_click(this.listen(move |screen, _, cx| {
+                                        if let Some(importing) = &screen.importing {
+                                            importing.control.cancel();
+                                        }
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .child(bar),
+            ),
         )
     }
 }

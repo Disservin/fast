@@ -2,9 +2,11 @@
 //! commits in batches, so readers keep working and memory stays flat.
 
 use std::{
+    cell::Cell,
     io::Read,
     ops::ControlFlow,
     path::Path,
+    rc::Rc,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -23,6 +25,7 @@ const BATCH_GAMES: u64 = 2_000;
 pub struct ImportProgress {
     pub games: u64,
     pub skipped: u64,
+    /// Bytes of the PGN read so far.
     pub bytes: u64,
     /// Games stored with comments, NAGs or variations.
     pub annotated: u64,
@@ -590,9 +593,10 @@ pub fn import_games(
     if options.build_structure_index && !indexed {
         indexed = database.build_structure_index(control, |_, _| {})?;
     }
+    let bytes_read = Rc::new(Cell::new(0));
     let counting = CountingReader {
         inner: reader,
-        bytes: 0,
+        bytes: bytes_read.clone(),
     };
     let mut pgn = Reader::new(counting);
     let mut visitor = ImportVisitor {
@@ -654,8 +658,10 @@ pub fn import_games(
             }
         }
         tx.commit()?;
+        progress.bytes = bytes_read.get();
         on_progress(progress);
     }
+    progress.bytes = bytes_read.get();
     on_progress(progress);
     Ok(ImportSummary {
         games: progress.games,
@@ -669,15 +675,17 @@ pub fn import_games(
     })
 }
 
+/// Counts the bytes read so far, so progress can say how far through the file the
+/// import is.
 struct CountingReader<R> {
     inner: R,
-    bytes: u64,
+    bytes: Rc<Cell<u64>>,
 }
 
 impl<R: Read> Read for CountingReader<R> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         let read = self.inner.read(buf)?;
-        self.bytes += read as u64;
+        self.bytes.set(self.bytes.get() + read as u64);
         Ok(read)
     }
 }
@@ -702,6 +710,24 @@ mod tests {
         .unwrap();
         assert!(summary.cancelled);
         assert_eq!(summary.games, 0);
+    }
+
+    #[test]
+    fn progress_reports_bytes_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("x.sqlite");
+        let text = "1. e4 e5 1-0\n\n1. d4 d5 0-1\n";
+        let mut last = ImportProgress::default();
+        import_games(
+            &path,
+            text.as_bytes(),
+            &ImportOptions::default(),
+            &ImportControl::default(),
+            |progress| last = progress,
+        )
+        .unwrap();
+        assert_eq!(last.games, 2);
+        assert_eq!(last.bytes, text.len() as u64);
     }
 
     #[test]

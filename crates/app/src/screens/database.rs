@@ -119,10 +119,13 @@ const W_DATE: f32 = 116.;
 const W_SOURCE: f32 = 87.;
 const W_ACC: f32 = 44.;
 
+/// A running PGN import: its progress against the file's size, and how to cancel it.
 struct Importing {
     control: ImportControl,
     progress: ImportProgress,
     file: SharedString,
+    /// The file's size in bytes, or 0 when it is unknown.
+    size: u64,
 }
 
 /// Where the Import dialog takes games from.
