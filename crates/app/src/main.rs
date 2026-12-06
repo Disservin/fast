@@ -31,6 +31,7 @@ mod kibitz;
 mod licenses;
 mod live;
 mod model;
+mod note_tags;
 mod online;
 mod opening_books;
 mod opening_data;

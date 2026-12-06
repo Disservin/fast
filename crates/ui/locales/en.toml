@@ -171,9 +171,12 @@ value = "Value"
 
 [analyse.position_note]
 add_tag_note = "Add this tag to the note"
+manage_tags = "Manage tags"
+open_settings = "Open Settings"
 remove_tag_note = "Remove this tag from the note"
 resize_note = "Drag, or press the up and down arrows, to change the height of the note"
 saved_position_all_games = "Saved to this position in all games"
+settings_analysis = "Settings › Analysis"
 
 [analyse.review_card]
 accuracy = "Accuracy"
@@ -247,6 +250,19 @@ pgn_files = "PGN files"
 
 [app.model]
 could_not_remove_database = "Could not remove database"
+
+[app.note_tags]
+add_tag = "Add tag"
+enter_tag_name = "Enter a tag name."
+new_tag = "New tag"
+no_tags_yet = "No tags yet."
+note_tags = "Note tags"
+remove_tag_list_notes_keep = "Remove the tag from this list. Notes keep their text."
+rename = "Rename"
+rename_tag_here_notes_have = "Rename the tag here and in the notes that have it"
+tag_names_cannot_contain_square = "Tag names cannot contain square brackets."
+tags_under_position_note_analyse = "Tags under the position note in Analyse. A click adds the tag to the note as [name]."
+there_already_tag_name = "There is already a tag with this name."
 
 [app.public_databases]
 every_game_top_chess_engine = "Every game of the Top Chess Engine Championship."
@@ -750,7 +766,6 @@ general = "General"
 keyboard_shortcuts = "Keyboard shortcuts"
 licenses = "Licenses"
 name_game_headers = "Your name in game headers"
-new_tag = "New tag"
 profile_name_e_g_bt2 = "Profile name, e.g. BT2"
 separate_names_semicolons = "Separate names with semicolons"
 thanks = "Thanks"
@@ -894,18 +909,6 @@ no_engines_yet_add_uci = "No engines yet. Add a UCI engine executable with Add f
 protocol = "Protocol"
 retry_engine_check = "Retry engine check"
 used = "Used for"
-
-[settings.note_tags]
-add_tag = "Add tag"
-enter_tag_name = "Enter a tag name."
-no_tags_yet = "No tags yet."
-note_tags = "Note tags"
-remove_tag_list_notes_keep = "Remove the tag from this list. Notes keep their text."
-rename = "Rename"
-rename_tag_here_notes_have = "Rename the tag here and in the notes that have it"
-tag_names_cannot_contain_square = "Tag names cannot contain square brackets."
-tags_under_position_note_analyse = "Tags under the position note in Analyse. A click adds the tag to the note as [name]."
-there_already_tag_name = "There is already a tag with this name."
 
 [settings.shortcuts]
 analysis_display = "Analysis display"

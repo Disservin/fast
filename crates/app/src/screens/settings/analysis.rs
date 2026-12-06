@@ -235,7 +235,13 @@ impl SettingsScreen {
             .gap(px(16.))
             .child(page_title(ui::i18n::t("settings.analysis_title")))
             .child(self.render_kibitz(cx))
-            .child(self.render_note_tags(cx))
+            .child(
+                section(ui::i18n::t("app.note_tags.note_tags"))
+                    .child(div().mb(px(6.)).text_as(13., T.muted).child(ui::i18n::t(
+                        "app.note_tags.tags_under_position_note_analyse",
+                    )))
+                    .child(self.note_tags.clone()),
+            )
             .child(
                 section(ui::i18n::t("settings.analysis.backwards_analysis"))
                     .child(option_row(

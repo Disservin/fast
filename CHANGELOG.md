@@ -2,6 +2,10 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
+## Dev
+
+- Analyse: a pencil button after the note tags opens a dialog to add, rename and delete tags, with a link on to Settings.
+
 ## 0.2.1
 
 - Menus: the Go, Edit and Engine menus are fully translated.

@@ -230,6 +230,8 @@ pub struct AnalyseScreen {
     pane_focus: [FocusHandle; crate::config::AnalysePane::COUNT],
     /// The handle under the position note that changes its height.
     note_resize_focus: FocusHandle,
+    /// The Manage tags dialog over the screen, when it is open.
+    tags_dialog: Option<Entity<crate::note_tags::NoteTagsEditor>>,
     /// The width of the Explorer's results bars at the last paint, so a percentage is
     /// only drawn where it fits its part of the bar.
     results_bar_width: gpui::Pixels,
@@ -493,6 +495,7 @@ impl AnalyseScreen {
             moves_can_fold: true,
             pane_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             note_resize_focus: cx.focus_handle().tab_stop(true),
+            tags_dialog: None,
             results_bar_width: px(0.),
             explorer_focus: cx.focus_handle().tab_stop(true),
             move_cache: crate::explorer::MoveCache::default(),
@@ -972,6 +975,7 @@ impl Render for AnalyseScreen {
         self.sync_online(cx);
         let menu = self.render_context_menu(cx);
         let status_bar = self.render_status_bar(cx);
+        let tags_dialog = self.render_tags_dialog(cx);
         // The editor stays on top; the panels follow in the order the user chose.
         let column = v_flex()
             .gap(px(8.))
@@ -1060,9 +1064,11 @@ impl Render for AnalyseScreen {
             }))
             .children(menu);
         v_flex()
+            .relative()
             .size_full()
             .child(columns)
             .child(status_bar)
+            .children(tags_dialog)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|screen, _, _, cx| {

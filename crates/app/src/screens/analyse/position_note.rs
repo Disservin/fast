@@ -1,6 +1,6 @@
 //! The position note: free text kept with the position in every game, and quick tags.
 
-use gpui::{DragMoveEvent, KeyDownEvent};
+use gpui::{AnyElement, DragMoveEvent, KeyDownEvent};
 
 use super::*;
 
@@ -43,7 +43,6 @@ impl AnalyseScreen {
         let text = self.note.read(cx).value().to_string();
         let height = self.model.read(cx).config.panels.note_height as f32;
         let mut tags = h_flex().flex_wrap().gap(px(6.)).mt(px(10.));
-        // The tags are set in Settings › Analysis.
         let names = self.model.read(cx).config.note_tags.clone();
         for (index, tag) in names.into_iter().enumerate() {
             let on = text.contains(&format!("[{tag}]"));
@@ -73,6 +72,14 @@ impl AnalyseScreen {
                 ),
             );
         }
+        tags = tags.child(
+            icon_btn("manage-note-tags", "icons/pencil.svg")
+                .medium()
+                .square()
+                .kind(ui::widgets::BtnKind::Ghost)
+                .tooltip("analyse.position_note.manage_tags")
+                .on_click(this.listen(|screen, window, cx| screen.open_tags_dialog(window, cx))),
+        );
         let header = h_flex()
             .h(px(44.))
             .px(px(16.))
@@ -113,6 +120,74 @@ impl AnalyseScreen {
             .overflow_hidden()
             .child(header)
             .child(v_flex().p(px(16.)).child(note).child(tags))
+    }
+
+    /// Opens the Manage tags dialog, where tags can be added, renamed and deleted
+    /// without leaving Analyse.
+    fn open_tags_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let model = self.model.clone();
+        self.tags_dialog =
+            Some(cx.new(|cx| crate::note_tags::NoteTagsEditor::new(model, window, cx)));
+        cx.notify();
+    }
+
+    /// Closes the Manage tags dialog.
+    fn close_tags_dialog(&mut self, cx: &mut Context<Self>) {
+        self.tags_dialog = None;
+        cx.notify();
+    }
+
+    /// The Manage tags dialog: the tag list, and a way on to Settings › Analysis.
+    pub(super) fn render_tags_dialog(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let editor = self.tags_dialog.clone()?;
+        let this = cx.entity();
+        let workspace = self.workspace.clone();
+        let footer = h_flex()
+            .justify_between()
+            .gap(px(6.))
+            .px(px(16.))
+            .py(px(12.))
+            .border_t_as(T.border)
+            .child(
+                btn("note-tags-settings", "analyse.position_note.open_settings")
+                    .icon("icons/settings.svg")
+                    .tooltip("analyse.position_note.settings_analysis")
+                    .on_click(this.listen(move |screen, window, cx| {
+                        screen.close_tags_dialog(cx);
+                        if let Some(workspace) = workspace.upgrade() {
+                            workspace.update(cx, |workspace, cx| {
+                                workspace.open_settings(
+                                    crate::screens::settings::SettingsPage::Analysis,
+                                    window,
+                                    cx,
+                                );
+                            });
+                        }
+                    })),
+            )
+            .child(
+                btn("note-tags-close", "common.close")
+                    .on_click(this.listen(|screen, _, cx| screen.close_tags_dialog(cx))),
+            );
+        let body = v_flex()
+            .px(px(16.))
+            .py(px(14.))
+            .gap(px(6.))
+            .child(div().text_as(13., T.muted).child(ui::i18n::t(
+                "app.note_tags.tags_under_position_note_analyse",
+            )))
+            .child(editor);
+        let close = this.clone();
+        Some(
+            ui::widgets::dialog(
+                "note-tags-dialog",
+                "analyse.position_note.manage_tags",
+                480.,
+                v_flex().child(body).child(footer),
+                move |cx| close.update(cx, |screen, cx| screen.close_tags_dialog(cx)),
+            )
+            .into_any_element(),
+        )
     }
 
     /// The strip along the bottom of the note: drag it, or focus it and press the up and

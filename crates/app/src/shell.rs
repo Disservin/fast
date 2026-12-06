@@ -639,6 +639,18 @@ impl Workspace {
         });
         self.set_mode(Mode::Settings, cx);
     }
+
+    /// Opens Settings on `page`.
+    pub fn open_settings(
+        &mut self,
+        page: SettingsPage,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings
+            .update(cx, |settings, cx| settings.set_page(page, window, cx));
+        self.set_mode(Mode::Settings, cx);
+    }
 }
 
 impl Workspace {}

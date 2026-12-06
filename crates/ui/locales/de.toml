@@ -171,9 +171,12 @@ value = "Wert"
 
 [analyse.position_note]
 add_tag_note = "Diesen Tag zur Notiz hinzufügen"
+manage_tags = "Tags verwalten"
+open_settings = "Einstellungen öffnen"
 remove_tag_note = "Diesen Tag aus der Notiz entfernen"
 resize_note = "Ziehen oder Pfeil nach oben und unten drücken, um die Höhe der Notiz zu ändern"
 saved_position_all_games = "Für diese Stellung in allen Partien gespeichert"
+settings_analysis = "Einstellungen › Analyse"
 
 [analyse.review_card]
 accuracy = "Genauigkeit"
@@ -247,6 +250,19 @@ pgn_files = "PGN-Dateien"
 
 [app.model]
 could_not_remove_database = "Datenbank konnte nicht entfernt werden"
+
+[app.note_tags]
+add_tag = "Tag hinzufügen"
+enter_tag_name = "Einen Tag-Namen eingeben."
+new_tag = "Neuer Tag"
+no_tags_yet = "Noch keine Tags."
+note_tags = "Notiz-Tags"
+remove_tag_list_notes_keep = "Den Tag aus dieser Liste entfernen. Notizen behalten ihren Text."
+rename = "Umbenennen"
+rename_tag_here_notes_have = "Den Tag hier und in allen Notizen mit diesem Tag umbenennen"
+tag_names_cannot_contain_square = "Tag-Namen dürfen keine eckigen Klammern enthalten."
+tags_under_position_note_analyse = "Tags unter der Stellungsnotiz in Analyse. Ein Klick fügt den Tag als [Name] in die Notiz ein."
+there_already_tag_name = "Es gibt bereits einen Tag mit diesem Namen."
 
 [app.public_databases]
 every_game_top_chess_engine = "Alle Partien der Top Chess Engine Championship."
@@ -750,7 +766,6 @@ general = "Allgemein"
 keyboard_shortcuts = "Tastenkürzel"
 licenses = "Lizenzen"
 name_game_headers = "Ihr Name in den Partiedaten"
-new_tag = "Neuer Tag"
 profile_name_e_g_bt2 = "Profilname, z. B. BT2"
 separate_names_semicolons = "Namen durch Semikolons trennen"
 thanks = "Danksagung"
@@ -894,18 +909,6 @@ no_engines_yet_add_uci = "Noch keine Engines. Fügen Sie mit „Aus Datei hinzuf
 protocol = "Protokoll"
 retry_engine_check = "Engine erneut prüfen"
 used = "Verwendet für"
-
-[settings.note_tags]
-add_tag = "Tag hinzufügen"
-enter_tag_name = "Einen Tag-Namen eingeben."
-no_tags_yet = "Noch keine Tags."
-note_tags = "Notiz-Tags"
-remove_tag_list_notes_keep = "Den Tag aus dieser Liste entfernen. Notizen behalten ihren Text."
-rename = "Umbenennen"
-rename_tag_here_notes_have = "Den Tag hier und in allen Notizen mit diesem Tag umbenennen"
-tag_names_cannot_contain_square = "Tag-Namen dürfen keine eckigen Klammern enthalten."
-tags_under_position_note_analyse = "Tags unter der Stellungsnotiz in Analyse. Ein Klick fügt den Tag als [Name] in die Notiz ein."
-there_already_tag_name = "Es gibt bereits einen Tag mit diesem Namen."
 
 [settings.shortcuts]
 analysis_display = "Analysedarstellung"

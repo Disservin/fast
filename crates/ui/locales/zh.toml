@@ -171,9 +171,12 @@ value = "值"
 
 [analyse.position_note]
 add_tag_note = "将此标记加入笔记"
+manage_tags = "管理标记"
+open_settings = "打开设置"
 remove_tag_note = "从笔记中移除此标记"
 resize_note = "拖动或按上下方向键，调整笔记高度"
 saved_position_all_games = "已保存，同一局面在所有对局中共用此笔记"
+settings_analysis = "设置 › 分析"
 
 [analyse.review_card]
 accuracy = "准确率"
@@ -247,6 +250,19 @@ pgn_files = "PGN 文件"
 
 [app.model]
 could_not_remove_database = "无法移除数据库"
+
+[app.note_tags]
+add_tag = "添加标记"
+enter_tag_name = "请输入标记名称。"
+new_tag = "新标记"
+no_tags_yet = "还没有标记。"
+note_tags = "笔记标记"
+remove_tag_list_notes_keep = "从列表中移除此标记。笔记中的文字保持不变。"
+rename = "重命名"
+rename_tag_here_notes_have = "在此处及含有此标记的笔记中重命名"
+tag_names_cannot_contain_square = "标记名称不能包含方括号。"
+tags_under_position_note_analyse = "显示在分析页局面笔记下方的标记。点击会以 [名称] 的形式加入笔记。"
+there_already_tag_name = "已有同名标记。"
 
 [app.public_databases]
 every_game_top_chess_engine = "顶级国际象棋引擎锦标赛（TCEC）的全部对局。"
@@ -750,7 +766,6 @@ general = "通用"
 keyboard_shortcuts = "键盘快捷键"
 licenses = "许可证"
 name_game_headers = "你在棋谱标签中的姓名"
-new_tag = "新标记"
 profile_name_e_g_bt2 = "配置名称，如 BT2"
 separate_names_semicolons = "多个名称用分号分隔"
 thanks = "致谢"
@@ -894,18 +909,6 @@ no_engines_yet_add_uci = "还没有引擎。用“从文件添加”添加 UCI �
 protocol = "协议"
 retry_engine_check = "重试引擎检查"
 used = "用途"
-
-[settings.note_tags]
-add_tag = "添加标记"
-enter_tag_name = "请输入标记名称。"
-no_tags_yet = "还没有标记。"
-note_tags = "笔记标记"
-remove_tag_list_notes_keep = "从列表中移除此标记。笔记中的文字保持不变。"
-rename = "重命名"
-rename_tag_here_notes_have = "在此处及含有此标记的笔记中重命名"
-tag_names_cannot_contain_square = "标记名称不能包含方括号。"
-tags_under_position_note_analyse = "显示在分析页局面笔记下方的标记。点击会以 [名称] 的形式加入笔记。"
-there_already_tag_name = "已有同名标记。"
 
 [settings.shortcuts]
 analysis_display = "分析显示"
