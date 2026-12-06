@@ -212,7 +212,7 @@ impl AnalyseScreen {
                     .child(name),
             )
             .children(self.render_lines_control(cx))
-            .child(self.stepper(config, "common.threads", "common.threads", "", cx))
+            .child(self.stepper(config, "Threads", "common.threads", "", cx))
             .child(self.stepper(config, "Hash", "Hash", " MB", cx))
             .child(div().flex_1())
             .child({

@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.5
 
+- Analyse: the Threads stepper in the engine settings works again.
 - Analyse: each engine row shows its tablebase hits next to hash when it reports any.
 - Analyse: the board image notification shows the saved path in a bordered inset and opens its folder when clicked.
 - Train: finding leaks and book gaps is hundreds of times faster on large game collections and repertoires.
