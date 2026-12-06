@@ -445,6 +445,21 @@ new_database = "新建数据库"
 search_databases = "搜索数据库"
 their_reviews_go_too_cannot = "其复盘也会一并删除。此操作无法撤销。"
 
+[database.databases]
+add_from = "添加自"
+building_percent = "正在建立 {}%"
+count = "{} 个数据库"
+databases_view = "数据库"
+games_view = "对局"
+imported_from = "导入自 {}"
+no_description = "添加描述"
+reference = "参考"
+show_games = "显示对局"
+stopped = "已停止"
+updating_percent = "正在更新 {}%"
+upkeep = "维护"
+waiting = "等待中"
+
 [database.download]
 downloaded_new_games_already = "已下载 {} 盘新对局（{} 盘已在 {} 中）"
 downloading = "正在下载 {} 的对局（来自 {}）"
@@ -588,7 +603,6 @@ from_chess_com = "来自 Chess.com…"
 from_lichess = "来自 Lichess…"
 from_pgn_file = "来自 PGN 文件…"
 merge_database = "合并其他数据库…"
-properties = "属性…"
 remove = "移除"
 remove_database = "移除数据库…"
 remove_database_title = "移除数据库"
@@ -605,13 +619,10 @@ saving_analyse_updates_game_double = "在分析中保存会更新此对局。双
 
 [database.properties]
 building = "正在建立…"
-indexes = "索引"
 not_built = "未建立"
 position_index = "局面索引"
 ready = "就绪"
 structure_index = "结构索引"
-title = "{} 的属性"
-updating = "正在更新"
 
 [database.public_sources]
 checking = "检查中…"

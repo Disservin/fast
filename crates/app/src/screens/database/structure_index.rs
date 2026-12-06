@@ -46,6 +46,9 @@ impl DatabaseScreen {
             let result = worker.await;
             let _ = this.update(cx, |screen, cx| {
                 screen.jobs.finish(job);
+                // The structure index changed but the game count did not, so count again.
+                screen.catalog.invalidate(&path);
+                screen.refresh_catalog(cx);
                 match result {
                     Ok(true) => screen
                         .model

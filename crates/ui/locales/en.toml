@@ -445,6 +445,21 @@ new_database = "New database"
 search_databases = "Search databases"
 their_reviews_go_too_cannot = "Their reviews go too. This cannot be undone."
 
+[database.databases]
+add_from = "Add from"
+building_percent = "Building {}%"
+count = "{} databases"
+databases_view = "Databases"
+games_view = "Games"
+imported_from = "Imported from {}"
+no_description = "Add a description"
+reference = "Reference"
+show_games = "Show games"
+stopped = "Stopped"
+updating_percent = "Updating {}%"
+upkeep = "Upkeep"
+waiting = "Waiting"
+
 [database.download]
 downloaded_new_games_already = "Downloaded {} new games ({} already in {})"
 downloading = "Downloading {} from {}"
@@ -588,7 +603,6 @@ from_chess_com = "From Chess.com…"
 from_lichess = "From Lichess…"
 from_pgn_file = "From a PGN file…"
 merge_database = "Merge another database…"
-properties = "Properties…"
 remove = "Remove"
 remove_database = "Remove database…"
 remove_database_title = "Remove database"
@@ -605,13 +619,10 @@ saving_analyse_updates_game_double = "Saving in Analyse updates this game. Doubl
 
 [database.properties]
 building = "Building…"
-indexes = "Indexes"
 not_built = "Not built"
 position_index = "Position index"
 ready = "Ready"
 structure_index = "Structure index"
-title = "Properties of {}"
-updating = "Updating"
 
 [database.public_sources]
 checking = "Checking…"

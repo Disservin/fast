@@ -136,6 +136,15 @@ impl Jobs {
             .any(|job| job.kind == kind && job.databases.iter().any(|database| database == path))
     }
 
+    /// The progress of a running job of this kind on `path`: `Some(None)` while it
+    /// runs without a known fraction, `None` when no such job runs.
+    pub(super) fn progress_on(&self, kind: JobKind, path: &std::path::Path) -> Option<Option<f32>> {
+        self.running
+            .iter()
+            .find(|job| job.kind == kind && job.databases.iter().any(|database| database == path))
+            .map(|job| job.fraction)
+    }
+
     /// Whether engines are reviewing games.
     pub(super) fn reviewing(&self) -> bool {
         self.has(JobKind::Review)

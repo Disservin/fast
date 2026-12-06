@@ -445,6 +445,21 @@ new_database = "Neue Datenbank"
 search_databases = "Datenbanken suchen"
 their_reviews_go_too_cannot = "Ihre Auswertungen werden ebenfalls gelöscht. Das lässt sich nicht rückgängig machen."
 
+[database.databases]
+add_from = "Hinzufügen aus"
+building_percent = "Wird erstellt {}%"
+count = "{} Datenbanken"
+databases_view = "Datenbanken"
+games_view = "Partien"
+imported_from = "Importiert aus {}"
+no_description = "Beschreibung hinzufügen"
+reference = "Referenz"
+show_games = "Partien anzeigen"
+stopped = "Angehalten"
+updating_percent = "Wird aktualisiert {}%"
+upkeep = "Pflege"
+waiting = "Wartet"
+
 [database.download]
 downloaded_new_games_already = "{} neue Partien geladen ({} schon in {})"
 downloading = "{} wird von {} heruntergeladen"
@@ -588,7 +603,6 @@ from_chess_com = "Von Chess.com…"
 from_lichess = "Von Lichess…"
 from_pgn_file = "Aus einer PGN-Datei…"
 merge_database = "Andere Datenbank zusammenführen…"
-properties = "Eigenschaften…"
 remove = "Entfernen"
 remove_database = "Datenbank entfernen…"
 remove_database_title = "Datenbank entfernen"
@@ -605,13 +619,10 @@ saving_analyse_updates_game_double = "Speichern in Analyse aktualisiert diese Pa
 
 [database.properties]
 building = "Wird erstellt…"
-indexes = "Indizes"
 not_built = "Nicht erstellt"
 position_index = "Stellungsindex"
 ready = "Bereit"
 structure_index = "Strukturindex"
-title = "Eigenschaften von {}"
-updating = "Wird aktualisiert"
 
 [database.public_sources]
 checking = "Wird geprüft…"

@@ -9,7 +9,6 @@ pub(super) enum Dialog {
     /// Games for the shown database from a PGN file or an online account.
     AddGames(add_games::AddGames),
     /// The shown database's description, reference setting, figures and indexes.
-    Properties(properties::Properties),
     /// Merging player names and removing duplicate or empty games.
     CleanUp(maintenance::CleanUp),
     /// Adding every game of another database to the shown one.
@@ -47,7 +46,6 @@ impl DatabaseScreen {
         Some(match self.dialog.as_ref()? {
             Dialog::AddDatabase(add) => self.render_add_database(add, cx),
             Dialog::AddGames(add) => self.render_add_games(add, cx),
-            Dialog::Properties(properties) => self.render_properties(properties, cx),
             Dialog::CleanUp(clean) => self.render_clean_up(clean, cx),
             Dialog::Merge(merge) => self.render_merge(merge, cx),
             Dialog::CopyGames(copy) => self.render_copy_games(copy, cx),

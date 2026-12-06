@@ -10,6 +10,7 @@ use crate::model::{AppModel, ModelEvent};
 
 /// The database whose position index is being updated, and how far it is.
 pub struct PositionIndexing {
+    pub path: std::path::PathBuf,
     pub name: SharedString,
     pub done: u64,
     pub total: u64,
@@ -20,6 +21,13 @@ pub struct PositionIndexing {
 /// Databases whose update was cancelled or failed, left alone until the app restarts.
 #[derive(Default)]
 pub struct Paused(HashSet<PathBuf>);
+
+impl Paused {
+    /// Whether the update of this database was stopped for this session.
+    pub fn contains(&self, path: &std::path::Path) -> bool {
+        self.0.contains(path)
+    }
+}
 
 impl AppModel {
     /// Starts updating the first database whose position index is incomplete, unless an
@@ -81,6 +89,7 @@ impl AppModel {
             });
         });
         self.position_indexing = Some(PositionIndexing {
+            path: entry.path,
             name: entry.name,
             done: 0,
             total: entry.games,

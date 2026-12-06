@@ -275,10 +275,16 @@ position is in the repertoire, with buttons to go back to theory or add it.
 
 The Database screen keeps one home for each kind of action:
 
-- The bar across the top (`picker.rs`) holds the searchable database picker with Add
-  database beside it, then Add games (a PGN file, Lichess or Chess.com, and updates of
-  accounts linked to the shown database) and the Database menu (Properties, Rename,
-  Duplicate, Merge another database, Clean up, Re-import, Export all games, Remove).
+- The bar across the top (`picker.rs`) switches between the Games and Databases views and
+  holds the searchable database picker with Add database beside it, then Add games (a PGN
+  file, Lichess or Chess.com, and updates of accounts linked to the shown database).
+- The Databases view (`databases_view.rs`) compares every database in one sortable table:
+  games, players, events, size and the state of the position and structure indexes. The
+  figures (`catalog.rs`) are counted one database at a time on a background task and kept
+  until a database's game count changes or its structure index is rebuilt. Beside the
+  table, the selected database's panel holds its name, description and reference choice,
+  and every action on it as a visible button: adding games, updating accounts, clean up,
+  merge, duplicate, export, re-import, the structure index and remove.
 - The results header (`table.rs`) shows the matching count, the Filters toggle and the
   Matching games menu (engine review, PGN export, copy or move, delete), which acts on
   the games the filter shows.
@@ -307,9 +313,8 @@ Database exports use `model::save_pgn`: Save As suggests a portable filename fro
 collection name and lets the user choose the folder and filename.
 The Windows fallback uses a PGN file filter and confirms overwrites.
 
-Properties (`properties.rs`) loads a database's figures, saves its description in SQLite
-`meta` and its reference choice in `config.explorer_default`, and builds the structure
-index. Clean up (`maintenance.rs`) merges exact player names and finds duplicate or empty
+The database panel saves the description in SQLite `meta` when its field loses focus,
+and the reference choice in `config.explorer_default`. Clean up (`maintenance.rs`) merges exact player names and finds duplicate or empty
 games on background workers, then asks through the usual delete confirmation; duplicates
 with different annotations remain distinct. `Database::export_pgn` writes exports to a
 `.part` file and renames it when complete, and refuses to overwrite the database itself;

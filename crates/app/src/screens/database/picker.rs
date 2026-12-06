@@ -1,8 +1,7 @@
-//! The bar across the top: the database picker and the actions on the shown database
-//! itself, such as adding games, renaming, duplicating and removing it.
+//! The bar across the top: the Games / Databases switch, the database picker and Add
+//! games; and creating, duplicating, renaming and removing databases.
 
 use gpui_component::{
-    Disableable as _,
     button::{Button, ButtonVariants as _},
     menu::DropdownMenu as _,
 };
@@ -136,14 +135,26 @@ impl DatabaseScreen {
         path == self.model.read(cx).my_games_path()
     }
 
-    /// The database picker with the game count and Add database beside it, and on the
-    /// right, Add games and the Database menu for the shown database.
+    /// The switch between the games and all databases, the database picker with Add
+    /// database and the game count beside it, and Add games on the right.
     pub(super) fn render_database_bar(
         &mut self,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let this = cx.entity();
-        let rename_cancel = this.clone();
+        let count = self.model.read(cx).databases.len();
+        let views = ui::widgets::tab_group(
+            "database-view",
+            [
+                (View::Games, "database.databases.games_view"),
+                (View::Databases, "database.databases.databases_view"),
+            ],
+            self.view,
+            {
+                let this = this.clone();
+                move |view, _, cx| this.update(cx, |screen, cx| screen.set_view(view, cx))
+            },
+        );
         h_flex()
             .min_h(px(56.))
             .flex_none()
@@ -153,7 +164,7 @@ impl DatabaseScreen {
             .py(px(10.))
             .bg(rgb(T.surface))
             .border_b_as(T.border)
-            .child(section_label("common.database"))
+            .child(div().flex_none().child(views))
             .child(
                 h_flex()
                     .gap(px(6.))
@@ -161,32 +172,19 @@ impl DatabaseScreen {
                         div()
                             .w(px(280.))
                             .min_w_0()
-                            .on_key_down(move |event: &gpui::KeyDownEvent, window, cx| {
-                                if event.keystroke.key == "escape" {
-                                    rename_cancel.update(cx, |screen, cx| {
-                                        screen.finish_rename(false, window, cx)
-                                    });
-                                }
-                            })
-                            .child(if let Some(rename) = &self.renaming {
-                                text_input(&rename.input).into_any_element()
-                            } else {
-                                div()
-                                    .bg(rgb(T.bg))
-                                    .rounded(px(4.))
-                                    .child(
-                                        gpui_component::select::Select::new(&self.picker.select)
-                                            .h(px(34.))
-                                            .text_size(px(13.5))
-                                            .placeholder(ui::i18n::t(
-                                                "database.collections.choose_database",
-                                            ))
-                                            .search_placeholder(ui::i18n::t(
-                                                "database.collections.search_databases",
-                                            )),
-                                    )
-                                    .into_any_element()
-                            }),
+                            .bg(rgb(T.bg))
+                            .rounded(px(4.))
+                            .child(
+                                gpui_component::select::Select::new(&self.picker.select)
+                                    .h(px(34.))
+                                    .text_size(px(13.5))
+                                    .placeholder(ui::i18n::t(
+                                        "database.collections.choose_database",
+                                    ))
+                                    .search_placeholder(ui::i18n::t(
+                                        "database.collections.search_databases",
+                                    )),
+                            ),
                     )
                     .child(
                         icon_btn("add-database", "icons/plus.svg")
@@ -201,16 +199,20 @@ impl DatabaseScreen {
                     ),
             )
             .child(
-                mono(self.db_snapshot.as_ref().map_or_else(
-                    || "—".to_owned(),
-                    |entry| ui::i18n::tf("common.games_count", &[&format_count(entry.games)]),
-                ))
+                mono(match self.view {
+                    View::Games => self.db_snapshot.as_ref().map_or_else(
+                        || "—".to_owned(),
+                        |entry| ui::i18n::tf("common.games_count", &[&format_count(entry.games)]),
+                    ),
+                    View::Databases => {
+                        ui::i18n::tf("database.databases.count", &[&format_count(count as u64)])
+                    }
+                })
                 .text_as(13., T.muted)
                 .whitespace_nowrap(),
             )
             .child(div().flex_1())
             .child(self.render_add_games_menu(cx))
-            .child(self.render_database_menu(cx))
     }
 
     /// Add games: from a PGN file, Lichess or Chess.com, and updating the accounts
@@ -280,102 +282,7 @@ impl DatabaseScreen {
             })
     }
 
-    /// The Database menu: properties, renaming, duplicating, merging, cleaning up,
-    /// re-importing, exporting and removing the shown database.
-    fn render_database_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let this = cx.entity();
-        let selected = self.selected_db.clone();
-        let my_games = selected
-            .as_ref()
-            .is_some_and(|path| self.is_my_games(path, cx));
-        let blocked = selected.as_ref().is_none_or(|path| self.jobs.blocks(path));
-        let reimport = self
-            .db_snapshot
-            .as_ref()
-            .and_then(|entry| Some((entry.path.clone(), entry.source_file.clone()?)));
-        let none = selected.is_none();
-        menu_button("database-menu", "common.database")
-            .disabled(none)
-            .dropdown_menu(move |menu, _, _| {
-                let path = selected.clone();
-                let item = |label: &str| PopupMenuItem::new(ui::i18n::t(label));
-                let mut menu = menu
-                    .item(
-                        item("database.picker.properties").on_click(this.listen_event(
-                            move |screen, _, window, cx| screen.open_properties(window, cx),
-                        )),
-                    )
-                    .item(
-                        item("database.table.rename_database")
-                            .disabled(my_games)
-                            .on_click(this.listen_event({
-                                let path = path.clone();
-                                move |screen, _, window, cx| {
-                                    if let Some(path) = &path {
-                                        screen.start_rename(path.clone(), window, cx);
-                                    }
-                                }
-                            })),
-                    )
-                    .item(
-                        item("database.table.duplicate_database").on_click(this.listen_event({
-                            let path = path.clone();
-                            move |screen, _, _, cx| {
-                                if let Some(path) = &path {
-                                    screen.duplicate_db(path.clone(), cx);
-                                }
-                            }
-                        })),
-                    )
-                    .separator()
-                    .item(
-                        item("database.picker.merge_database")
-                            .disabled(blocked)
-                            .on_click(this.listen_event(move |screen, _, window, cx| {
-                                screen.open_merge(window, cx)
-                            })),
-                    )
-                    .item(item("database.picker.clean_up").disabled(blocked).on_click(
-                        this.listen_event(move |screen, _, window, cx| {
-                            screen.open_clean_up(window, cx)
-                        }),
-                    ));
-                if let Some((database, file)) = &reimport {
-                    let (database, file) = (database.clone(), file.clone());
-                    menu = menu.item(
-                        item("database.table.re_import_file")
-                            .disabled(blocked)
-                            .on_click(this.listen_event(move |screen, _, _, cx| {
-                                screen.open_dialog(
-                                    Dialog::ConfirmReimport {
-                                        database: database.clone(),
-                                        file: file.clone(),
-                                    },
-                                    cx,
-                                )
-                            })),
-                    );
-                }
-                menu.item(item("database.picker.export_all").on_click(
-                    this.listen_event(move |screen, _, _, cx| screen.export_games(None, cx)),
-                ))
-                .separator()
-                .item(
-                    item("database.picker.remove_database")
-                        .disabled(my_games || blocked)
-                        .on_click(this.listen_event({
-                            let path = path.clone();
-                            move |screen, _, _, cx| {
-                                if let Some(path) = &path {
-                                    screen.open_dialog(Dialog::ConfirmRemove(path.clone()), cx);
-                                }
-                            }
-                        })),
-                )
-            })
-    }
-
-    /// Opens a field in the picker's place to type a new name for the database.
+    /// Opens a field in the database panel's header to type a new name for the database.
     pub(super) fn start_rename(
         &mut self,
         path: PathBuf,

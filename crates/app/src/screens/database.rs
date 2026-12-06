@@ -1,4 +1,5 @@
-//! Database: the database bar, the filter column, the games table and the preview.
+//! Database: the database bar, then either the games of one database (filter column,
+//! games table and preview) or all databases compared, with their actions.
 //!
 //! The screen's state is grouped by concern: `FilterForm` (the filter column),
 //! `GameList` (the matching games and their order), `Preview` (the selected game),
@@ -41,6 +42,7 @@ use crate::{
 };
 
 use self::{
+    databases_view::View,
     dialogs::Dialog,
     filters::FilterForm,
     jobs::{JobKind, Jobs},
@@ -54,6 +56,8 @@ use crate::review::{ReviewFinding, review_accuracy, review_findings};
 mod actions;
 mod add_database;
 mod add_games;
+mod catalog;
+mod databases_view;
 mod dialogs;
 mod download;
 mod editor;
@@ -64,7 +68,6 @@ mod jobs;
 mod maintenance;
 mod picker;
 mod preview;
-mod properties;
 mod public_sources;
 mod results;
 mod review;
@@ -84,6 +87,12 @@ pub struct DatabaseScreen {
     /// The shown database's list entry as of the last query.
     db_snapshot: Option<DbEntry>,
     picker: Picker,
+    /// Whether the games or all databases are shown.
+    view: View,
+    /// Every database's figures, for the Databases view.
+    catalog: catalog::Catalog,
+    /// The selected database's description in the Databases view.
+    description: Option<databases_view::DescriptionField>,
     /// The database being renamed in place of the picker, and the field for its name.
     renaming: Option<crate::controls::Rename<PathBuf>>,
     filters: FilterForm,
@@ -138,6 +147,9 @@ impl DatabaseScreen {
             workspace,
             selected_db,
             db_snapshot: None,
+            view: View::default(),
+            catalog: catalog::Catalog::default(),
+            description: None,
             renaming: None,
             filters_open: true,
             preview_open: false,
@@ -169,7 +181,13 @@ impl DatabaseScreen {
                         .board
                         .update(cx, |board, cx| board.set_prefs(prefs, cx));
                 }
-                ModelEvent::Databases | ModelEvent::Repertoire => this.apply_filter(cx),
+                ModelEvent::Databases => {
+                    this.apply_filter(cx);
+                    if this.view == View::Databases {
+                        this.refresh_catalog(cx);
+                    }
+                }
+                ModelEvent::Repertoire => this.apply_filter(cx),
                 ModelEvent::Engines | ModelEvent::Restored | ModelEvent::Notes => {}
             },
         ));
@@ -221,6 +239,17 @@ impl Render for DatabaseScreen {
         let show_preview = wide || (self.preview_open && !self.filters_open);
         self.sync_picker(window, cx);
         let bar = self.render_database_bar(cx);
+        if self.view == View::Databases {
+            let view = self.render_databases_view(window, cx);
+            let dialog = self.render_dialog(cx);
+            return v_flex()
+                .relative()
+                .size_full()
+                .child(bar)
+                .child(view)
+                .children(dialog)
+                .into_any_element();
+        }
         let filters = show_filters.then(|| self.render_filter_column(cx));
         let header = self.render_results_header(wide, cx);
         let jobs = self.render_jobs(cx);
@@ -271,6 +300,7 @@ impl Render for DatabaseScreen {
                     ),
             )
             .children(dialog)
+            .into_any_element()
     }
 }
 
