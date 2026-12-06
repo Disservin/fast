@@ -56,9 +56,13 @@ impl AnalyseScreen {
                     .child(self.render_line_captions())
                     .child(self.render_engine_lines(config.id, cx))
             });
+            // Each engine starts with a full rule, drawn over the last row divider of the
+            // engine before it, and a tinted row with its name and figures.
             body = body.child(
                 v_flex()
-                    .border_b_as(T.divider_soft)
+                    .when(index > 0, |section| {
+                        section.mt(px(-1.)).border_t_as(T.border)
+                    })
                     .child(heading)
                     .children(lines),
             );
@@ -344,7 +348,6 @@ impl AnalyseScreen {
             .h(px(24.))
             .px(px(16.))
             .gap(px(8.))
-            .bg(rgb(T.surface_2))
             .border_b_as(T.divider)
             .child(caption(Some(COL_EVAL), "common.eval"))
             .when(self.show_wdl, |row| {
@@ -456,6 +459,8 @@ impl AnalyseScreen {
         let searching = config.use_analysis && running.is_some();
         let chosen = self.engine_settings_open && self.panel_engine_id(cx) == Some(id);
         v_flex()
+            .bg(rgb(T.surface_2))
+            .border_b_as(T.divider)
             .child(
                 h_flex()
                     .min_h(px(44.))
