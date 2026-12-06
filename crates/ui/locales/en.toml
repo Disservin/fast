@@ -236,6 +236,7 @@ seconds = "Seconds"
 [app.database_sources]
 choose_pgn_pgn_gz_pgn = "Choose a PGN, PGN.gz, PGN.zst, ZIP, 7z or Fast SQLite database"
 downloaded_mb = "Downloaded {} MB"
+downloaded_of_mb = "Downloaded {} of {} MB"
 imported_games = "Imported {} games"
 
 [app.debug_window]

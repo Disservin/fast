@@ -136,6 +136,7 @@ impl DatabaseScreen {
         let control = ImportControl::default();
         self.collection_control = Some(control.clone());
         self.collection_progress = ui::i18n::t("database.management.preparing_database").to_owned();
+        self.collection_fraction = None;
         self.collection_error = None;
         let (send, receive) = smol::channel::bounded(1);
         let worker = cx.background_spawn(async move {
@@ -154,7 +155,8 @@ impl DatabaseScreen {
         cx.spawn_in(window, async move |this, cx| {
             while let Ok(progress) = receive.recv().await {
                 let _ = this.update(cx, |screen, cx| {
-                    screen.collection_progress = progress;
+                    screen.collection_progress = progress.text;
+                    screen.collection_fraction = progress.fraction;
                     cx.notify();
                 });
             }
@@ -353,21 +355,38 @@ impl DatabaseScreen {
         }
         let this = cx.entity();
         Some(
-            h_flex()
-                .gap(px(12.))
-                .justify_between()
-                .child(mono(self.collection_progress.clone()).text_size(px(13.)))
+            panel()
+                .flex_none()
+                .overflow_hidden()
                 .child(
-                    btn("cancel-background-collection", "common.cancel")
-                        .compact()
-                        .on_click(this.listen(move |screen, _, _| {
-                            if let Some(control) = &screen.collection_control {
-                                control.cancel();
-                            }
-                        })),
+                    h_flex()
+                        .gap(px(12.))
+                        .justify_between()
+                        .px(px(16.))
+                        .py(px(8.))
+                        .child(mono(self.collection_progress.clone()).text_as(13., T.fg_2))
+                        .child(
+                            btn("cancel-background-collection", "common.cancel")
+                                .compact()
+                                .on_click(this.listen(move |screen, _, _| {
+                                    if let Some(control) = &screen.collection_control {
+                                        control.cancel();
+                                    }
+                                })),
+                        ),
                 )
+                .child(self.collection_progress_bar("collection-bar"))
                 .into_any_element(),
         )
+    }
+
+    /// The running collection step's 2px bar: filled to its share when known, otherwise
+    /// running without a fill level.
+    fn collection_progress_bar(&self, id: &'static str) -> AnyElement {
+        match self.collection_fraction {
+            Some(fraction) => ui::widgets::progress_bar(fraction).into_any_element(),
+            None => ui::widgets::busy_bar(id).into_any_element(),
+        }
     }
 
     /// Renders local and web sources, with download/import progress and a Cancel action.
@@ -462,6 +481,9 @@ impl DatabaseScreen {
             body = body.child(div().text_as(13., T.warn).child(error.clone()));
         }
         let act = this.clone();
+        if busy {
+            body = body.child(self.collection_progress_bar("collection-dialog-bar"));
+        }
         body = body.child(if busy {
             h_flex()
                 .justify_between()

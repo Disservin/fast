@@ -236,6 +236,7 @@ seconds = "Sekunden"
 [app.database_sources]
 choose_pgn_pgn_gz_pgn = "Eine PGN-, PGN.gz-, PGN.zst-, ZIP-, 7z- oder Fast-SQLite-Datenbank wählen"
 downloaded_mb = "{} MB heruntergeladen"
+downloaded_of_mb = "{} von {} MB heruntergeladen"
 imported_games = "{} Partien importiert"
 
 [app.debug_window]

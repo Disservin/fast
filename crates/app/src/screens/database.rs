@@ -324,6 +324,8 @@ pub struct DatabaseScreen {
     add_database: Option<management::AddDatabase>,
     collection_control: Option<ImportControl>,
     collection_progress: String,
+    /// How far the running collection step is, when it is known.
+    collection_fraction: Option<f32>,
     collection_error: Option<String>,
     import_source: ImportSource,
     download_user: Entity<InputState>,
@@ -554,6 +556,7 @@ impl DatabaseScreen {
             add_database: None,
             collection_control: None,
             collection_progress: String::new(),
+            collection_fraction: None,
             collection_error: None,
             import_source: ImportSource::File,
             download_user,

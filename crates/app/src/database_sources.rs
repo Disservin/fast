@@ -4,10 +4,44 @@ use anyhow::{Result, bail, ensure};
 use db::{Database, ImportControl, ImportOptions, import_games};
 use std::{
     fs::File,
-    io::{Read, Seek, Write},
+    io::{Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
+
+/// What an installation is doing, for the progress line and bar.
+pub struct InstallProgress {
+    pub text: String,
+    /// How much of the current step is done, from 0 to 1, when it is known.
+    pub fraction: Option<f32>,
+}
+
+/// A file that publishes its read position, so progress through a compressed archive
+/// can be measured against the archive's size.
+struct TrackedFile {
+    file: File,
+    position: Arc<AtomicU64>,
+}
+
+impl Read for TrackedFile {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.file.read(buf)?;
+        self.position.fetch_add(read as u64, Ordering::Relaxed);
+        Ok(read)
+    }
+}
+
+impl Seek for TrackedFile {
+    fn seek(&mut self, to: SeekFrom) -> std::io::Result<u64> {
+        let position = self.file.seek(to)?;
+        self.position.store(position, Ordering::Relaxed);
+        Ok(position)
+    }
+}
 
 /// Where a new collection's games come from.
 pub enum Source {
@@ -19,7 +53,7 @@ pub enum Source {
 fn download(
     url: &str,
     control: &ImportControl,
-    progress: &impl Fn(String),
+    progress: &impl Fn(InstallProgress),
 ) -> Result<tempfile::NamedTempFile> {
     ensure!(url.starts_with("https://"), "Use an HTTPS download URL");
     let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -29,6 +63,12 @@ fn download(
         .build()
         .into();
     let mut response = agent.get(url).call()?;
+    let total = response
+        .headers()
+        .get("content-length")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|&total| total > 0);
     let mut output = tempfile::NamedTempFile::new()?;
     let mut input = response.body_mut().as_reader();
     let mut buffer = [0; 64 * 1024];
@@ -41,10 +81,17 @@ fn download(
         }
         output.write_all(&buffer[..read])?;
         bytes += read as u64;
-        progress(ui::i18n::tf(
-            "app.database_sources.downloaded_mb",
-            &[&format!("{:.1}", bytes as f64 / 1_048_576.)],
-        ));
+        let megabytes = |bytes: u64| format!("{:.1}", bytes as f64 / 1_048_576.);
+        progress(InstallProgress {
+            text: match total {
+                Some(total) => ui::i18n::tf(
+                    "app.database_sources.downloaded_of_mb",
+                    &[&megabytes(bytes), &megabytes(total)],
+                ),
+                None => ui::i18n::tf("app.database_sources.downloaded_mb", &[&megabytes(bytes)]),
+            },
+            fraction: total.map(|total| (bytes as f64 / total as f64).min(1.) as f32),
+        });
     }
     output.flush()?;
     Ok(output)
@@ -57,18 +104,28 @@ fn import_path(
     target: &Path,
     options: &ImportOptions,
     control: &ImportControl,
-    progress: &impl Fn(String),
+    progress: &impl Fn(InstallProgress),
 ) -> Result<()> {
-    let report = |value: db::ImportProgress| {
-        progress(ui::i18n::tf(
-            "app.database_sources.imported_games",
-            &[&value.games.to_string()],
-        ))
-    };
     let mut file = File::open(path)?;
+    let size = file.metadata()?.len();
     let mut magic = [0; 6];
     let read = file.read(&mut magic)?;
     file.rewind()?;
+    let position = Arc::new(AtomicU64::new(0));
+    let file = TrackedFile {
+        file,
+        position: position.clone(),
+    };
+    let report = |value: db::ImportProgress| {
+        let done = position.load(Ordering::Relaxed);
+        progress(InstallProgress {
+            text: ui::i18n::tf(
+                "app.database_sources.imported_games",
+                &[&crate::format::format_count(value.games)],
+            ),
+            fraction: (size > 0 && done > 0).then(|| (done as f64 / size as f64).min(1.) as f32),
+        })
+    };
     let name = name.split('?').next().unwrap_or(name).to_ascii_lowercase();
     if name.ends_with(".7z") || (read == 6 && magic == *b"7z\xbc\xaf\x27\x1c") {
         import_7z(file, target, options, control, &report)?;
@@ -108,7 +165,7 @@ fn import_path(
 
 /// Imports every PGN inside a 7z archive, stopping at the first error.
 fn import_7z(
-    file: File,
+    file: TrackedFile,
     target: &Path,
     options: &ImportOptions,
     control: &ImportControl,
@@ -161,7 +218,7 @@ pub fn install(
     description: &str,
     options: &ImportOptions,
     control: &ImportControl,
-    progress: impl Fn(String),
+    progress: impl Fn(InstallProgress),
 ) -> Result<PathBuf> {
     std::fs::create_dir_all(directory)?;
     let staged = tempfile::NamedTempFile::new_in(directory)?;
