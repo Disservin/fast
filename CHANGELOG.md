@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
+- Database: imported games are listed about twice as soon; their positions are indexed afterwards, with its own progress.
 - Database: a smaller position index makes imports faster again; existing databases are updated once in the background, with progress on the Database screen.
 - Analyse: the Explorer counts a position that repeats within a game once.
 - Database: adding a database from the web or a local archive shows a progress bar for the download and the import.

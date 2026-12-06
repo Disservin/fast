@@ -117,6 +117,18 @@ fn import_path(
         position: position.clone(),
     };
     let report = |value: db::ImportProgress| {
+        if let Some((done, total)) = value.indexing {
+            return progress(InstallProgress {
+                text: ui::i18n::tf(
+                    "common.indexing_positions",
+                    &[
+                        &crate::format::format_count(done),
+                        &crate::format::format_count(total),
+                    ],
+                ),
+                fraction: (total > 0).then(|| done as f32 / total as f32),
+            });
+        }
         let done = position.load(Ordering::Relaxed);
         progress(InstallProgress {
             text: ui::i18n::tf(

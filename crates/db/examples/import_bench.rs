@@ -55,6 +55,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = dir.join("bench.sqlite");
     let start = Instant::now();
     let scratch_file = std::env::var_os("SCRATCH").is_some();
+    let mut stored = None;
     let summary = import_games(
         &path,
         pgn.as_bytes(),
@@ -63,14 +64,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             ..Default::default()
         },
         &ImportControl::default(),
-        |_| {},
+        |progress| {
+            if progress.indexing.is_some() && stored.is_none() {
+                stored = Some(start.elapsed().as_secs_f64());
+            }
+        },
     )?;
     let seconds = start.elapsed().as_secs_f64();
     println!(
-        "{} games, {:.1} MB in {seconds:.2}s: {:.0} games/s",
+        "{} games, {:.1} MB in {seconds:.2}s: {:.0} games/s, games listed after {:.2}s",
         summary.games,
         pgn.len() as f64 / 1e6,
-        summary.games as f64 / seconds
+        summary.games as f64 / seconds,
+        stored.unwrap_or(seconds)
     );
     let size = std::fs::metadata(&path)?.len();
     let io = std::fs::read_to_string("/proc/self/io").unwrap_or_default();

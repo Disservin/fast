@@ -13,11 +13,11 @@ use std::{
     },
 };
 
-use chess_core::{Chess, Position, position_hash};
+use chess_core::{Chess, Position};
 use pgn_reader::{Nag, RawComment, RawTag, Reader, SanPlus, Skip, Visitor};
 use rusqlite::{Transaction, params};
 
-use crate::{Database, DbError, Result, positions::PositionRow, queries::TimeClass};
+use crate::{Database, DbError, Result, queries::TimeClass};
 
 const BATCH_GAMES: u64 = 10_000;
 
@@ -27,6 +27,9 @@ pub struct ImportProgress {
     pub skipped: u64,
     /// Bytes of the PGN read so far.
     pub bytes: u64,
+    /// While the games' positions are being indexed after the import: games done and
+    /// the total.
+    pub indexing: Option<(u64, u64)>,
     /// Games stored with comments, NAGs or variations.
     pub annotated: u64,
     /// Variations left out because they held an illegal move.
@@ -163,10 +166,6 @@ pub(crate) struct Game {
     pub(crate) tags: Tags,
     pub(crate) start_fen: String,
     pub(crate) sans: Vec<String>,
-    /// The mainline moves as position index codes.
-    pub(crate) codes: Vec<u16>,
-    /// The position before every move and after the last one.
-    pub(crate) hashes: Vec<u64>,
     /// The full movetext with comments, NAGs and variations, when the game has any and
     /// they are kept. Without the closing result.
     pub(crate) annotated: Option<String>,
@@ -302,8 +301,6 @@ impl Visitor for ImportVisitor {
             tags,
             start_fen,
             sans: Vec::with_capacity(100),
-            codes: Vec::with_capacity(100),
-            hashes: Vec::with_capacity(100),
             annotated: None,
             variations_dropped: 0,
             force_number: pos.turn().is_black(),
@@ -414,8 +411,6 @@ impl Visitor for ImportVisitor {
         let number = line.ply / 2 + 1;
         line.pos.play_unchecked(mv);
         line.ply += 1;
-        let hash_before = (!in_variation).then(|| position_hash(&before));
-        let code = crate::positions::move_code(mv);
         line.before_last = Some(before);
         let san = san_plus.to_string();
         if keep {
@@ -429,10 +424,8 @@ impl Visitor for ImportVisitor {
             game.push_token(&token);
             game.force_number = false;
         }
-        if let Some(hash) = hash_before {
-            game.hashes.push(hash);
+        if !in_variation {
             game.sans.push(san);
-            game.codes.push(code);
         }
         ControlFlow::Continue(())
     }
@@ -488,8 +481,6 @@ impl Visitor for ImportVisitor {
         if game.line().failed {
             return None;
         }
-        let pos = game.line().pos.clone();
-        game.hashes.push(position_hash(&pos));
         if self.keep_annotations && game.extras > 0 {
             game.annotated = Some(std::mem::take(&mut game.text));
         }
@@ -539,14 +530,8 @@ impl PreparedGame {
     }
 }
 
-/// Stores a game and queues its positions in `positions` for
-/// `positions::insert_rows`.
-fn insert_game(
-    tx: &Transaction<'_>,
-    prepared: &mut PreparedGame,
-    source: &str,
-    positions: &mut Vec<PositionRow>,
-) -> Result<()> {
+/// Stores a game; its positions are indexed after the import.
+fn insert_game(tx: &Transaction<'_>, prepared: &mut PreparedGame, source: &str) -> Result<()> {
     let game = &mut prepared.game;
     let tags = &game.tags;
     let mut insert_game = tx.prepare_cached(
@@ -582,15 +567,6 @@ fn insert_game(
         tags.url(),
         prepared.chess960,
     ])?;
-    let game_id = tx.last_insert_rowid();
-    for (ply, hash) in game.hashes.iter().enumerate() {
-        positions.push(PositionRow {
-            hash: *hash as i64,
-            game_id,
-            ply: ply as u32,
-            next_move: game.codes.get(ply).copied(),
-        });
-    }
     Ok(())
 }
 
@@ -629,11 +605,8 @@ fn write_batches(
     indexed: bool,
     progress_tx: std::sync::mpsc::Sender<ImportProgress>,
 ) -> Result<(ImportProgress, Vec<u64>)> {
-    // Games added to an index that lags behind are left to `update_position_index`.
-    let index_ready = database.position_index_ready()?;
     let mut progress = ImportProgress::default();
     let mut games_with_dropped = Vec::new();
-    let mut positions = Vec::new();
     for batch in batches {
         let tx = database.conn.transaction()?;
         for (read, game) in batch.games {
@@ -651,7 +624,7 @@ fn write_batches(
                     progress.duplicates += 1;
                 }
                 Some(mut prepared) => {
-                    insert_game(&tx, &mut prepared, &options.source, &mut positions)?;
+                    insert_game(&tx, &mut prepared, &options.source)?;
                     let game = &prepared.game;
                     if indexed {
                         crate::structure::index_game(
@@ -672,16 +645,6 @@ fn write_batches(
                 }
                 None => progress.skipped += 1,
             }
-        }
-        crate::positions::insert_rows(&tx, &mut positions)?;
-        if index_ready {
-            // The index was complete before this batch and holds all of it now.
-            crate::positions::set_through(
-                &tx,
-                tx.query_row("SELECT COALESCE(MAX(id), 0) FROM games", [], |row| {
-                    row.get(0)
-                })?,
-            )?;
         }
         tx.commit()?;
         progress.bytes = batch.bytes;
@@ -772,17 +735,27 @@ pub fn import_games(
         let written = writer.join().expect("import writer panicked");
         (written, read_result)
     });
-    let ((mut progress, games_with_dropped), database) = written?;
+    let ((mut progress, games_with_dropped), mut database) = written?;
     let cancelled = read_result?;
     progress.bytes = bytes_read.get();
+    for progress in progress_rx.try_iter() {
+        on_progress(progress);
+    }
+    // The games are stored and listed; their positions go into the index in one pass,
+    // written in key order, which is faster than keeping it ordered game by game. After
+    // a cancel the app's background update finishes it.
+    if !cancelled {
+        database.update_position_index(control, |done, total| {
+            progress.indexing = Some((done, total));
+            on_progress(progress);
+        })?;
+        progress.indexing = None;
+    }
     // Checkpoints were held back during the import; fold the log into the file now so
     // it does not stay large while other connections keep it open.
     let _ = database
         .conn
         .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
-    for progress in progress_rx.try_iter() {
-        on_progress(progress);
-    }
     on_progress(progress);
     Ok(ImportSummary {
         games: progress.games,
@@ -834,21 +807,33 @@ mod tests {
     }
 
     #[test]
-    fn progress_reports_bytes_read() {
+    fn progress_reports_bytes_read_and_indexing() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("x.sqlite");
         let text = "1. e4 e5 1-0\n\n1. d4 d5 0-1\n";
         let mut last = ImportProgress::default();
+        let mut indexing = Vec::new();
         import_games(
             &path,
             text.as_bytes(),
             &ImportOptions::default(),
             &ImportControl::default(),
-            |progress| last = progress,
+            |progress| {
+                indexing.extend(progress.indexing);
+                last = progress;
+            },
         )
         .unwrap();
         assert_eq!(last.games, 2);
         assert_eq!(last.bytes, text.len() as u64);
+        assert_eq!(last.indexing, None);
+        assert_eq!(indexing.last(), Some(&(2, 2)));
+        assert!(
+            Database::open(&path)
+                .unwrap()
+                .position_index_ready()
+                .unwrap()
+        );
     }
 
     #[test]

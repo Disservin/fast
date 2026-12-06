@@ -21,8 +21,10 @@ pub(crate) const FORMAT_VERSION: i64 = 1;
 /// The `meta` key holding the last game id in the position index.
 const THROUGH_KEY: &str = "position_index_through";
 
-/// Games replayed and written per transaction while updating the index.
-const UPDATE_BATCH_GAMES: usize = 5_000;
+/// Games replayed and written per transaction while updating the index, about four
+/// million rows. Large batches matter: rows sorted across a whole batch go into the index
+/// almost as appends, and an index built in a few large steps is written far less often.
+const UPDATE_BATCH_GAMES: usize = 50_000;
 
 /// Rows written by one statement: one statement step per row costs more than the row.
 const ROWS_PER_INSERT: usize = 64;
@@ -225,6 +227,7 @@ impl Database {
         let total = total as u64;
         let mut done = 0u64;
         let mut rows = Vec::new();
+        progress(0, total);
         loop {
             if control.is_cancelled() {
                 return Ok(false);

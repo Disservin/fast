@@ -584,17 +584,25 @@ impl DatabaseScreen {
         let importing = self.importing.as_ref()?;
         let this = cx.entity();
         let progress = &importing.progress;
-        let fraction = (importing.size > 0 && progress.bytes > 0)
-            .then(|| (progress.bytes as f64 / importing.size as f64).min(1.) as f32);
-        let counts = match fraction {
-            Some(fraction) => ui::i18n::tf(
+        let fraction = match progress.indexing {
+            Some((done, total)) => (total > 0).then(|| done as f32 / total as f32),
+            None => (importing.size > 0 && progress.bytes > 0)
+                .then(|| (progress.bytes as f64 / importing.size as f64).min(1.) as f32),
+        };
+        let counts = match (progress.indexing, fraction) {
+            // The games are in; their positions are being indexed.
+            (Some((done, total)), _) => ui::i18n::tf(
+                "common.indexing_positions",
+                &[&format_count(done), &format_count(total)],
+            ),
+            (None, Some(fraction)) => ui::i18n::tf(
                 "database.import.games_percent_read",
                 &[
                     &format_count(progress.games),
                     &format!("{:.0}", fraction * 100.),
                 ],
             ),
-            None => ui::i18n::tf(
+            (None, None) => ui::i18n::tf(
                 "database.import.games_so_far",
                 &[&format_count(progress.games)],
             ),
