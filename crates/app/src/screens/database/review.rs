@@ -60,11 +60,31 @@ impl ReviewLimit {
     }
 }
 
-/// The search limit and the side whose accuracy goes in the table.
+/// The search limit, the side whose accuracy goes in the table and each engine's hash.
 #[derive(Clone, Copy, Debug)]
 struct ReviewSettings {
     limit: ReviewLimit,
     side: usize,
+    /// Hash in MB, or `None` for the engine's own setting.
+    hash_mb: Option<u32>,
+}
+
+/// The largest hash the review dialog offers, in MB.
+const MAX_REVIEW_HASH_MB: u32 = 65_536;
+
+/// The hash a review engine runs with: the one chosen for review, else the engine's own
+/// Hash option, else 16 MB, the usual UCI default.
+fn review_hash(config: &crate::config::Config, engine: &engine::EngineConfig) -> u32 {
+    config
+        .review_hash_mb
+        .or_else(|| {
+            engine
+                .options
+                .get("Hash")
+                .and_then(|hash| hash.parse().ok())
+        })
+        .unwrap_or(16)
+        .clamp(1, MAX_REVIEW_HASH_MB)
 }
 
 /// The position one review engine has reached in its current game.
@@ -307,11 +327,18 @@ fn review_games(
         error: error.into(),
         log: None,
     })?;
-    let options = engine
+    let mut options: Vec<(String, String)> = engine
         .options
         .iter()
+        .filter(|(name, _)| settings.hash_mb.is_none() || name.as_str() != "Hash")
         .map(|(k, v)| (k.clone(), v.clone()))
         .collect();
+    // Without a saved option list, send Hash anyway and let the engine ignore it.
+    let knows_hash =
+        engine.info.options.is_empty() || engine.info.options.iter().any(|o| o.name == "Hash");
+    if let Some(hash) = settings.hash_mb.filter(|_| knows_hash) {
+        options.push(("Hash".to_owned(), hash.to_string()));
+    }
     let handle = EngineHandle::spawn(engine.path.clone(), Vec::new(), options);
     struct QuitGuard(EngineHandle);
     impl Drop for QuitGuard {
@@ -539,6 +566,7 @@ impl DatabaseScreen {
         let settings = ReviewSettings {
             limit: ReviewLimit::ALL[self.review.limit],
             side: self.review.side,
+            hash_mb: model.config.review_hash_mb,
         };
         let engines = (model.config.review_engines.max(1) as usize).min(ids.len());
         let total = ids.len();
@@ -659,7 +687,7 @@ impl DatabaseScreen {
     }
 
     /// The review dialog: engine, limit, side, which games, how many engines run at
-    /// once, and Start review.
+    /// once, the hash each one gets, and Start review.
     pub(super) fn render_review_dialog(&self, cx: &mut Context<Self>) -> AnyElement {
         let available: Vec<(engine::EngineId, SharedString)> = self
             .model
@@ -675,9 +703,23 @@ impl DatabaseScreen {
             .find(|(id, _)| Some(*id) == self.review.engine)
             .or(available.first())
             .map(|(id, _)| *id);
-        let engines = self.model.read(cx).config.review_engines.max(1);
+        let config = &self.model.read(cx).config;
+        let engines = config.review_engines.max(1);
+        let hash = config
+            .engines
+            .iter()
+            .find(|engine| Some(engine.id) == chosen_engine)
+            .map_or(16, |engine| review_hash(config, engine));
         let max_engines = max_review_engines();
         let this = cx.entity();
+        let set_hash = |next: u32| {
+            this.listen(move |screen, _, cx| {
+                screen
+                    .model
+                    .edit_config(cx, |config| config.review_hash_mb = Some(next));
+                cx.notify();
+            })
+        };
         let set_engines = |next: u32| {
             this.listen(move |screen, _, cx| {
                 screen
@@ -754,6 +796,13 @@ impl DatabaseScreen {
             .value_width(28.)
             .on_down(fewer != engines, set_engines(fewer))
             .on_up(more != engines, set_engines(more));
+        let hash_control = ui::widgets::stepper("review-hash", engine::format_hash(hash.into()))
+            .value_width(64.)
+            .on_down(hash > 1, set_hash((hash / 2).max(1)))
+            .on_up(
+                hash < MAX_REVIEW_HASH_MB,
+                set_hash(hash.saturating_mul(2).min(MAX_REVIEW_HASH_MB)),
+            );
         let body = dialogs::dialog_body()
             .child(row("common.engine", engine_control))
             .child(row(
@@ -765,7 +814,8 @@ impl DatabaseScreen {
             .child(row(
                 "database.review.engines_once",
                 parallel.into_any_element(),
-            ));
+            ))
+            .child(row("database.review.hash", hash_control.into_any_element()));
         let start = btn("start-review", "database.review.start")
             .primary()
             .disabled(chosen_engine.is_none())

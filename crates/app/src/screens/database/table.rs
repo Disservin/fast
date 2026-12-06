@@ -35,7 +35,7 @@ const W_ACC: f32 = 44.;
 
 impl DatabaseScreen {
     /// The count of matching games with the Filters toggle and Clear filters on the
-    /// left, and on the right the Preview toggle on narrow windows and the menu of
+    /// left, and on the right the Preview toggle on narrow windows and the
     /// actions on the matching games.
     pub(super) fn render_results_header(
         &mut self,
@@ -110,61 +110,63 @@ impl DatabaseScreen {
                                 })),
                         )
                     })
-                    .child(self.render_games_menu(cx)),
+                    .child(self.render_matching_actions(cx)),
             )
     }
 
-    /// The menu of actions on the matching games: engine review, PGN export, copying or
-    /// moving them, and deleting them.
-    fn render_games_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        use gpui_component::{Disableable as _, menu::DropdownMenu as _};
+    /// Buttons for the actions on the matching games: engine review, PGN export,
+    /// copying or moving them, and deleting them.
+    fn render_matching_actions(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
         let count = self.list.ids.len();
+        let none = count == 0 || self.selected_db.is_none();
         let blocked = self
             .selected_db
             .as_deref()
             .is_none_or(|path| self.jobs.blocks(path));
         let reviewing = self.jobs.reviewing();
-        picker::menu_button("games-menu", "database.table.games_menu")
-            .disabled(self.selected_db.is_none())
-            .dropdown_menu(move |menu, _, _| {
-                let item = |label: &str| PopupMenuItem::new(ui::i18n::t(label));
-                menu.item(
-                    item("database.table.review_games")
-                        .disabled(count == 0 || blocked || reviewing)
-                        .on_click(this.listen_event(|screen, _, _, cx| {
-                            screen.open_dialog(Dialog::Review, cx)
-                        })),
-                )
-                .item(
-                    item("database.table.export_matching_games")
-                        .disabled(count == 0)
-                        .on_click(this.listen_event(|screen, _, _, cx| {
-                            let ids = screen.list.ids.clone();
-                            screen.export_games(Some(ids), cx)
-                        })),
-                )
-                .item(
-                    item("database.table.copy_matching_games")
-                        .disabled(count == 0)
-                        .on_click(this.listen_event(|screen, _, window, cx| {
-                            let ids = screen.list.ids.clone();
-                            screen.open_copy_games(ids, window, cx)
-                        })),
-                )
-                .separator()
-                .item(
-                    PopupMenuItem::new(ui::i18n::tf(
+        h_flex()
+            .flex_wrap()
+            .gap(px(6.))
+            .child(
+                btn("review-games", "database.table.review_games")
+                    .compact()
+                    .disabled(none || blocked || reviewing)
+                    .on_click(this.listen(|screen, _, cx| screen.open_dialog(Dialog::Review, cx))),
+            )
+            .child(
+                btn("export-games", "database.table.export_matching_games")
+                    .compact()
+                    .disabled(none)
+                    .on_click(this.listen(|screen, _, cx| {
+                        let ids = screen.list.ids.clone();
+                        screen.export_games(Some(ids), cx)
+                    })),
+            )
+            .child(
+                btn("copy-games", "database.table.copy_matching_games")
+                    .compact()
+                    .disabled(none)
+                    .on_click(this.listen(|screen, window, cx| {
+                        let ids = screen.list.ids.clone();
+                        screen.open_copy_games(ids, window, cx)
+                    })),
+            )
+            .child(
+                btn(
+                    "delete-games",
+                    ui::i18n::tf(
                         "database.table.delete_matching_games",
                         &[&format_count(count as u64)],
-                    ))
-                    .disabled(count == 0 || blocked)
-                    .on_click(this.listen_event(|screen, _, _, cx| {
-                        let ids = screen.list.ids.clone();
-                        screen.ask_delete(ids, cx)
-                    })),
+                    ),
                 )
-            })
+                .compact()
+                .disabled(none || blocked)
+                .on_click(this.listen(|screen, _, cx| {
+                    let ids = screen.list.ids.clone();
+                    screen.ask_delete(ids, cx)
+                })),
+            )
     }
 
     /// The player's score and most common way out of the repertoire, when a player is
