@@ -36,6 +36,8 @@ pub struct Btn {
     left: bool,
     trailing: Option<&'static str>,
     color: Option<u32>,
+    dashed: bool,
+    pill: bool,
 }
 
 pub fn btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Btn {
@@ -59,6 +61,8 @@ pub fn btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Btn {
         left: false,
         trailing: None,
         color: None,
+        dashed: false,
+        pill: false,
     }
 }
 
@@ -95,6 +99,23 @@ impl Btn {
         self.height = px(28.);
         self.padding = px(10.);
         self.text_size = px(13.);
+        self
+    }
+
+    /// The size for buttons inside the Analyse side panels: 32px, so every control there
+    /// is an easy target.
+    pub fn medium(mut self) -> Self {
+        self.height = px(32.);
+        self.padding = px(10.);
+        self.text_size = px(13.);
+        self
+    }
+
+    /// A square icon-only button of the `medium` size.
+    pub fn square(mut self) -> Self {
+        self.height = px(32.);
+        self.width = Some(px(32.));
+        self.padding = px(0.);
         self
     }
 
@@ -180,6 +201,18 @@ impl Btn {
         self
     }
 
+    /// A dashed outline, for a suggestion that is not applied yet, such as a quick tag.
+    pub fn dashed(mut self) -> Self {
+        self.dashed = true;
+        self
+    }
+
+    /// Fully rounded ends, for chips such as tags.
+    pub fn pill(mut self) -> Self {
+        self.pill = true;
+        self
+    }
+
     /// A small status dot before the label.
     pub fn dot(mut self, color: u32) -> Self {
         self.dot = Some(color);
@@ -226,7 +259,7 @@ impl RenderOnce for Btn {
             .items_center()
             .justify_center()
             .h(self.height)
-            .rounded(px(6.))
+            .rounded(if self.pill { self.height / 2. } else { px(6.) })
             .text_size(self.text_size)
             .font_weight(self.weight)
             .text_color(rgb(fg))
@@ -237,6 +270,9 @@ impl RenderOnce for Btn {
         }
         if let Some(border) = border {
             el = el.border_1().border_color(rgb(border));
+            if self.dashed {
+                el = el.border_dashed();
+            }
         } else {
             el = el.border_1().border_color(gpui::transparent_black());
         }
@@ -408,7 +444,11 @@ impl RenderOnce for HeaderTab {
                     .rounded(px(4.))
                     .border_1()
                     .border_color(gpui::transparent_black())
-                    .when(self.selected, |tab| tab.bg(rgb(T.tab_active)))
+                    // An outline as well as the raised fill, so the chosen tab stands out
+                    // in every palette.
+                    .when(self.selected, |tab| {
+                        tab.bg(rgb(T.tab_active)).border_color(rgb(T.border_strong))
+                    })
             })
             .text_size(px(13.))
             .font_weight(FontWeight::MEDIUM)

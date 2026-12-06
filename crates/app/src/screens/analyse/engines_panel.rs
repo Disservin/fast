@@ -12,16 +12,17 @@ use engine::EngineConfig;
 const COL_EVAL: f32 = 48.;
 const COL_WDL: f32 = 36.;
 const COL_CLOUD: f32 = 44.;
-const COL_ADD: f32 = 24.;
+const COL_ADD: f32 = 32.;
 /// Height of one engine line.
 const LINE_H: f32 = 32.;
+/// Space at the sides of the box that holds an engine's lines.
+const LINE_PAD: f32 = 10.;
 
 impl AnalyseScreen {
     /// Shows the engine controls, search settings, engine lines and online results.
     pub(super) fn render_engines(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let engines = self.model.read(cx).config.engines.clone();
         let mut body = panel()
-            .rounded_none()
             .flex_none()
             .overflow_hidden()
             .child(self.render_engines_header(cx));
@@ -35,7 +36,6 @@ impl AnalyseScreen {
         if self.engine_settings_open {
             body = body.child(self.render_engine_settings(cx));
         }
-        body = body.child(self.render_line_captions());
         let limit = self.model.read(cx).config.analysis_limit;
         let running: Vec<EngineId> = self.live.read(cx).engine_ids();
         // A previewed line whose engine shows no lines here stays on screen at the top.
@@ -51,10 +51,25 @@ impl AnalyseScreen {
             body = body.child(self.render_line_preview(cx));
         }
         for (index, config) in engines.iter().enumerate() {
-            body = body.child(self.render_engine_heading(config, index, limit, cx));
-            if config.use_analysis && running.contains(&config.id) {
-                body = body.child(self.render_engine_lines(config.id, cx));
-            }
+            let heading = self.render_engine_heading(config, index, limit, cx);
+            // A running engine's lines sit in their own box under its row, with the
+            // column captions on top.
+            let lines = (config.use_analysis && running.contains(&config.id)).then(|| {
+                v_flex()
+                    .mx(px(16.))
+                    .mb(px(10.))
+                    .rounded(px(6.))
+                    .border_as(T.divider)
+                    .overflow_hidden()
+                    .child(self.render_line_captions())
+                    .child(self.render_engine_lines(config.id, cx))
+            });
+            body = body.child(
+                v_flex()
+                    .border_b_as(T.divider)
+                    .child(heading)
+                    .children(lines),
+            );
         }
         body.children(self.render_online_footer(cx))
             .into_any_element()
@@ -90,19 +105,36 @@ impl AnalyseScreen {
         let live = self.live.read(cx);
         let (on, paused) = (live.on, live.paused);
         let running = on && !paused;
+        let running_count = if running {
+            live.engines
+                .iter()
+                .filter(|engine| engine.config.use_analysis)
+                .count()
+        } else {
+            0
+        };
         h_flex()
             .h(px(44.))
             .px(px(16.))
-            .gap(px(4.))
+            .gap(px(6.))
             .border_b_as(T.border)
             .child(self.pane_grip(crate::config::AnalysePane::Engines, cx))
             .child(section_label("common.engines"))
+            .when(running_count > 0, |row| {
+                row.child(ui::widgets::status_badge(
+                    ui::i18n::tf(
+                        "analyse.engines_panel.running_count",
+                        &[&running_count.to_string()],
+                    ),
+                    T.good,
+                ))
+            })
             .child(div().flex_1())
+            .child(self.render_online_log_group(cx))
             .child(
                 icon_btn("analyse-add-engine", "icons/plus.svg")
-                    .mini()
-                    .w(24.)
-                    .pad(0.)
+                    .square()
+                    .kind(ui::widgets::BtnKind::Ghost)
                     .tooltip("common.add_engine")
                     .on_click(move |_, cx| {
                         if let Some(workspace) = workspace.upgrade() {
@@ -112,32 +144,9 @@ impl AnalyseScreen {
                     }),
             )
             .child(
-                btn("online-toggle", "analyse.engines_panel.online")
-                    .mini()
-                    .icon("icons/cloud.svg")
-                    .selected(self.online.open)
-                    .tooltip(
-                        "Cloud evaluations from chessdb.cn and the ChessTB tablebase. \
-                         Sends each position you visit while on.",
-                    )
-                    .on_click(this.listen(move |screen, _, cx| screen.toggle_online(cx))),
-            )
-            .child(
-                btn("log-toggle", "common.log")
-                    .mini()
-                    .icon("icons/terminal.svg")
-                    .selected(self.log_panel_open)
-                    .tooltip("analyse.engines_panel.what_engines_send_receive")
-                    .on_click(this.listen(move |screen, _, cx| {
-                        screen.log_panel_open = !screen.log_panel_open;
-                        cx.notify();
-                    })),
-            )
-            .child(
                 icon_btn("engine-settings", "icons/settings.svg")
-                    .mini()
-                    .w(24.)
-                    .pad(0.)
+                    .square()
+                    .kind(ui::widgets::BtnKind::Ghost)
                     .selected(self.engine_settings_open)
                     .tooltip("analyse.engines_panel.lines_search_limit_threads_hash")
                     .on_click(this.listen(move |screen, _, cx| {
@@ -146,6 +155,8 @@ impl AnalyseScreen {
                     })),
             )
             .child(
+                // Outlined, unlike the plain buttons beside it, as it starts and stops
+                // every engine.
                 icon_btn(
                     "pause-engines",
                     if running {
@@ -154,9 +165,7 @@ impl AnalyseScreen {
                         "icons/play.svg"
                     },
                 )
-                .mini()
-                .w(24.)
-                .pad(0.)
+                .square()
                 .tooltip(if running {
                     "analyse.engines_panel.pause_all_engines"
                 } else {
@@ -168,6 +177,51 @@ impl AnalyseScreen {
                     } else {
                         screen.toggle_engine(cx);
                     }
+                })),
+            )
+    }
+
+    /// Online and Log as one control: two toggles sharing an outline.
+    fn render_online_log_group(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let this = cx.entity();
+        let toggle = |id: &'static str, label: &'static str, icon: &'static str, open: bool| {
+            btn(id, label).h(26.).pad(8.).icon(icon).kind(if open {
+                ui::widgets::BtnKind::Selected
+            } else {
+                ui::widgets::BtnKind::Ghost
+            })
+        };
+        h_flex()
+            .flex_none()
+            .h(px(32.))
+            .p(px(2.))
+            .gap(px(2.))
+            .rounded(px(6.))
+            .border_as(T.border_strong)
+            .child(
+                toggle(
+                    "online-toggle",
+                    "analyse.engines_panel.online",
+                    "icons/cloud.svg",
+                    self.online.open,
+                )
+                .tooltip(
+                    "Cloud evaluations from chessdb.cn and the ChessTB tablebase. \
+                     Sends each position you visit while on.",
+                )
+                .on_click(this.listen(move |screen, _, cx| screen.toggle_online(cx))),
+            )
+            .child(
+                toggle(
+                    "log-toggle",
+                    "common.log",
+                    "icons/terminal.svg",
+                    self.log_panel_open,
+                )
+                .tooltip("analyse.engines_panel.what_engines_send_receive")
+                .on_click(this.listen(move |screen, _, cx| {
+                    screen.log_panel_open = !screen.log_panel_open;
+                    cx.notify();
                 })),
             )
     }
@@ -202,7 +256,7 @@ impl AnalyseScreen {
                     .border_t_as(T.divider)
                     .child(
                         btn("quality-arrows", "common.quality_arrows")
-                            .compact()
+                            .medium()
                             .selected(quality_arrows)
                             .tooltip(
                                 "An arrow per engine line, coloured from best to blunder, \
@@ -221,7 +275,7 @@ impl AnalyseScreen {
                                 "replace-cached-analysis",
                                 "analyse.engines_panel.replace_cached_analysis",
                             )
-                            .compact()
+                            .medium()
                             .tooltip("analyse.engines_panel.discard_saved_result_run_fresh")
                             .on_click(this.listen(
                                 move |screen, _, cx| {
@@ -250,7 +304,7 @@ impl AnalyseScreen {
                     .child(self.limit_controls.clone())
                     .child(
                         btn("infinite-search", "analyse.infinite")
-                            .compact()
+                            .medium()
                             .selected(infinite)
                             .tooltip("analyse.engines_panel.search_until_stopped_instead_up")
                             .on_click(this.listen(move |screen, _, cx| {
@@ -272,7 +326,7 @@ impl AnalyseScreen {
         };
         h_flex()
             .h(px(24.))
-            .px(px(16.))
+            .px(px(LINE_PAD))
             .gap(px(8.))
             .bg(rgb(T.surface_2))
             .border_b_as(T.divider)
@@ -312,36 +366,58 @@ impl AnalyseScreen {
                 .options
                 .iter()
                 .any(|option| option.name == "UCI_Chess960");
-        let summary: Vec<String> = if !config.use_analysis {
-            vec![ui::i18n::t("analyse.engines_panel.off").to_owned()]
+        // Each figure is a muted label with its value in mono, as in "Depth 63"; a
+        // status word stands alone.
+        let summary: Vec<(Option<&str>, String)> = if !config.use_analysis {
+            Vec::new()
         } else if unsupported {
-            vec![ui::i18n::t("common.no_chess960_support").to_owned()]
+            vec![(None, ui::i18n::t("common.no_chess960_support").to_owned())]
         } else if stale {
-            vec![ui::i18n::t("analyse.engines_panel.stale").to_owned()]
+            vec![(None, ui::i18n::t("analyse.engines_panel.stale").to_owned())]
         } else if cached {
-            vec![ui::i18n::t("analyse.engines_panel.cached").to_owned()]
+            vec![(None, ui::i18n::t("analyse.engines_panel.cached").to_owned())]
         } else {
             stats.as_ref().map_or_else(
-                || vec!["—".to_owned()],
+                || vec![(None, "—".to_owned())],
                 |stats| {
-                    let mut parts = vec![format!("d{}", stats.depth)];
-                    parts.extend(stats.nodes.map(engine::format_nodes));
-                    parts.extend(stats.nps.map(engine::format_speed));
-                    parts.extend(stats.time_ms.map(super::search_time));
-                    parts.extend(stats.hashfull.map(|full| {
-                        format!("{} {:.0}%", ui::i18n::t("Hash"), f64::from(full) / 10.)
-                    }));
-                    parts.extend(stats.tbhits.filter(|hits| *hits > 0).map(|hits| {
-                        format!(
-                            "{} {}",
-                            ui::i18n::t("analyse.engines_panel.tb"),
-                            engine::format_nodes(hits)
+                    let mut parts = vec![(Some("common.depth"), stats.depth.to_string())];
+                    parts.extend(
+                        stats
+                            .nodes
+                            .map(|nodes| (Some("common.nodes"), engine::format_nodes(nodes))),
+                    );
+                    parts.extend(stats.nps.map(|nps| {
+                        (
+                            Some("analyse.engines_panel.speed"),
+                            engine::format_speed(nps),
                         )
+                    }));
+                    parts.extend(
+                        stats
+                            .time_ms
+                            .map(|ms| (Some("common.time"), super::search_time(ms))),
+                    );
+                    parts.extend(
+                        stats
+                            .hashfull
+                            .map(|full| (Some("Hash"), format!("{:.0}%", f64::from(full) / 10.))),
+                    );
+                    parts.extend(stats.tbhits.filter(|hits| *hits > 0).map(|hits| {
+                        (Some("analyse.engines_panel.tb"), engine::format_nodes(hits))
                     }));
                     parts
                 },
             )
         };
+        let value_colour = if unsupported { T.warn } else { T.fg_2 };
+        let figures = summary.into_iter().map(move |(label, value)| {
+            h_flex()
+                .flex_none()
+                .gap(px(4.))
+                .whitespace_nowrap()
+                .children(label.map(|label| div().text_as(12., T.muted).child(ui::i18n::t(label))))
+                .child(mono(value).text_as(12., value_colour))
+        });
         let tip = {
             let mut lines = vec![
                 format!("{} {}", config.name, config.version)
@@ -363,10 +439,9 @@ impl AnalyseScreen {
         let colour = board_header::engine_colour(config, index);
         let chosen = self.engine_settings_open && self.panel_engine_id(cx) == Some(id);
         v_flex()
-            .border_b_as(T.divider)
             .child(
                 h_flex()
-                    .min_h(px(36.))
+                    .min_h(px(44.))
                     .py(px(6.))
                     .px(px(16.))
                     .gap(px(8.))
@@ -400,6 +475,9 @@ impl AnalyseScreen {
                             .text_color(rgb(if config.use_analysis { T.fg } else { T.muted }))
                             .child(config.name.clone()),
                     )
+                    .when(!config.use_analysis, |row| {
+                        row.child(ui::widgets::badge(ui::i18n::t("common.off")))
+                    })
                     .child(
                         // In a narrow panel the figures wrap onto a second line instead of
                         // running past the edge, each one kept whole.
@@ -410,21 +488,14 @@ impl AnalyseScreen {
                             .flex_wrap()
                             .justify_end()
                             .gap_x(px(12.))
-                            .children(
-                                summary
-                                    .into_iter()
-                                    .map(|part| mono(part).whitespace_nowrap()),
-                            )
-                            .text_as(12., if unsupported { T.warn } else { T.fg_2 })
+                            .children(figures)
                             .tooltip(move |window, cx| {
                                 gpui_component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                             }),
                     )
                     .child(
                         icon_btn(("engine-options", id as usize), "icons/settings.svg")
-                            .mini()
-                            .w(24.)
-                            .pad(0.)
+                            .square()
                             .kind(ui::widgets::BtnKind::Ghost)
                             .selected(chosen)
                             .tooltip("analyse.engines_panel.lines_threads_hash_engine")
@@ -477,7 +548,7 @@ impl AnalyseScreen {
             let row = || {
                 div()
                     .h(px(LINE_H))
-                    .px(px(16.))
+                    .px(px(LINE_PAD))
                     .flex()
                     .items_center()
                     .border_b_as(T.divider)
@@ -543,7 +614,7 @@ impl AnalyseScreen {
                     .group(group.clone())
                     .relative()
                     .h(px(LINE_H))
-                    .px(px(16.))
+                    .px(px(LINE_PAD))
                     .gap(px(8.))
                     .border_b_as(T.divider)
                     .cursor_pointer()
@@ -617,9 +688,7 @@ impl AnalyseScreen {
                                         "icons/chevron-right.svg"
                                     },
                                 )
-                                .mini()
-                                .w(20.)
-                                .pad(0.)
+                                .square()
                                 .kind(ui::widgets::BtnKind::Ghost)
                                 .tooltip(ui::i18n::t(if expanded {
                                     "analyse.engines_panel.collapse"
@@ -658,9 +727,7 @@ impl AnalyseScreen {
                             .group_hover(group, |style| style.opacity(1.))
                             .child(
                                 icon_btn(("add-line", index), "icons/plus.svg")
-                                    .mini()
-                                    .w(24.)
-                                    .pad(0.)
+                                    .square()
                                     .kind(ui::widgets::BtnKind::Ghost)
                                     .tooltip("analyse.engines_panel.add_line_game")
                                     .on_click(this.listen(move |screen, _, cx| {
@@ -682,7 +749,7 @@ impl AnalyseScreen {
             lines = lines.child(
                 div()
                     .h(px(LINE_H))
-                    .px(px(16.))
+                    .px(px(LINE_PAD))
                     .flex()
                     .items_center()
                     .border_b_as(T.divider)

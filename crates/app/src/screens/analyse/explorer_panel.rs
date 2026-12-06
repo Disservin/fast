@@ -51,7 +51,6 @@ impl AnalyseScreen {
             (None, ExplorerSource::Repertoire) => self.render_repertoire_moves(cx),
         };
         panel()
-            .rounded_none()
             .flex_none()
             .overflow_hidden()
             .child(
@@ -78,7 +77,7 @@ impl AnalyseScreen {
         let database = self.explorer_database(cx);
         let picker = h_flex()
             .px(px(16.))
-            .h(px(36.))
+            .h(px(44.))
             .justify_between()
             .border_b_as(T.divider)
             .child(
@@ -104,8 +103,11 @@ impl AnalyseScreen {
                 ))
                 .into_any_element()
         } else if database.is_none() {
-            ui::widgets::note("analyse.explorer_panel.import_pgn_database_screen_add")
-                .into_any_element()
+            empty_state(
+                "icons/database.svg",
+                "analyse.explorer_panel.import_pgn_database_screen_add",
+            )
+            .into_any_element()
         } else if stats.is_empty() && (!loading || held.is_some()) {
             self.render_out_of_book(cx).into_any_element()
         } else {
@@ -123,14 +125,20 @@ impl AnalyseScreen {
             .my_games()
             .map(|entry| entry.path.clone());
         if mine.is_none() {
-            return ui::widgets::note("analyse.explorer_panel.download_import_games_database_tab")
-                .into_any_element();
+            return empty_state(
+                "icons/download.svg",
+                "analyse.explorer_panel.download_import_games_database_tab",
+            )
+            .into_any_element();
         }
         let held = self.held_mine.as_ref().filter(|_| self.db_task.is_some());
         let stats = held.unwrap_or(&self.mine);
         if stats.is_empty() {
-            return ui::widgets::note("analyse.explorer_panel.have_not_reached_position_games")
-                .into_any_element();
+            return empty_state(
+                "icons/search.svg",
+                "analyse.explorer_panel.have_not_reached_position_games",
+            )
+            .into_any_element();
         }
         self.render_stat_table("mine", stats, mine, held.is_some(), cx)
     }
@@ -141,8 +149,11 @@ impl AnalyseScreen {
         let path = self.analysed_san_path();
         let model = self.model.read(cx);
         if self.tree.header("FEN").is_some() {
-            return ui::widgets::note("analyse.explorer_panel.repertoires_start_initial_position")
-                .into_any_element();
+            return empty_state(
+                "icons/book-open.svg",
+                "analyse.explorer_panel.repertoires_start_initial_position",
+            )
+            .into_any_element();
         }
         let moves: Vec<String> = model
             .repertoire
@@ -150,23 +161,20 @@ impl AnalyseScreen {
             .map(|moves| moves.iter().map(|node| node.san.clone()).collect())
             .unwrap_or_default();
         if moves.is_empty() {
-            return v_flex()
-                .child(ui::widgets::note(
-                    "analyse.explorer_panel.repertoire_has_no_moves_position",
-                ))
-                .child(
-                    h_flex().px(px(16.)).pb(px(12.)).child(
-                        btn(
-                            "explorer-add-rep",
-                            "analyse.explorer_panel.add_position_repertoire",
-                        )
-                        .compact()
-                        .on_click(
-                            this.listen(|screen, _, cx| screen.add_position_to_repertoire(cx)),
-                        ),
-                    ),
+            return empty_state(
+                "icons/book-open.svg",
+                "analyse.explorer_panel.repertoire_has_no_moves_position",
+            )
+            .child(
+                btn(
+                    "explorer-add-rep",
+                    "analyse.explorer_panel.add_position_repertoire",
                 )
-                .into_any_element();
+                .medium()
+                .icon("icons/plus.svg")
+                .on_click(this.listen(|screen, _, cx| screen.add_position_to_repertoire(cx))),
+            )
+            .into_any_element();
         }
         let pos = self.analysed_pos();
         let notation = model.config.board.notation;
@@ -221,7 +229,7 @@ impl AnalyseScreen {
         // Flat like the rest of the table: the move reads as data, and the hover
         // background shows it can be played.
         btn(id, label)
-            .mini()
+            .medium()
             .mono()
             .kind(ui::widgets::BtnKind::Ghost)
             .color(T.fg)
@@ -419,9 +427,12 @@ impl AnalyseScreen {
             "analyse.explorer_panel.position_not_repertoire"
         };
         v_flex()
+            .items_center()
+            .text_center()
             .px(px(16.))
-            .py(px(14.))
+            .py(px(20.))
             .gap(px(6.))
+            .child(empty_icon("icons/book-open.svg"))
             .child(
                 div()
                     .text_size(px(13.))
@@ -432,20 +443,23 @@ impl AnalyseScreen {
             )
             .child(
                 div()
+                    .max_w(px(320.))
                     .text_as(12., T.muted)
                     .children(theory.map(|text| format!("{text} ")))
                     .child(ui::i18n::t(repertoire)),
             )
             .child(
                 h_flex()
-                    .mt(px(4.))
+                    .mt(px(6.))
                     .gap(px(6.))
+                    .flex_wrap()
+                    .justify_center()
                     .when_some(
                         last_book.filter(|node| *node != self.current),
                         |row, node| {
                             row.child(
                                 btn("jump-to-book", "analyse.explorer_panel.jump_last_book_move")
-                                    .compact()
+                                    .medium()
                                     .on_click(this.listen(move |screen, window, cx| {
                                         screen.jump(node, window, cx)
                                     })),
@@ -455,7 +469,8 @@ impl AnalyseScreen {
                     .when(!in_repertoire && self.tree.header("FEN").is_none(), |row| {
                         row.child(
                             btn("explorer-add-rep", "analyse.add_repertoire")
-                                .compact()
+                                .medium()
+                                .icon("icons/plus.svg")
                                 .on_click(
                                     this.listen(|screen, _, cx| {
                                         screen.add_position_to_repertoire(cx)
@@ -494,6 +509,36 @@ impl AnalyseScreen {
         self.rebuild_rows(cx);
         cx.notify();
     }
+}
+
+/// An empty Explorer, centred: an icon over a short explanation. Callers add buttons
+/// under it.
+fn empty_state(icon: &'static str, text: &str) -> gpui::Div {
+    v_flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(16.))
+        .py(px(20.))
+        .text_center()
+        .child(empty_icon(icon))
+        .child(
+            div()
+                .max_w(px(320.))
+                .text_as(13., T.muted)
+                .child(ui::i18n::t(text).to_owned()),
+        )
+}
+
+/// The icon of an empty Explorer, in a round inset.
+fn empty_icon(icon: &'static str) -> gpui::Div {
+    div()
+        .size(px(36.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(rgb(T.surface_2))
+        .child(ui::widgets::icon(icon, px(18.), T.muted))
 }
 
 /// The average rating, or a dash when no game has both ratings.

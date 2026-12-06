@@ -374,6 +374,8 @@ pub struct PanelSizes {
     pub scoresheet_collapsed: bool,
     /// None keeps the board fitted to the available space.
     pub board_size: Option<u32>,
+    /// Height of the Analyse position note's text box, in pixels.
+    pub note_height: u32,
 }
 
 impl Default for PanelSizes {
@@ -382,6 +384,7 @@ impl Default for PanelSizes {
             scoresheet_width: 300,
             scoresheet_collapsed: false,
             board_size: None,
+            note_height: 96,
         }
     }
 }
@@ -1009,6 +1012,7 @@ mod tests {
             scoresheet_width: 360,
             scoresheet_collapsed: false,
             board_size: Some(480),
+            note_height: 96,
         };
         config.engines.push(EngineConfig {
             id: 3,

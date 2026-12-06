@@ -36,8 +36,9 @@ pub(super) fn wdl_bar(wdl: Option<Wdl>) -> gpui::AnyElement {
     h_flex()
         .h(px(10.))
         .w_full()
+        .gap(px(1.))
         .overflow_hidden()
-        .rounded(px(1.))
+        .rounded(px(2.))
         .children(
             [
                 (wdl.win, T.fg),

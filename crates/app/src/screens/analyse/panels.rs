@@ -115,7 +115,7 @@ impl AnalyseScreen {
                     .when(!restricted.is_empty(), |row| {
                         row.child(
                             btn("search-all-moves", ui::i18n::t("common.all_moves"))
-                                .compact()
+                                .medium()
                                 .on_click(this.listen(move |screen, _, cx| {
                                     screen.search_moves_open = false;
                                     screen
@@ -134,7 +134,7 @@ impl AnalyseScreen {
                                     "analyse.panels.restrict"
                                 },
                             )
-                            .compact()
+                            .medium()
                             .kind(ui::widgets::BtnKind::Ghost)
                             .tooltip(ui::i18n::t(
                                 "analyse.panels.choose_moves_engine_searches_position",
@@ -164,7 +164,7 @@ impl AnalyseScreen {
                             )
                             .to_string();
                             btn(("search-move", index), san)
-                                .h(26.)
+                                .h(32.)
                                 .pad(7.)
                                 .mono()
                                 .selected(restricted.contains(&uci))
@@ -217,7 +217,7 @@ impl AnalyseScreen {
             .child(div().flex_1())
             .child({
                 btn("restart-engine", "analyse.panels.restart_engine")
-                    .compact()
+                    .medium()
                     .tooltip(ui::i18n::t("analyse.panels.quit_engine_start_again"))
                     .on_click(this.listen(move |screen, _, cx| {
                         screen.live.update(cx, |live, cx| live.relaunch(id, cx));
@@ -225,7 +225,7 @@ impl AnalyseScreen {
             })
             .child(
                 btn("all-options", "analyse.panels.all_options")
-                    .compact()
+                    .medium()
                     .tooltip(ui::i18n::t(
                         "analyse.panels.every_option_engine_offers_settings",
                     ))

@@ -103,6 +103,22 @@ pub fn badge(text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
+/// A badge in a status colour with a dot before its text, such as a green `1 running`.
+pub fn status_badge(text: impl Into<SharedString>, colour: u32) -> Div {
+    h_flex()
+        .flex_none()
+        .h(px(22.))
+        .px(px(7.))
+        .gap(px(5.))
+        .rounded(px(4.))
+        .border_as(colour)
+        .text_as(11., colour)
+        .font_weight(FontWeight::MEDIUM)
+        .whitespace_nowrap()
+        .child(div().size(px(6.)).rounded_full().bg(rgb(colour)))
+        .child(text.into())
+}
+
 /// A badge holding a muted label and its value, such as `DTZ 21`.
 pub fn stat(label: impl Into<SharedString>, value: impl Into<SharedString>) -> Div {
     h_flex()

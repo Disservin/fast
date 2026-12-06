@@ -41,7 +41,8 @@ impl AnalyseScreen {
             .child(self.render_preview_actions(has_row, cx))
     }
 
-    /// Play on board, Add variation, To repertoire and Copy line for the previewed line.
+    /// Play on board, the main action, then Add variation and To repertoire, and Copy line
+    /// at the right end, for the previewed line.
     fn render_preview_actions(&self, has_row: bool, cx: &mut Context<Self>) -> gpui::Div {
         let this = cx.entity();
         h_flex()
@@ -50,7 +51,8 @@ impl AnalyseScreen {
             .flex_wrap()
             .child(
                 btn("play-line", "analyse.line_preview.play_board")
-                    .compact()
+                    .medium()
+                    .primary()
                     .pad(9.)
                     .disabled(!has_row)
                     .tooltip(ui::i18n::t("analyse.line_preview.play_line_board"))
@@ -58,7 +60,7 @@ impl AnalyseScreen {
             )
             .child(
                 btn("add-variation", "analyse.line_preview.add_variation")
-                    .compact()
+                    .medium()
                     .pad(9.)
                     .disabled(!has_row)
                     .tooltip(ui::i18n::t("analyse.line_preview.add_as_variation"))
@@ -66,17 +68,16 @@ impl AnalyseScreen {
             )
             .child(
                 btn("add-rep", "analyse.line_preview.repertoire")
-                    .compact()
+                    .medium()
                     .pad(9.)
                     .disabled(!has_row)
                     .tooltip(ui::i18n::t("analyse.add_repertoire"))
                     .on_click(this.listen(move |screen, _, cx| screen.add_to_repertoire(cx))),
             )
+            .child(div().flex_1())
             .child(
                 icon_btn("copy-line", "icons/copy.svg")
-                    .compact()
-                    .w(28.)
-                    .pad(0.)
+                    .square()
                     .disabled(!has_row)
                     .tooltip(ui::i18n::t("analyse.line_preview.copy_line"))
                     .on_click(this.listen(move |screen, _, cx| screen.copy_pv(cx))),

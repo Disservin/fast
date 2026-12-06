@@ -52,6 +52,22 @@ pub(super) fn move_squares(mv: &Move) -> Option<(chess_core::Square, chess_core:
     Some((mv.from()?, mv.to()))
 }
 
+/// A move as it is written in a line, such as `12.Nf3` or `12…Nf3`. With `dim` the move
+/// number is in `faint`, so the moves themselves are easier to scan.
+fn move_label(label: &str, dim: bool) -> Div {
+    let number_end = label
+        .starts_with(|c: char| c.is_ascii_digit())
+        .then(|| label.find(['.', '…']))
+        .flatten()
+        .map(|at| at + label[at..].chars().next().map_or(0, char::len_utf8));
+    match number_end {
+        Some(at) if dim => h_flex()
+            .child(div().text_color(rgb(T.faint)).child(label[..at].to_owned()))
+            .child(label[at..].to_owned()),
+        _ => div().child(label.to_owned()),
+    }
+}
+
 impl AnalyseScreen {
     /// The moves being looked at beyond the game position, which the engines and the
     /// table follow; none while the kibitz analyses the preview instead.
@@ -275,7 +291,7 @@ impl AnalyseScreen {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| this.end_pv_highlight(index, cx)),
                     )
-                    .child(label.to_owned()),
+                    .child(move_label(label, !highlighted)),
             );
         }
         let peek = self
@@ -306,7 +322,7 @@ impl AnalyseScreen {
                             "analyse.panels.drag_across_moves_highlight_ctrl",
                         )))
                         .child(
-                            btn("pv-back", "common.back_game").compact().on_click(
+                            btn("pv-back", "common.back_game").medium().on_click(
                                 cx.entity()
                                     .listen(move |screen, _, cx| screen.exit_pv_preview(cx)),
                             ),
@@ -434,11 +450,10 @@ impl AnalyseScreen {
                             cx.notify();
                         }
                     }))
-                    .child(if move_index == 0 {
-                        first_move.0.to_owned()
-                    } else {
-                        label.to_owned()
-                    }),
+                    .child(move_label(
+                        if move_index == 0 { first_move.0 } else { label },
+                        true,
+                    )),
             );
         }
         // Size the clipping viewport independently of the moves' intrinsic width,

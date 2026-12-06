@@ -245,7 +245,7 @@ impl AnalyseScreen {
                 .when(!cloud_moves.is_empty(), |row| {
                     row.child(
                         btn("all-cloud-moves", "analyse.online.all_cloud_moves")
-                            .mini()
+                            .medium()
                             .kind(ui::widgets::BtnKind::Ghost)
                             .color(T.accent)
                             .selected(self.online_all)
@@ -263,7 +263,7 @@ impl AnalyseScreen {
                 let san = cloud.san.clone();
                 list = list.child(
                     btn(("cloud-move", index), format!("{} {score}", cloud.san))
-                        .mini()
+                        .medium()
                         .mono()
                         .pad(6.)
                         .tooltip("analyse.online.play_move")

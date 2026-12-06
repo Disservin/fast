@@ -96,8 +96,8 @@ decoration is kept to a minimum.
 - `panel()`: `surface`, a 1px `border`, a 6px radius and no shadow. Never use gradients or
   shadows anywhere.
 - Radii: 6px for panels and buttons, 4px for inputs, badges and key caps, and 3px for checkboxes.
-  The panels in the column right of the Analyse board (Engine, the moves table, Line
-  preview, Log, Position note and the position editor) are square: `panel().rounded_none()`.
+  Engines, Explorer and Position note are rounded cards with 8px between them. Log, Review
+  and the position editor are square: `panel().rounded_none()`.
 - Panel content has 16px of horizontal padding. A panel header is a 44px row with a
   `section_label` on the left, actions on the right and a 1px bottom border.
 - Use a 4px spacing scale: 4 or 6 between controls in a group, 8 to 10 between groups, 14 to 16 between sections.
@@ -105,9 +105,10 @@ decoration is kept to a minimum.
 
 ### Controls
 
-- `btn()` comes in three sizes: 36px by default (forms and dialogs), `.compact()` at 28px (panel and
-  toolbar controls) and `.mini()` at 24px (small toggles inside a panel header). Use the
-  smallest size that fits the context.
+- `btn()` comes in four sizes: 36px by default (forms and dialogs), `.medium()` at 32px (every
+  button in the Engines, Explorer and Position note panels, with `.square()` for icon-only ones),
+  `.compact()` at 28px (other panel and toolbar controls) and `.mini()` at 24px (small toggles
+  inside a panel header). Use the smallest size that fits the context.
 - Use `.primary()` (an `accent` fill) for at most one main action per area. Most buttons are
   normal: `surface` with a `border_strong` outline.
 - Tabs in a panel header use `header_tab()`: full header height, the chosen one in `fg` with a

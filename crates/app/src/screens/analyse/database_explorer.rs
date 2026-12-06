@@ -432,13 +432,17 @@ impl AnalyseScreen {
             .key_context("FastButton")
             .track_focus(&self.explorer_focus)
             .w_full()
-            .h(px(24.))
-            .pl(px(4.))
-            .pr(px(2.))
-            .gap(px(4.))
-            .rounded(px(4.))
-            .border_1()
-            .border_color(gpui::transparent_black())
+            .h(px(32.))
+            .pl(px(10.))
+            .pr(px(8.))
+            .gap(px(6.))
+            .rounded(px(6.))
+            .bg(rgb(T.surface))
+            .border_as(if open.is_some() {
+                T.accent
+            } else {
+                T.border_strong
+            })
             .cursor_pointer()
             .hover(|style| style.bg(rgb(T.hover)))
             .focus_visible(|style| style.border_2().border_color(rgb(T.accent)))
@@ -470,15 +474,15 @@ impl AnalyseScreen {
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
                     .font_family(ui::SANS)
-                    .text_color(rgb(if open.is_some() { T.fg } else { T.muted }))
-                    .child(name.to_uppercase()),
+                    .text_color(rgb(T.fg))
+                    .child(name),
             )
             .child(ui::widgets::icon(
                 "icons/chevron-down.svg",
-                px(12.),
+                px(14.),
                 T.muted,
             ));
         let menu = open.map(|highlight| {

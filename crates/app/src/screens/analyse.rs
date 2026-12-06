@@ -228,6 +228,8 @@ pub struct AnalyseScreen {
     moves_can_fold: bool,
     /// Keyboard focus for each panel's grip, indexed by `AnalysePane`.
     pane_focus: [FocusHandle; crate::config::AnalysePane::COUNT],
+    /// The handle under the position note that changes its height.
+    note_resize_focus: FocusHandle,
     /// The width of the Explorer's results bars at the last paint, so a percentage is
     /// only drawn where it fits its part of the bar.
     results_bar_width: gpui::Pixels,
@@ -490,6 +492,7 @@ impl AnalyseScreen {
             dragging_pane: None,
             moves_can_fold: true,
             pane_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
+            note_resize_focus: cx.focus_handle().tab_stop(true),
             results_bar_width: px(0.),
             explorer_focus: cx.focus_handle().tab_stop(true),
             move_cache: crate::explorer::MoveCache::default(),

@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.5
 
+- Analyse: Engines, Explorer and Position note are rounded cards with matching headers and larger buttons. Engine rows show labelled figures and a running count, Explorer has a clearer source switch and drop-down, and the note box is taller and can be resized.
 - Analyse: the Threads stepper in the engine settings works again.
 - Analyse: each engine row shows its tablebase hits next to hash when it reports any.
 - Analyse: the board image notification shows the saved path in a bordered inset and opens its folder when clicked.

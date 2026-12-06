@@ -1,5 +1,7 @@
 //! The position note: free text kept with the position in every game, and quick tags.
 
+use gpui::{DragMoveEvent, KeyDownEvent};
+
 use super::*;
 
 /// The note with `tag` added as `[tag]` on its own last line, or taken out when it is
@@ -34,57 +36,151 @@ impl AnalyseScreen {
         cx.notify();
     }
 
-    /// The Position note panel: the note, where it is kept, and the quick tags.
+    /// The Position note panel: a header with where the note is kept, the note in a box
+    /// whose height can be dragged or changed with the arrow keys, and the quick tags.
     pub(super) fn render_position_note(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
         let text = self.note.read(cx).value().to_string();
-        let mut tags = h_flex().flex_wrap().gap(px(4.)).mt(px(8.));
+        let height = self.model.read(cx).config.panels.note_height as f32;
+        let mut tags = h_flex().flex_wrap().gap(px(6.)).mt(px(10.));
         // The tags are set in Settings › Analysis.
         let names = self.model.read(cx).config.note_tags.clone();
         for (index, tag) in names.into_iter().enumerate() {
             let on = text.contains(&format!("[{tag}]"));
-            let label = if on {
-                ui::i18n::t(&tag).to_owned()
+            let chip = btn(("note-tag", index), ui::i18n::t(&tag).to_owned())
+                .medium()
+                .pill()
+                .pad(12.)
+                .selected(on);
+            // A tag not in the note yet is a dashed suggestion with a plus.
+            let chip = if on {
+                chip
             } else {
-                format!("+ {}", ui::i18n::t(&tag))
+                chip.dashed().icon("icons/plus.svg").color(T.fg_2)
             };
             tags = tags.child(
-                btn(("note-tag", index), label)
-                    .mini()
-                    .selected(on)
-                    .tooltip(if on {
-                        "analyse.position_note.remove_tag_note"
-                    } else {
-                        "analyse.position_note.add_tag_note"
-                    })
-                    .on_click(this.listen(move |screen, window, cx| {
-                        screen.toggle_note_tag(&tag, window, cx)
-                    })),
+                chip.tooltip(if on {
+                    "analyse.position_note.remove_tag_note"
+                } else {
+                    "analyse.position_note.add_tag_note"
+                })
+                .on_click(
+                    this.listen(move |screen, window, cx| screen.toggle_note_tag(&tag, window, cx)),
+                ),
             );
         }
-        panel()
-            .rounded_none()
-            .flex_none()
-            .p(px(16.))
+        let header = h_flex()
+            .h(px(44.))
+            .px(px(16.))
+            .gap(px(6.))
+            .border_b_as(T.border)
+            .child(self.pane_grip(crate::config::AnalysePane::Note, cx))
+            .child(section_label("common.position_note"))
+            .child(div().flex_1())
             .child(
                 h_flex()
-                    .mb(px(8.))
-                    .gap(px(8.))
-                    .child(self.pane_grip(crate::config::AnalysePane::Note, cx))
-                    .child(section_label("common.position_note"))
-                    .child(div().flex_1())
-                    .child(div().text_as(11., T.muted).child(ui::i18n::t(
+                    .min_w_0()
+                    .gap(px(4.))
+                    .child(ui::widgets::icon("icons/check.svg", px(14.), T.good))
+                    .child(div().truncate().text_as(12., T.muted).child(ui::i18n::t(
                         "analyse.position_note.saved_position_all_games",
                     ))),
+            );
+        let note = div()
+            .id("position-note-box")
+            .relative()
+            .bg(rgb(T.bg))
+            .rounded(px(4.))
+            .on_drag_move(
+                cx.listener(|screen, event: &DragMoveEvent<ResizeNote>, _, cx| {
+                    let height = f32::from(event.event.position.y - event.bounds.origin.y);
+                    screen.set_note_height(height, cx);
+                }),
             )
             .child(
-                div().bg(rgb(T.bg)).rounded(px(4.)).child(
-                    gpui_component::input::Textarea::new(&self.note)
-                        .h(px(64.))
-                        .text_size(px(13.)),
-                ),
+                gpui_component::input::Textarea::new(&self.note)
+                    .h(px(height))
+                    .text_size(px(14.)),
             )
-            .child(tags)
+            .child(self.render_note_resize_handle(cx));
+        panel()
+            .flex_none()
+            .child(header)
+            .child(v_flex().p(px(16.)).child(note).child(tags))
+    }
+
+    /// The strip along the bottom of the note: drag it, or focus it and press the up and
+    /// down arrows, to make the note shorter or taller.
+    fn render_note_resize_handle(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let keys = cx.entity();
+        div()
+            .id("position-note-resize")
+            .track_focus(&self.note_resize_focus)
+            .absolute()
+            .left_0()
+            .right_0()
+            .bottom(px(-5.))
+            .h(px(10.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor(gpui::CursorStyle::ResizeUpDown)
+            .role(gpui::Role::Slider)
+            .aria_label(ui::i18n::t("analyse.position_note.resize_note"))
+            .tooltip(|window, cx| {
+                gpui_component::tooltip::Tooltip::new(ui::i18n::t(
+                    "analyse.position_note.resize_note",
+                ))
+                .build(window, cx)
+            })
+            .on_drag(ResizeNote, |drag, _, _, cx| cx.new(|_| drag.clone()))
+            .on_key_down(move |event: &KeyDownEvent, _, cx| {
+                let step = match event.keystroke.key.as_str() {
+                    "up" => -16.,
+                    "down" => 16.,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                keys.update(cx, |screen, cx| {
+                    let height = screen.model.read(cx).config.panels.note_height as f32;
+                    screen.set_note_height(height + step, cx);
+                });
+            })
+            .child(
+                div()
+                    .w(px(28.))
+                    .h(px(4.))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(gpui::transparent_black())
+                    .bg(rgb(T.border_strong)),
+            )
+            .hover(|style| style.bg(rgb(T.hover)))
+            .focus_visible(|style| style.border_2().border_color(rgb(T.accent)))
+    }
+
+    /// Saves a new height for the note's text box, kept between 64 and 400 pixels.
+    fn set_note_height(&mut self, height: f32, cx: &mut Context<Self>) {
+        let height = height.clamp(64., 400.).round() as u32;
+        if self.model.read(cx).config.panels.note_height == height {
+            return;
+        }
+        self.model.update(cx, |model, cx| {
+            model.config.panels.note_height = height;
+            model.schedule_config_save(cx);
+        });
+        cx.notify();
+    }
+}
+
+/// The position note's resize strip being dragged.
+#[derive(Clone)]
+struct ResizeNote;
+
+impl Render for ResizeNote {
+    /// Nothing follows the pointer: the note itself changes height.
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size(px(1.))
     }
 }
 
