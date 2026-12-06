@@ -5,6 +5,9 @@ Settings › Changelog shows this file. Describe the finished changes since each
 ## 0.1.6
 
 - Analyse: the Table and Text layouts of the moves pane are one switch, so only one can be chosen.
+
+- Settings: clearer Simplified Chinese wording for analysis, engine settings, database tools and training.
+
 - Settings: the interface is available in Simplified Chinese.
 - Settings: a new OLED theme with a pure black background.
 - Analyse: the moves pane marks inaccuracies, mistakes and blunders found by the game review with ?!, ? and ?? in their quality colour.
