@@ -1,6 +1,59 @@
-//! The preview of the selected game.
+//! The preview of the selected game: its board at the key moment, the moves around
+//! it, its review, and opening it in Analyse.
 
 use super::*;
+
+/// The previewed game and the board showing it.
+pub(super) struct Preview {
+    pub board: Entity<BoardView>,
+    pub details: Option<GameDetails>,
+    /// Comments and side variations after each mainline move.
+    notes: Vec<MoveNotes>,
+    /// The ply the board shows.
+    key: usize,
+    task: Option<Task<()>>,
+}
+
+impl Preview {
+    pub(super) fn new(board: Entity<BoardView>) -> Self {
+        Self {
+            board,
+            details: None,
+            notes: Vec::new(),
+            key: 0,
+            task: None,
+        }
+    }
+}
+
+/// The first ply of `details` whose position the filter's position search matched: the
+/// position reached, or the same pawns or material. `None` without a position search.
+fn matching_ply(details: &GameDetails, filter: &Filter) -> Option<usize> {
+    if filter.position.is_none() && filter.pawn_structure.is_none() && filter.material.is_none() {
+        return None;
+    }
+    let tree = chess_core::parse_pgn(&details.to_pgn())
+        .ok()?
+        .into_iter()
+        .next()?;
+    std::iter::once(GameTree::ROOT)
+        .chain(tree.mainline())
+        .enumerate()
+        .find_map(|(ply, node)| {
+            let pos = &tree.node(node).pos;
+            let pattern = chess_core::PositionPattern::of(pos);
+            (filter
+                .position
+                .is_none_or(|hash| hash == position_hash(pos))
+                && filter
+                    .pawn_structure
+                    .is_none_or(|hash| hash == pattern.pawn_hash)
+                && filter
+                    .material
+                    .is_none_or(|material| material == pattern.material))
+            .then_some(ply)
+        })
+}
 
 /// "13.Ne2 Ne8 14.h4?!" from a stored game and its deviation like "14.h4".
 pub(super) fn leak_context(left: &str, sans: &[String]) -> String {
@@ -174,6 +227,128 @@ pub(super) fn move_snippet(
 }
 
 impl DatabaseScreen {
+    /// Selects a game in the table and loads it into the preview, at the ply the
+    /// position search matched or else its key moment.
+    pub(super) fn select_game(&mut self, id: Option<i64>, cx: &mut Context<Self>) {
+        self.list.selected = id;
+        self.preview.details = None;
+        let Some((id, path)) = id.zip(self.selected_db.clone()) else {
+            self.preview.task = None;
+            cx.notify();
+            return;
+        };
+        self.preview.task = Some(crate::event_reader::spawn_job(
+            cx,
+            move || Database::open(path).and_then(|db| db.game(id)),
+            |this, found, cx| {
+                let Some(details) = found.ok().flatten() else {
+                    return;
+                };
+                let key = matching_ply(&details, &this.list.applied)
+                    .unwrap_or_else(|| key_moment(&details));
+                this.show_in_preview(details, key, cx);
+            },
+        ));
+        cx.notify();
+    }
+
+    /// Puts a loaded game in the preview at ply `key`.
+    fn show_in_preview(&mut self, details: GameDetails, key: usize, cx: &mut Context<Self>) {
+        let mut tree = if details.start_fen.is_empty() {
+            GameTree::new()
+        } else if details.chess960 {
+            GameTree::from_fen_variant(&details.start_fen, chess_core::Variant::Chess960)
+                .unwrap_or_default()
+        } else {
+            GameTree::from_fen(&details.start_fen).unwrap_or_default()
+        };
+        let mut node = GameTree::ROOT;
+        for san in details.sans.iter().take(key) {
+            match tree.add_san(node, san) {
+                Ok(next) => node = next,
+                Err(_) => break,
+            }
+        }
+        let pos: Chess = tree.node(node).pos.clone();
+        let last = tree
+            .node(node)
+            .mv
+            .as_ref()
+            .and_then(|mv| Some((mv.from()?, mv.to())));
+        let flipped = self
+            .model
+            .read(cx)
+            .config
+            .my_side_flipped(&details.row.white, &details.row.black)
+            .unwrap_or(false);
+        self.preview.board.update(cx, |board, cx| {
+            board.set_flipped(flipped, cx);
+            board.set_position(pos, last, false, cx);
+        });
+        self.preview.key = key;
+        self.preview.notes = move_notes(&details);
+        self.preview.details = Some(details);
+        cx.notify();
+    }
+
+    /// Opens the previewed game in a new Analyse tab at the previewed move, with its
+    /// review. Saving there writes the changes back to this database.
+    pub(super) fn open_in_analyse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(details), Some(entry)) = (&self.preview.details, &self.db_snapshot) else {
+            return;
+        };
+        let origin = crate::screens::analyse::DbGame {
+            path: entry.path.clone(),
+            id: details.row.id,
+            name: entry.name.clone(),
+        };
+        let key = self.preview.key;
+        let details = details.clone();
+        if let Some(workspace) = self.workspace.upgrade() {
+            workspace.update(cx, |workspace, cx| {
+                workspace.open_db_game(&details, key, origin, window, cx);
+            });
+        }
+    }
+
+    /// Opens a game from the table in Analyse, loading it first when it is not the one
+    /// in the preview.
+    pub(super) fn open_game_in_analyse(
+        &mut self,
+        id: i64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .preview
+            .details
+            .as_ref()
+            .is_some_and(|details| details.row.id == id)
+        {
+            return self.open_in_analyse(window, cx);
+        }
+        let Some(path) = self.selected_db.clone() else {
+            return;
+        };
+        self.list.selected = Some(id);
+        let task =
+            cx.background_spawn(async move { Database::open(path).and_then(|db| db.game(id)) });
+        cx.spawn_in(window, async move |this, cx| {
+            let Some(details) = task.await.ok().flatten() else {
+                return;
+            };
+            let _ = this.update_in(cx, |this, window, cx| {
+                let key = key_moment(&details);
+                this.show_in_preview(details, key, cx);
+                this.open_in_analyse(window, cx);
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// The preview panel: players, event, review, the board and the moves around the
+    /// key moment, with Open in Analyse, Edit and Delete.
     pub(super) fn render_preview(
         &mut self,
         scale: f32,
@@ -182,19 +357,22 @@ impl DatabaseScreen {
         let this = cx.entity();
         let mut column = v_flex().p(px(16.));
         column = column.child(section_label("common.preview").mb(px(9.)));
-        if let Some(preview) = &self.preview {
+        if let Some(preview) = &self.preview.details {
             let row = &preview.row;
             let mut meta = Vec::new();
             if !row.event.is_empty() && row.event != "?" {
                 let round = if row.round.is_empty() || row.round == "?" {
                     String::new()
                 } else {
-                    format!(", Round {}", row.round)
+                    ui::i18n::tf("database.preview.round", &[&row.round])
                 };
                 meta.push(format!("{}{round}", row.event));
             }
             meta.push(result_text(&row.result));
-            meta.push(format!("{} moves", row.moves_count()));
+            meta.push(ui::i18n::tf(
+                "database.preview.moves_count",
+                &[&row.moves_count().to_string()],
+            ));
             column = column
                 .child(
                     div()
@@ -243,7 +421,7 @@ impl DatabaseScreen {
                     list = list.child(FindingRow {
                         finding,
                         on_click: std::rc::Rc::new(this.listen(move |screen, window, cx| {
-                            screen.preview_key = ply;
+                            screen.preview.key = ply;
                             screen.open_in_analyse(window, cx);
                         })),
                     });
@@ -258,13 +436,13 @@ impl DatabaseScreen {
                 div()
                     .size(ui::board::snap_board_size(px(249.), scale))
                     .flex_none()
-                    .child(self.preview_board.clone()),
+                    .child(self.preview.board.clone()),
             )
-            .when_some(self.preview.as_ref(), |column, preview| {
-                column.child(move_snippet(preview, &self.preview_notes, self.preview_key))
+            .when_some(self.preview.details.as_ref(), |column, preview| {
+                column.child(move_snippet(preview, &self.preview.notes, self.preview.key))
             })
             .child({
-                let previewed = self.preview.as_ref().map(|preview| preview.row.id);
+                let previewed = self.preview.details.as_ref().map(|preview| preview.row.id);
                 let delete = this.clone();
                 h_flex()
                     .gap(px(6.))

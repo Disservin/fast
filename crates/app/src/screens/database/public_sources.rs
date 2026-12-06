@@ -79,7 +79,7 @@ impl PublicSource {
 impl DatabaseScreen {
     /// Asks the server how large the chosen file is, in the background.
     fn check_download_size(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(public) = self.add_database.as_mut().map(|add| &mut add.public) else {
+        let Some(public) = self.add_database_mut().map(|add| &mut add.public) else {
             return;
         };
         let Some(url) = public.chosen(cx).map(|file| file.url) else {
@@ -99,10 +99,8 @@ impl DatabaseScreen {
         cx.spawn_in(window, async move |this, cx| {
             let bytes = task.await;
             let _ = this.update(cx, |screen, cx| {
-                let Some(PublicFiles::Ready(ready)) = screen
-                    .add_database
-                    .as_mut()
-                    .map(|add| &mut add.public.files)
+                let Some(PublicFiles::Ready(ready)) =
+                    screen.add_database_mut().map(|add| &mut add.public.files)
                 else {
                     return;
                 };
@@ -124,14 +122,16 @@ impl DatabaseScreen {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(public) = self.add_database.as_mut().map(|add| &mut add.public) else {
+        if let Some(add) = self.add_database_mut() {
+            add.error = None;
+        }
+        let Some(public) = self.add_database_mut().map(|add| &mut add.public) else {
             return;
         };
         if public.catalog == catalog {
             return;
         }
         public.catalog = catalog;
-        self.collection_error = None;
         let Some(catalog) = catalog else {
             public.files = PublicFiles::None;
             cx.notify();
@@ -142,7 +142,7 @@ impl DatabaseScreen {
         cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
             let _ = this.update_in(cx, |screen, window, cx| {
-                let Some(public) = screen.add_database.as_mut().map(|add| &mut add.public) else {
+                let Some(public) = screen.add_database_mut().map(|add| &mut add.public) else {
                     return;
                 };
                 // The user may have picked another collection meanwhile.
@@ -202,7 +202,7 @@ impl DatabaseScreen {
                     .flex()
                     .items_center()
                     .text_as(13., T.muted)
-                    .child(ui::i18n::t("Loading…"))
+                    .child(ui::i18n::t("common.loading"))
                     .into_any_element(),
             ),
             PublicFiles::Ready(ready) => Some(select_el(&ready.picker).into_any_element()),

@@ -296,7 +296,7 @@ impl AnalyseScreen {
                 let mut after = pos.clone();
                 after.play_unchecked(mv);
                 let numbered = chess_core::notation::numbered(self.analysed_ply() + 1, &label);
-                (path.clone(), position_hash(&after), numbered)
+                (path.clone(), GameTree::fen_of(&after), numbered)
             });
             let share = stat.games as f64 * 100. / total.games.max(1) as f64;
             rows = rows.child(
@@ -367,14 +367,14 @@ impl AnalyseScreen {
         &self,
         id: (&'static str, usize),
         games: u64,
-        target: Option<(std::path::PathBuf, u64, String)>,
+        target: Option<(std::path::PathBuf, String, String)>,
     ) -> impl IntoElement + use<> {
         let workspace = self.workspace.clone();
         mono(format_count(games))
             .id(gpui::SharedString::from(format!("{}-count-{}", id.0, id.1)))
             .text_as(12., T.fg_2)
             .whitespace_nowrap()
-            .when_some(target, |cell, (path, hash, label)| {
+            .when_some(target, |cell, (path, fen, label)| {
                 cell.cursor_pointer()
                     .hover(|style| style.text_color(rgb(T.accent)).underline())
                     .tooltip(|window, cx| {
@@ -384,12 +384,12 @@ impl AnalyseScreen {
                         .build(window, cx)
                     })
                     .on_click(move |_, window, cx| {
-                        let (path, label) = (path.clone(), label.clone());
+                        let (path, fen, label) = (path.clone(), fen.clone(), label.clone());
                         if let Some(workspace) = workspace.upgrade() {
                             workspace.update(cx, |workspace, cx| {
                                 workspace.show_position_in_database(
                                     path,
-                                    hash,
+                                    fen,
                                     ui::i18n::tf("common.after", &[&label]),
                                     window,
                                     cx,

@@ -61,7 +61,7 @@ a separate Zed git rev, which would give two incompatible copies of GPUI. Bump t
 
 Each screen is a root file and a folder of the same name. The root file (`screens/database.rs`)
 holds the screen's state struct, its constructor, its `Render` impl and the module list. Each file
-in the folder (`screens/database/filter.rs`, `import.rs`, `table.rs` and so on) adds an
+in the folder (`screens/database/filters.rs`, `import.rs`, `table.rs` and so on) adds an
 `impl DatabaseScreen` block for one concern and starts with `use super::*;`. The root file
 imports the items its submodules share, so siblings reach each other through it. Tests sit in
 the file whose code they cover. The shell follows the same pattern (`shell.rs` and `shell/`:
@@ -101,7 +101,7 @@ Cancel keeps the finished batches. Copies get ids above the target's
 positions are left to the background position index update that follows the database
 re-scan. The structure index, when the target has one, is written with each batch. The
 Database screen runs the copy in `cx.background_spawn` with progress and Cancel in the
-collection bar; moving deletes the copied games from the source afterwards, and a merge
+job strip; moving deletes the copied games from the source afterwards, and a merge
 can remove the source database once it is complete.
 
 ## Window decorations
@@ -273,12 +273,31 @@ opens those games in the Database tab. When no game reaches the position, the pa
 after which move the game left named theory (`chess_core::classify_depth`) and whether the
 position is in the repertoire, with buttons to go back to theory or add it.
 
-The Database screen uses a searchable collection picker with Add database and Manage
-in a compact header. The picker follows collection changes and selections made by
-imports or restored tabs. A separate games toolbar shows matching counts, toggles
-the filter sidebar with an active-group count, and offers import. Review/export,
-rename, duplicate, re-import and account updates live under More actions. Score and
-opening leak use one compact summary row. The optional preview stays beside the table.
+The Database screen keeps one home for each kind of action:
+
+- The bar across the top (`picker.rs`) holds the searchable database picker with Add
+  database beside it, then Add games (a PGN file, Lichess or Chess.com, and updates of
+  accounts linked to the shown database) and the Database menu (Properties, Rename,
+  Duplicate, Merge another database, Clean up, Re-import, Export all games, Remove).
+- The results header (`table.rs`) shows the matching count, the Filters toggle and the
+  Matching games menu (engine review, PGN export, copy or move, delete), which acts on
+  the games the filter shows.
+- The filter column (`filter_column.rs`, state in `filters.rs`) holds saved searches, the
+  main filters, a Position section and folded More filters. The Position section takes a
+  FEN, filled by Use board or by a count clicked in the explorer, and matches games that
+  reach it or share its pawns or material.
+
+State is grouped by concern: `FilterForm` (the fields and the `Filter` they make),
+`GameList` (`results.rs`: ids, paged rows, order, selection), `Preview`, `Jobs` and one
+`Option<Dialog>` (`dialogs.rs`), so at most one dialog is open. Long tasks (import,
+download, new database, copy, structure index, review) register in `Jobs` (`jobs.rs`)
+with the databases they write to. A task that would write to a database another job is
+writing to waits, and only one review runs at a time. Every job shows as a row in one
+strip above the table with its progress, Cancel and, for reviews, Pause; the app-wide
+position index update shares the strip. Closing the tab cancels its jobs. Quick changes
+(rename, delete, move, edit, clean up) go through `DatabaseScreen::change_database`,
+which runs the change on a background task and re-reads the database list. On windows
+narrower than 1320px the filter column and the preview take turns beside the table.
 File selection first uses GPUI's platform-native picker. If the Linux desktop portal
 is unavailable, `file_dialog.rs` runs a native alternative on a background worker:
 Windows common dialogs through PowerShell under WSL (with `wslpath` conversion), or
@@ -288,12 +307,13 @@ Database exports use `model::save_pgn`: Save As suggests a portable filename fro
 collection name and lets the user choose the folder and filename.
 The Windows fallback uses a PGN file filter and confirms overwrites.
 
-Database collection management lives in `screens/database/management.rs`. It loads
-collection statistics, saves names/descriptions in SQLite `meta`, merges exact player
-names and previews duplicate or empty-game IDs on background workers. Cleanup uses
-the existing deletion confirmation and transactional index/review cleanup; duplicates
-with different annotations remain distinct. Reference selection saves
-`config.explorer_default`. Whole-collection export ignores the table's active filters.
+Properties (`properties.rs`) loads a database's figures, saves its description in SQLite
+`meta` and its reference choice in `config.explorer_default`, and builds the structure
+index. Clean up (`maintenance.rs`) merges exact player names and finds duplicate or empty
+games on background workers, then asks through the usual delete confirmation; duplicates
+with different annotations remain distinct. `Database::export_pgn` writes exports to a
+`.part` file and renames it when complete, and refuses to overwrite the database itself;
+Export all games ignores the table's filters.
 `database_sources.rs` installs local PGN, gzip, zstd, ZIP and 7z archives and consistent
 read-only snapshots of Fast SQLite files. Web installation fetches an explicit HTTPS URL
 or a file from `public_databases.rs`, which reads the download listings of TWIC, Lichess
@@ -303,7 +323,7 @@ report progress (with a fraction of the download, or of the file read) and accep
 cancellation; only a complete checkpointed temporary
 database is published to the database directory. Normal use stays offline until an
 installation is requested. `AppModel::remove_database` serves both Settings and the
-management dialog, preserving removed files in the recoverable `removed` folder.
+Database menu, preserving removed files in the recoverable `removed` folder.
 
 ## Online lookups
 
@@ -380,7 +400,7 @@ The UI thread never blocks on engines or databases.
   by My games and leak detection. Removing a reference database checkpoints its WAL
   in a background task, moves the file into `databases/removed`, clears linked accounts
   and saved database preferences, then emits `ModelEvent::Databases`. My games is protected.
-  The Database sidebar can create an empty
+  Add database can create an empty
   database on a background task, reserving a unique file with `create_new`, then selecting
   it and opening the inline name editor.
 - **Games table:** ids for the filter are loaded once and rows are paged on demand as

@@ -1,18 +1,47 @@
-//! Editing a stored game's details.
+//! Editing a stored game's players, ratings, result and other headers.
 
 use super::*;
 
-/// A whole number typed in a field, or `None` when it is empty or unreadable.
-pub(super) fn number(input: &Entity<InputState>, cx: &gpui::App) -> Option<i64> {
-    input.read(cx).value().trim().parse().ok()
+/// The results a game can be given in the game editor, as stored.
+const RESULTS: [&str; 4] = ["1-0", "1/2-1/2", "0-1", "*"];
+
+/// The open game editor: a field for each header and the chosen result.
+pub(super) struct GameEditor {
+    id: i64,
+    white: Entity<InputState>,
+    black: Entity<InputState>,
+    white_elo: Entity<InputState>,
+    black_elo: Entity<InputState>,
+    event: Entity<InputState>,
+    round: Entity<InputState>,
+    date: Entity<InputState>,
+    eco: Entity<InputState>,
+    result: usize,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl GameEditor {
+    /// The fields in the order they appear, for focus and Enter handling.
+    fn inputs(&self) -> [&Entity<InputState>; 8] {
+        [
+            &self.white,
+            &self.black,
+            &self.white_elo,
+            &self.black_elo,
+            &self.event,
+            &self.round,
+            &self.date,
+            &self.eco,
+        ]
+    }
 }
 
 impl DatabaseScreen {
     /// Opens the editor for a game's players, ratings, result and other headers.
     pub(super) fn open_editor(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
-        let row = match self.rows.get(&id) {
+        let row = match self.list.rows.get(&id) {
             Some(row) => row.clone(),
-            None => match &self.preview {
+            None => match &self.preview.details {
                 Some(preview) if preview.row.id == id => preview.row.clone(),
                 _ => return,
             },
@@ -57,13 +86,13 @@ impl DatabaseScreen {
                 }));
         }
         editor.white.update(cx, |input, cx| input.focus(window, cx));
-        self.editing = Some(editor);
-        cx.notify();
+        self.open_dialog(Dialog::EditGame(editor), cx);
     }
 
     /// Stores the edited headers and closes the editor.
     pub(super) fn save_editor(&mut self, cx: &mut Context<Self>) {
-        let (Some(editor), Some(path)) = (&self.editing, self.selected_db.clone()) else {
+        let (Some(Dialog::EditGame(editor)), Some(path)) = (&self.dialog, self.selected_db.clone())
+        else {
             return;
         };
         let text = |input: &Entity<InputState>| input.read(cx).value().trim().to_owned();
@@ -77,7 +106,8 @@ impl DatabaseScreen {
         };
         let (Ok(white_elo), Ok(black_elo)) = (elo(&editor.white_elo), elo(&editor.black_elo))
         else {
-            self.model.toast("Ratings must be whole numbers.", cx);
+            self.model
+                .toast("database.editor.ratings_whole_numbers", cx);
             return;
         };
         let info = GameInfo {
@@ -92,29 +122,28 @@ impl DatabaseScreen {
             eco: text(&editor.eco).to_uppercase(),
         };
         let id = editor.id;
-        self.editing = None;
-        cx.notify();
-        let task = cx.background_spawn(async move {
-            Database::open(&path).and_then(|db| db.update_game_info(id, &info))
-        });
-        let model = self.model.clone();
-        cx.spawn(async move |_, cx| {
-            let result = task.await;
-            model.update(cx, |model, cx| {
-                match result {
-                    Ok(()) => model.toast("Saved the game.", cx),
-                    Err(err) => model.toast(format!("Could not save the game: {err}"), cx),
-                }
-                model.refresh_leaks(cx);
-                cx.emit(ModelEvent::Databases);
-            });
-        })
-        .detach();
+        self.close_dialog(cx);
+        self.change_database(
+            path,
+            cx,
+            move |database| Ok(database.update_game_info(id, &info)?),
+            |screen, result, cx| {
+                screen.model.update(cx, |model, cx| {
+                    match result {
+                        Ok(()) => model.toast("database.editor.saved", cx),
+                        Err(err) => model.toast(
+                            ui::i18n::tf("database.editor.could_not_save", &[&err.to_string()]),
+                            cx,
+                        ),
+                    }
+                    model.refresh_leaks(cx);
+                });
+            },
+        );
     }
 
     /// The game editor over the tab: players, ratings, result, event, round, date and ECO.
-    pub(super) fn render_editor(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let editor = self.editing.as_ref()?;
+    pub(super) fn render_editor(&self, editor: &GameEditor, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
         let result = choice(
             "edit-result",
@@ -125,7 +154,7 @@ impl DatabaseScreen {
             editor.result,
             cx,
             |screen, index| {
-                if let Some(editor) = &mut screen.editing {
+                if let Some(Dialog::EditGame(editor)) = &mut screen.dialog {
                     editor.result = index;
                 }
             },
@@ -141,9 +170,7 @@ impl DatabaseScreen {
         let input = |label: &'static str, state: &Entity<InputState>| {
             field(label, text_input(state).height(32.)).into_any_element()
         };
-        let body = v_flex()
-            .px(px(16.))
-            .py(px(14.))
+        let body = dialogs::dialog_body()
             .gap(px(10.))
             .child(pair(
                 input("common.white", &editor.white),
@@ -162,30 +189,18 @@ impl DatabaseScreen {
                 input("common.date", &editor.date),
                 input("database.eco", &editor.eco),
             ));
-        let (cancel, save) = (this.clone(), this.clone());
-        let footer = h_flex()
-            .justify_end()
-            .gap(px(6.))
-            .px(px(16.))
-            .py(px(12.))
-            .border_t_as(T.border)
-            .child(btn("edit-cancel", "common.cancel").on_click(cancel.listen(
-                move |screen, _, cx| {
-                    screen.editing = None;
-                    cx.notify();
-                },
-            )))
-            .child(
-                btn("edit-save", "common.save")
-                    .primary()
-                    .on_click(save.listen(move |screen, _, cx| screen.save_editor(cx))),
-            );
-        Some(dialog(
+        let save = btn("edit-save", "common.save")
+            .primary()
+            .on_click(this.listen(move |screen, _, cx| screen.save_editor(cx)))
+            .into_any_element();
+        dialogs::dialog(
             "game-editor",
             "database.editor.edit_game",
             480.,
-            body.child(footer).into_any_element(),
+            v_flex()
+                .child(body)
+                .child(dialogs::dialog_footer("edit-cancel", cx, [save])),
             this,
-        ))
+        )
     }
 }

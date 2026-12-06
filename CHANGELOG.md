@@ -4,6 +4,12 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
+- Database: every database action has one place: Add games and the Database menu beside the picker, and a Matching games menu above the table for review, export, copying and deleting.
+- Database: imports, downloads, copies, index builds and reviews show together in one strip above the table, each with its own Cancel, and work on different databases can run at the same time.
+- Database: the Position filter takes the Analyse board with Use board and finds games reaching it or sharing its pawns or material; saved searches keep it.
+- Database: on narrow windows a Preview button shows the preview in place of the filters.
+- Database: the score and most common leak show only when a player is set, and the preview opens at the position the search matched.
+- Database: removing a database asks first, and exporting games never leaves half a file behind.
 - Analyse: the Table and Text layouts of the moves pane are one switch, so only one can be chosen.
 
 - Settings: clearer Simplified Chinese wording for analysis, engine settings, database tools and training.

@@ -23,14 +23,27 @@ impl Render for DraggedGame {
     }
 }
 
+/// Fixed column widths of the games table.
+const ROW_H: f32 = 37.5;
+const W_NUMBER: f32 = 48.;
+const W_RESULT: f32 = 82.;
+const W_LEFT: f32 = 99.;
+const W_MOVES: f32 = 78.;
+const W_DATE: f32 = 116.;
+const W_SOURCE: f32 = 87.;
+const W_ACC: f32 = 44.;
+
 impl DatabaseScreen {
-    /// Separates game searching from less frequent review, export and collection actions.
-    pub(super) fn render_main_header(
+    /// The count of matching games with the Filters toggle and Clear filters on the
+    /// left, and on the right the Preview toggle on narrow windows and the menu of
+    /// actions on the matching games.
+    pub(super) fn render_results_header(
         &mut self,
+        wide: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let this = cx.entity();
-        let filtered = self.active_filter_count(cx);
+        let filtered = self.filters.set_count(cx);
         h_flex()
             .flex_wrap()
             .justify_between()
@@ -42,7 +55,7 @@ impl DatabaseScreen {
                     .child(
                         mono(ui::i18n::tf(
                             "database.table.matching_games",
-                            &[&format_count(self.stats.games)],
+                            &[&format_count(self.list.stats.games)],
                         ))
                         .text_size(px(14.))
                         .font_weight(FontWeight::SEMIBOLD),
@@ -60,9 +73,12 @@ impl DatabaseScreen {
                             },
                         )
                         .compact()
-                        .selected(self.filters_open)
+                        .selected(self.filters_open && (wide || !self.preview_open))
                         .on_click(this.listen(move |screen, _, cx| {
                             screen.filters_open = !screen.filters_open;
+                            if screen.filters_open {
+                                screen.preview_open = false;
+                            }
                             cx.notify();
                         }))
                     })
@@ -79,208 +95,112 @@ impl DatabaseScreen {
             .child(
                 h_flex()
                     .gap(px(6.))
-                    .children(self.render_review_progress(cx))
-                    .child({
-                        btn("import-games", "database.import_games")
-                            .compact()
-                            .on_click(
-                                this.listen(move |screen, window, cx| {
-                                    screen.prompt_import(window, cx)
-                                }),
-                            )
+                    .when(!wide, |row| {
+                        row.child(
+                            btn("toggle-preview", "common.preview")
+                                .compact()
+                                .selected(self.preview_open && !self.filters_open)
+                                .on_click(this.listen(move |screen, _, cx| {
+                                    screen.preview_open =
+                                        !screen.preview_open || screen.filters_open;
+                                    if screen.preview_open {
+                                        screen.filters_open = false;
+                                    }
+                                    cx.notify();
+                                })),
+                        )
                     })
-                    .child(self.render_more_actions(cx)),
+                    .child(self.render_games_menu(cx)),
             )
     }
 
-    /// While a review runs: the position and game it is on, and Pause or Resume.
-    fn render_review_progress(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+    /// The menu of actions on the matching games: engine review, PGN export, copying or
+    /// moving them, and deleting them.
+    fn render_games_menu(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        use gpui_component::{Disableable as _, menu::DropdownMenu as _};
         let this = cx.entity();
-        let reviewing = self.reviewing.as_ref()?;
-        Some(
-            h_flex()
-                .gap(px(6.))
-                .when(reviewing.engines == 1, |row| {
-                    row.child(
-                        mono(ui::i18n::tf(
-                            "database.table.position",
-                            &[&reviewing.ply.to_string(), &reviewing.plies.to_string()],
-                        ))
-                        .text_size(px(12.)),
-                    )
-                })
-                .child(
-                    mono(ui::i18n::tf(
-                        "database.table.review",
-                        &[
-                            &reviewing
-                                .finished
-                                .load(std::sync::atomic::Ordering::Relaxed)
-                                .min(reviewing.total)
-                                .to_string(),
-                            &reviewing.total.to_string(),
-                        ],
-                    ))
-                    .text_size(px(12.)),
-                )
-                .child(
-                    btn(
-                        "review-pause",
-                        if reviewing.paused.load(std::sync::atomic::Ordering::Relaxed) {
-                            "database.table.resume"
-                        } else {
-                            "common.pause"
-                        },
-                    )
-                    .compact()
-                    .on_click(this.listen(move |screen, _, cx| screen.toggle_review_pause(cx))),
-                ),
-        )
-    }
-
-    /// More actions: review settings and Analyse all, export, copying games, rename, duplicate,
-    /// re-import and updating linked accounts.
-    fn render_more_actions(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        use gpui_component::{button::Button, menu::DropdownMenu as _};
-        let this = cx.entity();
-        let selected = self.selected_db.clone();
-        let renamable = selected
-            .as_ref()
-            .is_some_and(|path| self.can_rename(path, cx));
-        let reimport = self.db_snapshot.as_ref().and_then(|entry| {
-            entry
-                .source_file
-                .clone()
-                .map(|file| (entry.path.clone(), file))
-        });
-        let review_running = self.reviewing.is_some();
-        let no_games = self.ids.is_empty() || self.collection_busy();
-        let review_disabled = !review_running
-            && (selected.is_none() || self.review_selected_only && self.selected.is_none());
-        let accounts: Vec<_> = self
-            .model
-            .read(cx)
-            .config
-            .accounts
-            .iter()
-            .enumerate()
-            .filter(|(_, account)| Some(&account.database) == selected.as_ref())
-            .map(|(index, account)| (index, account.site, account.name.clone()))
-            .collect();
-        Button::new("database-more-actions")
-            .label(ui::i18n::t("common.more_actions"))
-            .compact()
-            .h(px(28.))
+        let count = self.list.ids.len();
+        let blocked = self
+            .selected_db
+            .as_deref()
+            .is_none_or(|path| self.jobs.blocks(path));
+        let reviewing = self.jobs.reviewing();
+        picker::menu_button("games-menu", "database.table.games_menu")
+            .disabled(self.selected_db.is_none())
             .dropdown_menu(move |menu, _, _| {
-                let rename_path = selected.clone();
-                let duplicate_path = selected.clone();
-                let mut menu = menu
-                    .item(
-                        PopupMenuItem::new(ui::i18n::t("database.table.review_settings")).on_click(
-                            this.listen_event(move |screen, _, _, cx| {
-                                screen.set_review_settings_open(true, cx)
-                            }),
-                        ),
-                    )
-                    .item(
-                        PopupMenuItem::new(ui::i18n::t(if review_running {
-                            "database.table.stop_review"
-                        } else {
-                            "Analyse all"
-                        }))
-                        .disabled(review_disabled)
-                        .on_click(
-                            this.listen_event(move |screen, _, _, cx| screen.analyse_all(cx)),
-                        ),
-                    )
-                    .item(
-                        PopupMenuItem::new(ui::i18n::t("database.table.export_matching_games"))
-                            .disabled(selected.is_none())
-                            .on_click(
-                                this.listen_event(move |screen, _, _, cx| screen.export_pgn(cx)),
-                            ),
-                    )
-                    .item(
-                        PopupMenuItem::new(ui::i18n::t("database.table.copy_matching_games"))
-                            .disabled(selected.is_none() || no_games)
-                            .on_click(this.listen_event(move |screen, _, window, cx| {
-                                let ids = screen.ids.clone();
-                                screen.open_copy_games(ids, window, cx)
-                            })),
-                    )
-                    .item(
-                        PopupMenuItem::new(ui::i18n::t("database.table.rename_database"))
-                            .disabled(!renamable)
-                            .on_click(this.listen_event(move |screen, _, window, cx| {
-                                if let Some(path) = &rename_path {
-                                    screen.start_rename(path.clone(), window, cx);
-                                }
-                            })),
-                    )
-                    .item(
-                        PopupMenuItem::new(ui::i18n::t("database.table.duplicate_database"))
-                            .disabled(selected.is_none())
-                            .on_click(this.listen_event(move |screen, _, _, cx| {
-                                if let Some(path) = &duplicate_path {
-                                    screen.duplicate_db(path.clone(), cx);
-                                }
-                            })),
-                    );
-                if let Some(target) = &reimport {
-                    let target = target.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(ui::i18n::t("database.table.re_import_file")).on_click(
-                            this.listen_event(move |screen, _, _, cx| {
-                                screen.confirm_reimport = Some(target.clone());
-                                cx.notify();
-                            }),
-                        ),
-                    );
-                }
-                for (index, site, name) in &accounts {
-                    let index = *index;
-                    menu =
-                        menu.item(
-                            PopupMenuItem::new(ui::i18n::tf(
-                                "database.table.update",
-                                &[name, site.name()],
-                            ))
-                            .on_click(this.listen_event(
-                                move |screen, _, _, cx| screen.update_account(index, cx),
-                            )),
-                        );
-                }
-                menu
+                let item = |label: &str| PopupMenuItem::new(ui::i18n::t(label));
+                menu.item(
+                    item("database.table.review_games")
+                        .disabled(count == 0 || blocked || reviewing)
+                        .on_click(this.listen_event(|screen, _, _, cx| {
+                            screen.open_dialog(Dialog::Review, cx)
+                        })),
+                )
+                .item(
+                    item("database.table.export_matching_games")
+                        .disabled(count == 0)
+                        .on_click(this.listen_event(|screen, _, _, cx| {
+                            let ids = screen.list.ids.clone();
+                            screen.export_games(Some(ids), cx)
+                        })),
+                )
+                .item(
+                    item("database.table.copy_matching_games")
+                        .disabled(count == 0)
+                        .on_click(this.listen_event(|screen, _, window, cx| {
+                            let ids = screen.list.ids.clone();
+                            screen.open_copy_games(ids, window, cx)
+                        })),
+                )
+                .separator()
+                .item(
+                    PopupMenuItem::new(ui::i18n::tf(
+                        "database.table.delete_matching_games",
+                        &[&format_count(count as u64)],
+                    ))
+                    .disabled(count == 0 || blocked)
+                    .on_click(this.listen_event(|screen, _, _, cx| {
+                        let ids = screen.list.ids.clone();
+                        screen.ask_delete(ids, cx)
+                    })),
+                )
             })
     }
 
-    /// Keeps the score and most common opening leak on a compact summary line.
-    pub(super) fn render_stats(&self) -> impl IntoElement + use<> {
-        h_flex()
-            .flex_wrap()
-            .flex_none()
-            .gap(px(16.))
-            .text_size(px(13.))
-            .child(
-                h_flex()
-                    .gap(px(8.))
-                    .child(section_label("common.score"))
-                    .child(mono(if self.stats.games == 0 {
-                        "—".to_owned()
-                    } else {
-                        format!("{:.1}%", self.stats.score_percent)
-                    })),
-            )
-            .child(
-                h_flex()
-                    .min_w_0()
-                    .gap(px(8.))
-                    .child(section_label("Most common leak"))
-                    .child(
-                        mono(self.leak_text.clone().unwrap_or_else(|| "—".to_owned()))
-                            .text_color(rgb(T.warn)),
-                    ),
-            )
+    /// The player's score and most common way out of the repertoire, when a player is
+    /// set, since both are counted from that player's side.
+    pub(super) fn render_summary(&self) -> Option<impl IntoElement + use<>> {
+        if self.list.applied.player.trim().is_empty() {
+            return None;
+        }
+        let stats = &self.list.stats;
+        Some(
+            h_flex()
+                .flex_wrap()
+                .flex_none()
+                .gap(px(16.))
+                .text_size(px(13.))
+                .child(
+                    h_flex()
+                        .gap(px(8.))
+                        .child(section_label("common.score"))
+                        .child(mono(if stats.games == 0 {
+                            "—".to_owned()
+                        } else {
+                            format!("{:.1}%", stats.score_percent)
+                        })),
+                )
+                .child(
+                    h_flex()
+                        .min_w_0()
+                        .gap(px(8.))
+                        .child(section_label("database.table.most_common_leak"))
+                        .child(
+                            mono(self.list.leak.clone().unwrap_or_else(|| "—".to_owned()))
+                                .text_color(rgb(T.warn)),
+                        ),
+                ),
+        )
     }
 
     /// A column heading that sorts the table by its column. The sorted one is `fg`
@@ -294,7 +214,7 @@ impl DatabaseScreen {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let this = cx.entity();
-        let sorted = (self.sort.key == key).then_some(self.sort.descending);
+        let sorted = (self.list.sort.key == key).then_some(self.list.sort.descending);
         let heading = ui::widgets::sort_heading(
             ("sort", key as usize),
             label,
@@ -309,7 +229,7 @@ impl DatabaseScreen {
     }
 
     pub(super) fn render_table(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let busy = self.querying.then(|| {
+        let busy = self.list.querying.then(|| {
             div()
                 .absolute()
                 .left_0()
@@ -331,7 +251,7 @@ impl DatabaseScreen {
             .child(self.sort_heading(SortKey::Date, "common.date", Some(W_DATE), cx))
             .child(self.sort_heading(SortKey::Source, "common.source", Some(W_SOURCE), cx))
             .child(self.sort_heading(SortKey::Accuracy, "database.table.acc", Some(W_ACC), cx));
-        let count = self.ids.len();
+        let count = self.list.ids.len();
         let list = uniform_list(
             "games-table",
             count,
@@ -342,14 +262,14 @@ impl DatabaseScreen {
                     .collect::<Vec<_>>()
             }),
         )
-        .track_scroll(&self.scroll)
+        .track_scroll(&self.list.scroll)
         .size_full();
         let list = div()
             .relative()
             .flex_1()
             .min_h_0()
             .child(list)
-            .vertical_scrollbar(&self.scroll);
+            .vertical_scrollbar(&self.list.scroll);
         let rows_height = (count as f32 * ROW_H).min(450.) + 35.;
         panel()
             .flex()
@@ -366,8 +286,8 @@ impl DatabaseScreen {
         index: usize,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
-        let id = self.ids[index];
-        let selected = self.selected == Some(id);
+        let id = self.list.ids[index];
+        let selected = self.list.selected == Some(id);
         let this = cx.entity();
         let row_el = h_flex()
             .id(("game", index))
@@ -389,8 +309,9 @@ impl DatabaseScreen {
                     }
                 }),
             )
-            .when(self.sort.key == SortKey::FileOrder, |row| {
+            .when(self.list.sort.key == SortKey::FileOrder, |row| {
                 let label: SharedString = self
+                    .list
                     .rows
                     .get(&id)
                     .map(|game| format!("{} – {}", game.white, game.black))
@@ -405,7 +326,6 @@ impl DatabaseScreen {
                 }))
             })
             .context_menu({
-                let shown = self.ids.len();
                 move |menu, _, _| {
                     menu.item(
                         PopupMenuItem::new(ui::i18n::t("database.open_analyse")).on_click(
@@ -436,20 +356,6 @@ impl DatabaseScreen {
                             }),
                         ),
                     )
-                    .when(shown > 1, |menu| {
-                        menu.item(
-                            PopupMenuItem::new(format!(
-                                "Delete all {} shown games…",
-                                format_count(shown as u64)
-                            ))
-                            .on_click(this.listen_event(
-                                move |screen, _, _, cx| {
-                                    let ids = screen.ids.clone();
-                                    screen.ask_delete(ids, cx)
-                                },
-                            )),
-                        )
-                    })
                 }
             })
             .when(selected, |row| {
@@ -463,7 +369,7 @@ impl DatabaseScreen {
                         .bg(rgb(T.accent)),
                 )
             });
-        let Some(game) = self.rows.get(&id) else {
+        let Some(game) = self.list.rows.get(&id) else {
             return row_el.child(div().text_color(rgb(T.faint)).child("…"));
         };
         let name = |name: &str, elo: Option<i64>, winner: bool, annotated: bool| {

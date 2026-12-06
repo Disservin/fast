@@ -588,6 +588,8 @@ pub struct SavedFilter {
     pub event: String,
     pub only_annotated: bool,
     pub pattern_fen: String,
+    /// Games reaching the position in `pattern_fen`.
+    pub reach_position: bool,
     pub pattern_pawns: bool,
     pub pattern_material: bool,
     pub only_left_repertoire: bool,

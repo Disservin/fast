@@ -1,6 +1,114 @@
-//! Batch review: analysing many games with an engine.
+//! Batch review: analysing the matching games with engines, storing each position's
+//! evaluation and each game's accuracy.
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+};
 
 use super::*;
+
+/// How long each position is searched.
+#[derive(Clone, Copy, Debug)]
+pub enum ReviewLimit {
+    Time(u64),
+    Depth(u32),
+    Nodes(u64),
+}
+
+impl ReviewLimit {
+    const ALL: [Self; 4] = [
+        Self::Time(100),
+        Self::Time(500),
+        Self::Depth(18),
+        Self::Nodes(500_000),
+    ];
+
+    /// The limit as stored with reviews and in their identity, so it stays in English.
+    fn label(self) -> String {
+        match self {
+            Self::Time(ms) => format!("{ms} ms / position"),
+            Self::Depth(depth) => format!("Depth {depth}"),
+            Self::Nodes(nodes) => format!("{nodes} nodes"),
+        }
+    }
+
+    /// The limit as the review dialog shows it.
+    fn display(self) -> String {
+        match self {
+            Self::Time(ms) => ui::i18n::tf("database.review.ms_per_position", &[&ms.to_string()]),
+            Self::Depth(depth) => ui::i18n::tf("database.review.depth", &[&depth.to_string()]),
+            Self::Nodes(nodes) => ui::i18n::tf("database.review.nodes", &[&format_count(nodes)]),
+        }
+    }
+
+    fn limits(self) -> engine::Limits {
+        match self {
+            Self::Time(ms) => engine::Limits {
+                movetime_ms: Some(ms),
+                ..Default::default()
+            },
+            Self::Depth(depth) => engine::Limits {
+                depth: Some(depth),
+                ..Default::default()
+            },
+            Self::Nodes(nodes) => engine::Limits {
+                nodes: Some(nodes),
+                ..Default::default()
+            },
+        }
+    }
+}
+
+/// The search limit and the side whose accuracy goes in the table.
+#[derive(Clone, Copy, Debug)]
+struct ReviewSettings {
+    limit: ReviewLimit,
+    side: usize,
+}
+
+/// The position one review engine has reached in its current game.
+#[derive(Clone, Copy)]
+struct ReviewProgress {
+    plies: usize,
+    ply: usize,
+}
+
+/// Shared state of a batch review: stop and pause flags, and the queue of games that
+/// every engine takes its next game from.
+struct ReviewControlRef<'a> {
+    cancelled: &'a AtomicBool,
+    paused: &'a AtomicBool,
+    next: &'a AtomicUsize,
+    finished: &'a AtomicUsize,
+}
+
+/// The choices in the review dialog, kept while the tab is open.
+pub(super) struct ReviewOptions {
+    engine: Option<engine::EngineId>,
+    /// Index into `ReviewLimit::ALL`.
+    limit: usize,
+    /// The filtered player, White, Black or both.
+    side: usize,
+    /// Only the selected game rather than all matching games.
+    selected_only: bool,
+}
+
+impl ReviewOptions {
+    /// Starts on the first engine set up for review.
+    pub(super) fn new(config: &crate::config::Config) -> Self {
+        Self {
+            engine: config
+                .engines
+                .iter()
+                .find(|engine| engine.enabled && engine.use_review)
+                .map(|engine| engine.id),
+            limit: 0,
+            side: 0,
+            selected_only: false,
+        }
+    }
+}
 
 /// The most engines a batch review may run at once: one per logical CPU.
 pub(super) fn max_review_engines() -> u32 {
@@ -22,11 +130,8 @@ struct PositionSearch<'a> {
 type Found = (Option<i32>, Option<i32>, u32, String);
 
 /// Waits while the review is paused. Returns true when it was cancelled meanwhile.
-fn wait_while_paused(
-    paused: &std::sync::atomic::AtomicBool,
-    cancelled: &std::sync::atomic::AtomicBool,
-) -> bool {
-    use std::sync::atomic::Ordering;
+fn wait_while_paused(paused: &AtomicBool, cancelled: &AtomicBool) -> bool {
+    use Ordering;
     while paused.load(Ordering::Relaxed) && !cancelled.load(Ordering::Relaxed) {
         smol::block_on(smol::Timer::after(std::time::Duration::from_millis(50)));
     }
@@ -41,11 +146,11 @@ fn search_position(
     events: &smol::channel::Receiver<engine::EngineEvent>,
     search_id: &mut u64,
     search: PositionSearch<'_>,
-    paused: &std::sync::atomic::AtomicBool,
-    cancelled: &std::sync::atomic::AtomicBool,
+    paused: &AtomicBool,
+    cancelled: &AtomicBool,
 ) -> anyhow::Result<Option<Found>> {
+    use Ordering;
     use engine::{EngineEvent, Score, SearchRequest};
-    use std::sync::atomic::Ordering;
     let pos = search.pos;
     let mut eval = None;
     let mut mate_distance = None;
@@ -169,7 +274,7 @@ fn store_summary(
 }
 
 /// Runs engine review for each game on a worker thread and stores the accuracy.
-pub(super) fn review_games(
+fn review_games(
     engine: &engine::EngineConfig,
     path: &std::path::Path,
     ids: &[i64],
@@ -178,8 +283,8 @@ pub(super) fn review_games(
     control: ReviewControlRef<'_>,
     mut on_progress: impl FnMut(ReviewProgress),
 ) -> anyhow::Result<()> {
+    use Ordering;
     use engine::EngineHandle;
-    use std::sync::atomic::Ordering;
     let ReviewControlRef {
         cancelled,
         paused,
@@ -187,10 +292,10 @@ pub(super) fn review_games(
         finished,
     } = control;
     /// Counts a game as finished when this engine moves on from it.
-    struct Finished<'a>(&'a std::sync::atomic::AtomicUsize);
+    struct Finished<'a>(&'a AtomicUsize);
     impl Drop for Finished<'_> {
         fn drop(&mut self) {
-            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            self.0.fetch_add(1, Ordering::Relaxed);
         }
     }
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -333,27 +438,14 @@ pub(super) fn review_games(
 }
 
 impl DatabaseScreen {
-    /// Opens or closes the batch review settings dialog.
-    pub(super) fn set_review_settings_open(&mut self, open: bool, cx: &mut Context<Self>) {
-        self.review_settings_open = open;
-        cx.notify();
-    }
-
-    pub(super) fn toggle_review_pause(&mut self, cx: &mut Context<Self>) {
-        if let Some(reviewing) = &self.reviewing {
-            let paused = !reviewing.paused.load(std::sync::atomic::Ordering::Relaxed);
-            reviewing
-                .paused
-                .store(paused, std::sync::atomic::Ordering::Relaxed);
-        }
-        cx.notify();
-    }
-
-    pub(super) fn analyse_all(&mut self, cx: &mut Context<Self>) {
-        if let Some(reviewing) = &self.reviewing {
-            reviewing
-                .cancelled
-                .store(true, std::sync::atomic::Ordering::Relaxed);
+    /// Reviews the matching games, or only the selected one, with the chosen engine,
+    /// several engines taking games from one queue. Progress, Pause and Cancel show in
+    /// the job strip.
+    fn start_review(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.selected_db.clone() else {
+            return;
+        };
+        if self.jobs.reviewing() || self.jobs.blocks(&path) {
             return;
         }
         let model = self.model.read(cx);
@@ -362,7 +454,7 @@ impl DatabaseScreen {
             .engines
             .iter()
             .find(|engine| {
-                engine.enabled && engine.use_review && Some(engine.id) == self.review_engine
+                engine.enabled && engine.use_review && Some(engine.id) == self.review.engine
             })
             .or_else(|| {
                 model
@@ -378,43 +470,45 @@ impl DatabaseScreen {
             return;
         };
         if model.demo {
-            self.model.toast(
-                "Batch review needs a real engine; demo mode only has scripted lines.",
-                cx,
-            );
+            self.model.toast("database.review.demo_needs_engine", cx);
             return;
         }
-        let Some(path) = self.selected_db.clone() else {
-            return;
-        };
-        let ids = if self.review_selected_only {
-            self.selected
-                .filter(|id| self.ids.contains(id))
+        let ids: Vec<i64> = if self.review.selected_only {
+            self.list
+                .selected
+                .filter(|id| self.list.ids.contains(id))
                 .into_iter()
                 .collect()
         } else {
-            self.ids.clone()
+            self.list.ids.clone()
         };
-        let player = self.applied.player.trim().to_owned();
+        if ids.is_empty() {
+            return;
+        }
+        let player = self.list.applied.player.trim().to_owned();
         let settings = ReviewSettings {
-            limit: ReviewLimit::ALL[self.review_limit],
-            side: self.review_side,
+            limit: ReviewLimit::ALL[self.review.limit],
+            side: self.review.side,
         };
-        let engines = (model.config.review_engines.max(1) as usize).min(ids.len().max(1));
-        let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let paused = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let next = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        let finished = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-        self.reviewing = Some(Reviewing {
-            finished: finished.clone(),
-            total: ids.len(),
-            engines,
-            ply: 0,
-            plies: 0,
-            cancelled: cancelled.clone(),
-            paused: paused.clone(),
-        });
-        let ids = std::sync::Arc::new(ids);
+        let engines = (model.config.review_engines.max(1) as usize).min(ids.len());
+        let total = ids.len();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let paused = Arc::new(AtomicBool::new(false));
+        let next = Arc::new(AtomicUsize::new(0));
+        let finished = Arc::new(AtomicUsize::new(0));
+        let job = self.jobs.start(
+            JobKind::Review,
+            vec![path.clone()],
+            ui::i18n::tf(
+                "database.review.reviewing_with",
+                &[&self.database_name(&path, cx), &engine.name],
+            ),
+            jobs::Stop::Review {
+                cancelled: cancelled.clone(),
+                paused: paused.clone(),
+            },
+        );
+        let ids = Arc::new(ids);
         let (tx, rx) = smol::channel::bounded(1);
         let workers: Vec<_> = (0..engines)
             .map(|_| {
@@ -450,7 +544,7 @@ impl DatabaseScreen {
                     );
                     // One failed engine stops the others too, so the error is not hidden.
                     if result.is_err() {
-                        cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
+                        cancelled.store(true, Ordering::Relaxed);
                     }
                     result
                 })
@@ -460,10 +554,21 @@ impl DatabaseScreen {
         cx.spawn(async move |this, cx| {
             while let Ok(progress) = rx.recv().await {
                 let _ = this.update(cx, |this, cx| {
-                    if let Some(reviewing) = &mut this.reviewing {
-                        reviewing.ply = progress.ply;
-                        reviewing.plies = progress.plies;
+                    let done = finished.load(Ordering::Relaxed).min(total);
+                    let mut detail = ui::i18n::tf(
+                        "database.import.games_of",
+                        &[&done.to_string(), &total.to_string()],
+                    );
+                    // With one engine its position in the current game says how far it is.
+                    if engines == 1 {
+                        detail.push_str(", ");
+                        detail.push_str(&ui::i18n::tf(
+                            "database.table.position",
+                            &[&progress.ply.to_string(), &progress.plies.to_string()],
+                        ));
                     }
+                    this.jobs
+                        .report(job, detail, Some(done as f32 / total.max(1) as f32));
                     cx.notify();
                 });
             }
@@ -474,9 +579,12 @@ impl DatabaseScreen {
                 }
             }
             let _ = this.update(cx, |this, cx| {
-                this.reviewing = None;
+                this.jobs.finish(job);
                 if let Some(err) = error {
-                    this.model.toast(format!("Review stopped: {err:#}"), cx);
+                    this.model.toast(
+                        ui::i18n::tf("database.review.stopped", &[&format!("{err:#}")]),
+                        cx,
+                    );
                 }
                 this.apply_filter(cx);
             });
@@ -485,8 +593,8 @@ impl DatabaseScreen {
         cx.notify();
     }
 
-    /// The batch review settings over the tab: engine, limit, side, scope and how many
-    /// engines run at once.
+    /// The review dialog: engine, limit, side, which games, how many engines run at
+    /// once, and Start review.
     pub(super) fn render_review_dialog(&self, cx: &mut Context<Self>) -> AnyElement {
         let available: Vec<(engine::EngineId, SharedString)> = self
             .model
@@ -499,15 +607,14 @@ impl DatabaseScreen {
             .collect();
         let chosen_engine = available
             .iter()
-            .find(|(id, _)| Some(*id) == self.review_engine)
+            .find(|(id, _)| Some(*id) == self.review.engine)
             .or(available.first())
             .map(|(id, _)| *id);
         let engines = self.model.read(cx).config.review_engines.max(1);
         let max_engines = max_review_engines();
-        let running = self.reviewing.is_some();
-        let close = cx.entity();
+        let this = cx.entity();
         let set_engines = |next: u32| {
-            close.listen(move |screen, _, cx| {
+            this.listen(move |screen, _, cx| {
                 screen
                     .model
                     .edit_config(cx, |config| config.review_engines = next);
@@ -531,7 +638,7 @@ impl DatabaseScreen {
         };
         let engine_control = match chosen_engine {
             Some(chosen) => choice("review-engine", available, chosen, cx, |screen, id| {
-                screen.review_engine = Some(id)
+                screen.review.engine = Some(id)
             })
             .flex_wrap()
             .into_any_element(),
@@ -547,10 +654,10 @@ impl DatabaseScreen {
             ReviewLimit::ALL
                 .iter()
                 .enumerate()
-                .map(|(index, limit)| (index, limit.label())),
-            self.review_limit,
+                .map(|(index, limit)| (index, limit.display())),
+            self.review.limit,
             cx,
-            |screen, index| screen.review_limit = index,
+            |screen, index| screen.review.limit = index,
         )
         .flex_wrap();
         let side_control = choice(
@@ -563,9 +670,9 @@ impl DatabaseScreen {
             ]
             .into_iter()
             .enumerate(),
-            self.review_side,
+            self.review.side,
             cx,
-            |screen, index| screen.review_side = index,
+            |screen, index| screen.review.side = index,
         )
         .flex_wrap();
         let scope_control = choice(
@@ -574,18 +681,15 @@ impl DatabaseScreen {
                 (false, "database.review.filtered_games"),
                 (true, "database.review.selected_game"),
             ],
-            self.review_selected_only,
+            self.review.selected_only,
             cx,
-            |screen, selected_only| screen.review_selected_only = selected_only,
+            |screen, selected_only| screen.review.selected_only = selected_only,
         );
         let parallel = ui::widgets::stepper("review-engines", engines.to_string())
             .value_width(28.)
-            .on_down(!running && fewer != engines, set_engines(fewer))
-            .on_up(!running && more != engines, set_engines(more));
-        let body = v_flex()
-            .px(px(16.))
-            .py(px(14.))
-            .gap(px(12.))
+            .on_down(fewer != engines, set_engines(fewer))
+            .on_up(more != engines, set_engines(more));
+        let body = dialogs::dialog_body()
             .child(row("common.engine", engine_control))
             .child(row(
                 "database.review.limit",
@@ -597,13 +701,22 @@ impl DatabaseScreen {
                 "database.review.engines_once",
                 parallel.into_any_element(),
             ));
-        ui::widgets::dialog(
-            "review-settings",
+        let start = btn("start-review", "database.review.start")
+            .primary()
+            .disabled(chosen_engine.is_none())
+            .on_click(this.listen(|screen, _, cx| {
+                screen.close_dialog(cx);
+                screen.start_review(cx);
+            }))
+            .into_any_element();
+        dialogs::dialog(
+            "review-dialog",
             "database.review.batch_review",
             560.,
-            body,
-            move |cx| close.update(cx, |screen, cx| screen.set_review_settings_open(false, cx)),
+            v_flex()
+                .child(body)
+                .child(dialogs::dialog_footer("review-cancel", cx, [start])),
+            this,
         )
-        .into_any_element()
     }
 }

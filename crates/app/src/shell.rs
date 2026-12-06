@@ -610,19 +610,19 @@ impl Workspace {
             .update(cx, |database, cx| database.update_account(index, cx));
     }
 
-    /// Shows the Database tab on `path`, filtered to games reaching the position with
-    /// this hash, as when a count in the opening tree is clicked.
+    /// Shows the Database tab on `path`, filtered to games reaching the position `fen`,
+    /// as when a count in the opening tree is clicked.
     pub fn show_position_in_database(
         &mut self,
         path: std::path::PathBuf,
-        hash: u64,
+        fen: String,
         label: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.set_mode(Mode::Database, cx);
         self.database.update(cx, |database, cx| {
-            database.show_position(path, hash, label, window, cx)
+            database.show_position(path, fen, label, window, cx)
         });
     }
 
