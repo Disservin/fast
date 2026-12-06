@@ -935,6 +935,7 @@ select = "Auswählen"
 
 [shell.actions]
 edit = "Bearbeiten"
+go = "Gehe zu"
 open_pgn_fen = "PGN oder FEN öffnen…"
 save_pgn = "Als PGN speichern…"
 view = "Ansicht"
@@ -1144,6 +1145,6 @@ left_theory = "Theorie verlassen"
 [ui.theme]
 forest = "Wald"
 obsidian = "Obsidian"
-oled = "OLED"
+oled = "Reines Schwarz"
 sand = "Sand"
 slate = "Schiefer"

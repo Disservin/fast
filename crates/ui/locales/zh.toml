@@ -935,6 +935,7 @@ select = "选择"
 
 [shell.actions]
 edit = "编辑"
+go = "跳转"
 open_pgn_fen = "打开 PGN 或 FEN…"
 save_pgn = "另存为 PGN…"
 view = "视图"

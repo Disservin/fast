@@ -24,7 +24,7 @@ pub(super) fn app_menus() -> Vec<gpui::Menu> {
         Menu::new(ui::i18n::t("shell.actions.edit")).items([
             MenuItem::action(ui::i18n::t("common.copy_fen"), CopyFen),
             MenuItem::action(ui::i18n::t("common.copy_pgn"), CopyPgn),
-            MenuItem::action("common.paste_fen_pgn", PasteGame),
+            MenuItem::action(ui::i18n::t("common.paste_fen_pgn"), PasteGame),
         ]),
         Menu::new(ui::i18n::t("shell.actions.view")).items([
             MenuItem::action(ui::i18n::t("common.analyse"), ShowAnalyse),
@@ -38,18 +38,21 @@ pub(super) fn app_menus() -> Vec<gpui::Menu> {
             MenuItem::separator(),
             MenuItem::action(ui::i18n::t("common.flip_board"), FlipBoard),
         ]),
-        Menu::new("Go").items([
-            MenuItem::action("common.start_game", FirstMove),
+        Menu::new(ui::i18n::t("shell.actions.go")).items([
+            MenuItem::action(ui::i18n::t("common.start_game"), FirstMove),
             MenuItem::action(ui::i18n::t("common.previous_move"), PrevMove),
             MenuItem::action(ui::i18n::t("common.next_move"), NextMove),
-            MenuItem::action("common.end_line", LastMove),
+            MenuItem::action(ui::i18n::t("common.end_line"), LastMove),
         ]),
         Menu::new(ui::i18n::t("common.engine")).items([
-            MenuItem::action("common.engine_off", ToggleEngine),
-            MenuItem::action("common.pause_resume", PauseEngine),
-            MenuItem::action("common.analyse_game_backwards", AnalyseBackward),
+            MenuItem::action(ui::i18n::t("common.engine_off"), ToggleEngine),
+            MenuItem::action(ui::i18n::t("common.pause_resume"), PauseEngine),
+            MenuItem::action(
+                ui::i18n::t("common.analyse_game_backwards"),
+                AnalyseBackward,
+            ),
             MenuItem::separator(),
-            MenuItem::action("common.engine_output_window", EngineOutput),
+            MenuItem::action(ui::i18n::t("common.engine_output_window"), EngineOutput),
         ]),
     ]
 }
