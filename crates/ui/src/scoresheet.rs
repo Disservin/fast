@@ -75,7 +75,8 @@ fn nag_text(nags: &[u8]) -> Option<String> {
     (!out.is_empty()).then_some(out)
 }
 
-/// The main line's move symbols, each in its own colour.
+/// The main line's symbols. A move symbol such as `??` is a small chip tinted in its
+/// quality colour; a position judgement such as `=` is plain `muted` text after it.
 fn nag_glyphs(nags: &[u8]) -> Option<Div> {
     let symbols: Vec<_> = nags
         .iter()
@@ -84,11 +85,23 @@ fn nag_glyphs(nags: &[u8]) -> Option<Div> {
     (!symbols.is_empty()).then(|| {
         h_flex()
             .flex_none()
-            .font_weight(FontWeight::SEMIBOLD)
+            .ml(px(2.))
+            .gap(px(4.))
             .children(symbols.into_iter().map(|(nag, symbol)| {
-                div()
-                    .when(nag >= 10, |el| el.ml(px(4.)))
-                    .text_color(rgb(nag_color(nag)))
+                let colour = nag_color(nag);
+                if nag >= 10 {
+                    return div().text_as(12., colour).child(symbol);
+                }
+                h_flex()
+                    .h(px(16.))
+                    .min_w(px(16.))
+                    .px(px(4.))
+                    .justify_center()
+                    .rounded(px(4.))
+                    .bg(gpui::rgba((colour << 8) | 0x1C))
+                    .font_family(MONO)
+                    .font_weight(FontWeight::BOLD)
+                    .text_as(11., colour)
                     .child(symbol)
             }))
     })
