@@ -142,6 +142,7 @@ impl AnalyseScreen {
         let editor = self.tags_dialog.clone()?;
         let this = cx.entity();
         let workspace = self.workspace.clone();
+        let screen = this.clone();
         let footer = h_flex()
             .justify_between()
             .gap(px(6.))
@@ -152,8 +153,10 @@ impl AnalyseScreen {
                 btn("note-tags-settings", "analyse.position_note.open_settings")
                     .icon("icons/settings.svg")
                     .tooltip("analyse.position_note.settings_analysis")
-                    .on_click(this.listen(move |screen, window, cx| {
-                        screen.close_tags_dialog(cx);
+                    // Not run inside an update of this screen: leaving the tab touches
+                    // the screen again, which would panic while it is being updated.
+                    .on_click(move |window, cx| {
+                        screen.update(cx, |screen, cx| screen.close_tags_dialog(cx));
                         if let Some(workspace) = workspace.upgrade() {
                             workspace.update(cx, |workspace, cx| {
                                 workspace.open_settings(
@@ -163,7 +166,7 @@ impl AnalyseScreen {
                                 );
                             });
                         }
-                    })),
+                    }),
             )
             .child(
                 btn("note-tags-close", "common.close")

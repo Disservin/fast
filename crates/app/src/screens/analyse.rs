@@ -232,6 +232,8 @@ pub struct AnalyseScreen {
     note_resize_focus: FocusHandle,
     /// The Manage tags dialog over the screen, when it is open.
     tags_dialog: Option<Entity<crate::note_tags::NoteTagsEditor>>,
+    /// Touchpad scroll over the board not yet turned into a move step.
+    wheel_travel: f32,
     /// The width of the Explorer's results bars at the last paint, so a percentage is
     /// only drawn where it fits its part of the bar.
     results_bar_width: gpui::Pixels,
@@ -496,6 +498,7 @@ impl AnalyseScreen {
             pane_focus: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             note_resize_focus: cx.focus_handle().tab_stop(true),
             tags_dialog: None,
+            wheel_travel: 0.,
             results_bar_width: px(0.),
             explorer_focus: cx.focus_handle().tab_stop(true),
             move_cache: crate::explorer::MoveCache::default(),

@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Analyse: the scroll wheel over the board steps through the moves, down to go forward and up to go back.
 - Analyse: a pencil button after the note tags opens a dialog to add, rename and delete tags, with a link on to Settings.
 
 ## 0.2.1

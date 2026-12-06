@@ -2,7 +2,51 @@
 
 use super::*;
 
+/// Touchpad travel, in pixels, that steps one move.
+const WHEEL_STEP: f32 = 48.;
+
 impl AnalyseScreen {
+    /// Steps through the game with the scroll wheel over the board: down goes forward,
+    /// up goes back. A mouse wheel steps one move per notch; a touchpad steps once per
+    /// `WHEEL_STEP` pixels of travel.
+    fn wheel_step(
+        &mut self,
+        event: &gpui::ScrollEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.stop_propagation();
+        if self.editor.is_some() {
+            return;
+        }
+        let steps = match event.delta {
+            gpui::ScrollDelta::Lines(delta) => {
+                self.wheel_travel = 0.;
+                if delta.y < 0. {
+                    1
+                } else if delta.y > 0. {
+                    -1
+                } else {
+                    0
+                }
+            }
+            gpui::ScrollDelta::Pixels(delta) => {
+                let y = f32::from(delta.y);
+                // Turning back starts counting afresh.
+                if y * self.wheel_travel < 0. {
+                    self.wheel_travel = 0.;
+                }
+                self.wheel_travel += y;
+                let steps = (self.wheel_travel / WHEEL_STEP).trunc();
+                self.wheel_travel -= steps * WHEEL_STEP;
+                -steps as i32
+            }
+        };
+        for _ in 0..steps.unsigned_abs() {
+            self.step(steps.signum(), window, cx);
+        }
+    }
+
     pub(super) fn update_arrows(&mut self, cx: &mut Context<Self>) {
         // A hovered move in Line preview that can be played on the board shows just that
         // move. Later moves are only on the peek board: their arrows would make no sense
@@ -195,6 +239,7 @@ impl AnalyseScreen {
                                 .label(bar_label),
                         ),
                     )
+                    .on_scroll(cx.listener(Self::wheel_step))
                     .child(self.board.clone())
             })
             .child(bottom_strip)
