@@ -107,7 +107,7 @@ impl AnalyseScreen {
             .px(px(16.))
             .py(px(10.))
             .gap(px(8.))
-            .border_t_as(T.divider)
+            .border_t_as(T.divider_soft)
             .child(
                 h_flex()
                     .gap(px(6.))

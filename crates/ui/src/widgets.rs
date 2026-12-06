@@ -103,15 +103,16 @@ pub fn badge(text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
-/// A badge in a status colour with a dot before its text, such as a green `1 running`.
+/// A pill in a soft tint of a status colour, with a solid dot before its text in that
+/// colour, such as a green `1 running`.
 pub fn status_badge(text: impl Into<SharedString>, colour: u32) -> Div {
     h_flex()
         .flex_none()
         .h(px(22.))
-        .px(px(7.))
+        .px(px(8.))
         .gap(px(5.))
-        .rounded(px(4.))
-        .border_as(colour)
+        .rounded_full()
+        .bg(gpui::rgba((colour << 8) | 0x24))
         .text_as(11., colour)
         .font_weight(FontWeight::MEDIUM)
         .whitespace_nowrap()

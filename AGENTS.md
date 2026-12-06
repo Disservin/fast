@@ -65,6 +65,8 @@ decoration is kept to a minimum.
   | `border` | Panel outlines |
   | `border_strong` | Button and input outlines |
   | `divider` | Row separators, inner rules, empty progress tracks |
+  | `divider_soft` | Rules between sub-sections inside a panel, fainter than row separators |
+  | `surface_raised` | A box set inside a panel, such as an engine's lines or the note field |
   | `fg` | Primary text |
   | `fg_2` | Secondary text, values in dense tables, side variations |
   | `muted` | Labels, metadata, section labels |
@@ -114,7 +116,8 @@ decoration is kept to a minimum.
 - Tabs in a panel header use `header_tab()`: full header height, the chosen one in `fg` with a
   2px `accent` bottom line, the others `muted`.
 - To switch between views of one panel from its header, use `tab_group()`: an inset `surface_2`
-  track where the chosen tab is a `tab_active` chip in `fg` and the others are `muted`.
+  pill track where the chosen tab is an outlined `tab_active` pill in semibold `fg` and the
+  others are `muted`.
 - Build segmented controls (`segmented()`) as rows of buttons. The chosen one is `.selected()`:
   a `selected` background with an `accent` border. Toggle buttons such as Engine, Log and
   Online use `.selected(open)` the same way.

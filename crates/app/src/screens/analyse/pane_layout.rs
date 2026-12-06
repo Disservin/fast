@@ -202,7 +202,7 @@ impl AnalyseScreen {
             .child(ui::widgets::icon(
                 "icons/grip-vertical.svg",
                 px(14.),
-                T.faint,
+                T.muted,
             ))
             .into_any_element()
     }

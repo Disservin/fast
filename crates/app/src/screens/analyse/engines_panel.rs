@@ -12,7 +12,7 @@ use engine::EngineConfig;
 const COL_EVAL: f32 = 48.;
 const COL_WDL: f32 = 36.;
 const COL_CLOUD: f32 = 44.;
-const COL_ADD: f32 = 32.;
+const COL_ADD: f32 = 28.;
 /// Height of one engine line.
 const LINE_H: f32 = 32.;
 /// Space at the sides of the box that holds an engine's lines.
@@ -48,7 +48,7 @@ impl AnalyseScreen {
         });
         if self.pv_view.is_some() && !self.pv_kibitz && !self.expanded_row_shown() && !source_listed
         {
-            body = body.child(self.render_line_preview(cx));
+            body = body.child(self.render_line_preview(true, cx));
         }
         for (index, config) in engines.iter().enumerate() {
             let heading = self.render_engine_heading(config, index, limit, cx);
@@ -59,14 +59,15 @@ impl AnalyseScreen {
                     .mx(px(16.))
                     .mb(px(10.))
                     .rounded(px(6.))
-                    .border_as(T.divider)
+                    .bg(rgb(T.surface_raised))
+                    .border_as(T.border)
                     .overflow_hidden()
                     .child(self.render_line_captions())
                     .child(self.render_engine_lines(config.id, cx))
             });
             body = body.child(
                 v_flex()
-                    .border_b_as(T.divider)
+                    .border_b_as(T.divider_soft)
                     .child(heading)
                     .children(lines),
             );
@@ -131,6 +132,15 @@ impl AnalyseScreen {
             })
             .child(div().flex_1())
             .child(self.render_online_log_group(cx))
+            // Sets the joined toggles apart from the icon buttons.
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(1.))
+                    .h(px(18.))
+                    .mx(px(2.))
+                    .bg(rgb(T.divider)),
+            )
             .child(
                 icon_btn("analyse-add-engine", "icons/plus.svg")
                     .square()
@@ -144,10 +154,13 @@ impl AnalyseScreen {
                     }),
             )
             .child(
-                icon_btn("engine-settings", "icons/settings.svg")
+                icon_btn("engine-settings", "icons/settings-2.svg")
                     .square()
-                    .kind(ui::widgets::BtnKind::Ghost)
-                    .selected(self.engine_settings_open)
+                    .kind(if self.engine_settings_open {
+                        ui::widgets::BtnKind::Pressed
+                    } else {
+                        ui::widgets::BtnKind::Ghost
+                    })
                     .tooltip("analyse.engines_panel.lines_search_limit_threads_hash")
                     .on_click(this.listen(move |screen, _, cx| {
                         screen.engine_settings_open = !screen.engine_settings_open;
@@ -155,8 +168,8 @@ impl AnalyseScreen {
                     })),
             )
             .child(
-                // Outlined, unlike the plain buttons beside it, as it starts and stops
-                // every engine.
+                // Outlined and filled, unlike the plain buttons beside it, as it starts
+                // and stops every engine.
                 icon_btn(
                     "pause-engines",
                     if running {
@@ -181,22 +194,27 @@ impl AnalyseScreen {
             )
     }
 
-    /// Online and Log as one control: two toggles sharing an outline.
+    /// Online and Log as one control: two toggles in a shared outline with a thin line
+    /// between them.
     fn render_online_log_group(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
         let toggle = |id: &'static str, label: &'static str, icon: &'static str, open: bool| {
-            btn(id, label).h(26.).pad(8.).icon(icon).kind(if open {
-                ui::widgets::BtnKind::Selected
-            } else {
-                ui::widgets::BtnKind::Ghost
-            })
+            btn(id, label)
+                .h(30.)
+                .pad(10.)
+                .radius(0.)
+                .icon(icon)
+                .kind(if open {
+                    ui::widgets::BtnKind::Pressed
+                } else {
+                    ui::widgets::BtnKind::Ghost
+                })
         };
         h_flex()
             .flex_none()
             .h(px(32.))
-            .p(px(2.))
-            .gap(px(2.))
             .rounded(px(6.))
+            .overflow_hidden()
             .border_as(T.border_strong)
             .child(
                 toggle(
@@ -210,6 +228,13 @@ impl AnalyseScreen {
                      Sends each position you visit while on.",
                 )
                 .on_click(this.listen(move |screen, _, cx| screen.toggle_online(cx))),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(1.))
+                    .h_full()
+                    .bg(rgb(T.border_strong)),
             )
             .child(
                 toggle(
@@ -230,7 +255,7 @@ impl AnalyseScreen {
     /// limit and the moves searched.
     fn render_engine_settings(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
-        let mut settings = v_flex().bg(rgb(T.surface_2)).border_b_as(T.border);
+        let mut settings = v_flex().bg(rgb(T.surface_2)).border_b_as(T.divider_soft);
         let chosen = self.panel_engine_config(cx);
         if let Some(config) = &chosen {
             settings = settings.child(self.render_engine_options_row(config, cx));
@@ -253,7 +278,7 @@ impl AnalyseScreen {
                     .gap(px(6.))
                     .px(px(16.))
                     .py(px(8.))
-                    .border_t_as(T.divider)
+                    .border_t_as(T.divider_soft)
                     .child(
                         btn("quality-arrows", "common.quality_arrows")
                             .medium()
@@ -293,7 +318,7 @@ impl AnalyseScreen {
                     .gap(px(10.))
                     .px(px(16.))
                     .py(px(10.))
-                    .border_t_as(T.divider)
+                    .border_t_as(T.divider_soft)
                     .child(
                         div()
                             .flex_1()
@@ -437,6 +462,7 @@ impl AnalyseScreen {
             .and_then(|stats| panels::limit_progress(stats, limit))
             .filter(|_| config.use_analysis);
         let colour = board_header::engine_colour(config, index);
+        let searching = config.use_analysis && running.is_some();
         let chosen = self.engine_settings_open && self.panel_engine_id(cx) == Some(id);
         v_flex()
             .child(
@@ -460,8 +486,7 @@ impl AnalyseScreen {
                     .child(
                         div()
                             .flex_none()
-                            .w(px(3.))
-                            .h(px(16.))
+                            .size(px(10.))
                             .rounded(px(2.))
                             .bg(rgb(colour)),
                     )
@@ -471,12 +496,20 @@ impl AnalyseScreen {
                             .min_w(px(60.))
                             .truncate()
                             .text_size(px(13.))
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(if searching {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
                             .text_color(rgb(if config.use_analysis { T.fg } else { T.muted }))
                             .child(config.name.clone()),
                     )
                     .when(!config.use_analysis, |row| {
-                        row.child(ui::widgets::badge(ui::i18n::t("common.off")))
+                        row.child(
+                            ui::widgets::badge(ui::i18n::t("common.off"))
+                                .rounded_full()
+                                .text_color(rgb(T.muted)),
+                        )
                     })
                     .child(
                         // In a narrow panel the figures wrap onto a second line instead of
@@ -494,10 +527,16 @@ impl AnalyseScreen {
                             }),
                     )
                     .child(
-                        icon_btn(("engine-options", id as usize), "icons/settings.svg")
+                        icon_btn(("engine-options", id as usize), "icons/settings-2.svg")
                             .square()
-                            .kind(ui::widgets::BtnKind::Ghost)
-                            .selected(chosen)
+                            .w(28.)
+                            .h(28.)
+                            .color(T.muted)
+                            .kind(if chosen {
+                                ui::widgets::BtnKind::Pressed
+                            } else {
+                                ui::widgets::BtnKind::Ghost
+                            })
                             .tooltip("analyse.engines_panel.lines_threads_hash_engine")
                             .on_click(this.listen(move |screen, _, cx| {
                                 let open = !(screen.engine_settings_open
@@ -576,6 +615,12 @@ impl AnalyseScreen {
             .into_iter()
             .chain(rows.into_iter().map(|(index, row)| (index, row, false)))
             .collect();
+        // The engine's best line is marked with an accent bar along its left edge.
+        let best_index = entries
+            .iter()
+            .find(|(_, _, frozen)| !frozen)
+            .map(|(index, ..)| *index);
+        let mut previewed = false;
         for (index, row, frozen) in entries {
             let (pos, ply) = if frozen {
                 (&game_pos, game_ply)
@@ -626,14 +671,14 @@ impl AnalyseScreen {
                             select.update(cx, |screen, cx| screen.select_row(key, cx));
                         })
                     })
-                    .when(selected, |el| {
+                    .when(selected || best_index == Some(index), |el| {
                         el.child(
                             div()
                                 .absolute()
                                 .left_0()
                                 .top_0()
                                 .bottom_0()
-                                .w(px(3.))
+                                .w(px(2.))
                                 .bg(rgb(T.accent)),
                         )
                     })
@@ -689,6 +734,9 @@ impl AnalyseScreen {
                                     },
                                 )
                                 .square()
+                                .w(28.)
+                                .h(28.)
+                                .color(T.muted)
                                 .kind(ui::widgets::BtnKind::Ghost)
                                 .tooltip(ui::i18n::t(if expanded {
                                     "analyse.engines_panel.collapse"
@@ -728,6 +776,9 @@ impl AnalyseScreen {
                             .child(
                                 icon_btn(("add-line", index), "icons/plus.svg")
                                     .square()
+                                    .w(28.)
+                                    .h(28.)
+                                    .color(T.muted)
                                     .kind(ui::widgets::BtnKind::Ghost)
                                     .tooltip("analyse.engines_panel.add_line_game")
                                     .on_click(this.listen(move |screen, _, cx| {
@@ -741,7 +792,8 @@ impl AnalyseScreen {
                     ),
             );
             if expanded {
-                lines = lines.child(self.render_line_preview(cx));
+                previewed = true;
+                lines = lines.child(self.render_line_preview(false, cx));
             }
         }
         if waiting {
@@ -759,6 +811,16 @@ impl AnalyseScreen {
                     } else {
                         "common.stopped"
                     })),
+            );
+        }
+        // The previewed line's actions run along the bottom of the box.
+        if previewed {
+            lines = lines.child(
+                div()
+                    .px(px(LINE_PAD))
+                    .py(px(8.))
+                    .border_t_as(T.divider_soft)
+                    .child(self.render_preview_actions(cx)),
             );
         }
         lines

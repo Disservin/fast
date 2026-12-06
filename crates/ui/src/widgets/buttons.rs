@@ -12,6 +12,9 @@ pub enum BtnKind {
     Active,
     /// Flat item without a border.
     Ghost,
+    /// A flat toggle that is on: the `selected` fill without an outline, for toggles
+    /// inside a shared outline or borderless icon buttons.
+    Pressed,
 }
 
 /// The app's button. Focusable, keyboard-activated, 36px tall by default.
@@ -38,6 +41,8 @@ pub struct Btn {
     color: Option<u32>,
     dashed: bool,
     pill: bool,
+    radius: Option<Pixels>,
+    icon_color: Option<u32>,
 }
 
 pub fn btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Btn {
@@ -63,6 +68,8 @@ pub fn btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Btn {
         color: None,
         dashed: false,
         pill: false,
+        radius: None,
+        icon_color: None,
     }
 }
 
@@ -207,6 +214,18 @@ impl Btn {
         self
     }
 
+    /// Corner radius other than the usual 6px, such as 0 for halves of a joined group.
+    pub fn radius(mut self, radius: f32) -> Self {
+        self.radius = Some(px(radius));
+        self
+    }
+
+    /// Draws the leading icon in its own colour, such as an `accent` plus.
+    pub fn icon_color(mut self, color: u32) -> Self {
+        self.icon_color = Some(color);
+        self
+    }
+
     /// Fully rounded ends, for chips such as tags.
     pub fn pill(mut self) -> Self {
         self.pill = true;
@@ -240,6 +259,7 @@ impl RenderOnce for Btn {
             BtnKind::Selected => (Some(T.selected), T.selected, T.fg, Some(T.accent)),
             BtnKind::Active => (Some(T.accent), T.accent, T.accent_fg, None),
             BtnKind::Ghost => (None, T.hover, T.fg_2, None),
+            BtnKind::Pressed => (Some(T.selected), T.selected, T.fg, None),
         };
         let fg = if self.disabled {
             T.faint
@@ -259,7 +279,11 @@ impl RenderOnce for Btn {
             .items_center()
             .justify_center()
             .h(self.height)
-            .rounded(if self.pill { self.height / 2. } else { px(6.) })
+            .rounded(if self.pill {
+                self.height / 2.
+            } else {
+                self.radius.unwrap_or(px(6.))
+            })
             .text_size(self.text_size)
             .font_weight(self.weight)
             .text_color(rgb(fg))
@@ -268,6 +292,8 @@ impl RenderOnce for Btn {
         if let Some(bg) = bg {
             el = el.bg(rgb(bg));
         }
+        // A dashed button always has an outline, even when it has no fill.
+        let border = border.or(self.dashed.then_some(T.border_strong));
         if let Some(border) = border {
             el = el.border_1().border_color(rgb(border));
             if self.dashed {
@@ -318,7 +344,12 @@ impl RenderOnce for Btn {
                 .child(div().size(px(8.)).rounded_full().bg(rgb(color)));
         }
         if let Some(path) = self.icon {
-            el = el.gap(px(6.)).child(icon(path, px(16.), fg));
+            let colour = if self.disabled {
+                fg
+            } else {
+                self.icon_color.unwrap_or(fg)
+            };
+            el = el.gap(px(6.)).child(icon(path, px(16.), colour));
         }
         // Screen readers hear the label, or for an icon-only button its tooltip.
         let name = self
@@ -330,7 +361,7 @@ impl RenderOnce for Btn {
         if let Some(name) = name {
             el = el.aria_label(name);
         }
-        if kind == BtnKind::Selected {
+        if matches!(kind, BtnKind::Selected | BtnKind::Pressed) {
             el = el.aria_toggled(gpui::Toggled::True);
         }
         if let Some(label) = self.label
@@ -386,7 +417,7 @@ pub fn tab_group<V: Copy + PartialEq + 'static>(
         .h(px(30.))
         .p(px(3.))
         .gap(px(2.))
-        .rounded(px(6.))
+        .rounded_full()
         .bg(rgb(T.surface_2));
     for (index, (value, label)) in options.into_iter().enumerate() {
         let on_select = on_select.clone();
@@ -440,8 +471,8 @@ impl RenderOnce for HeaderTab {
                 })
             })
             .when(self.pill, |tab| {
-                tab.px(px(8.))
-                    .rounded(px(4.))
+                tab.px(px(10.))
+                    .rounded_full()
                     .border_1()
                     .border_color(gpui::transparent_black())
                     // An outline as well as the raised fill, so the chosen tab stands out
@@ -451,7 +482,11 @@ impl RenderOnce for HeaderTab {
                     })
             })
             .text_size(px(13.))
-            .font_weight(FontWeight::MEDIUM)
+            .font_weight(if self.pill && self.selected {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::MEDIUM
+            })
             .text_color(rgb(if self.selected { T.fg } else { T.muted }))
             .whitespace_nowrap()
             .cursor_pointer()

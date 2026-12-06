@@ -52,11 +52,15 @@ impl AnalyseScreen {
                 .pill()
                 .pad(12.)
                 .selected(on);
-            // A tag not in the note yet is a dashed suggestion with a plus.
+            // A tag not in the note yet is an unfilled dashed suggestion with an accent plus.
             let chip = if on {
                 chip
             } else {
-                chip.dashed().icon("icons/plus.svg").color(T.fg_2)
+                chip.kind(ui::widgets::BtnKind::Ghost)
+                    .dashed()
+                    .icon("icons/plus.svg")
+                    .icon_color(T.accent)
+                    .color(T.fg_2)
             };
             tags = tags.child(
                 chip.tooltip(if on {
@@ -89,7 +93,8 @@ impl AnalyseScreen {
         let note = div()
             .id("position-note-box")
             .relative()
-            .bg(rgb(T.bg))
+            // The text box draws its own outline and focus ring over this fill.
+            .bg(rgb(T.surface_raised))
             .rounded(px(4.))
             .on_drag_move(
                 cx.listener(|screen, event: &DragMoveEvent<ResizeNote>, _, cx| {
@@ -105,6 +110,7 @@ impl AnalyseScreen {
             .child(self.render_note_resize_handle(cx));
         panel()
             .flex_none()
+            .overflow_hidden()
             .child(header)
             .child(v_flex().p(px(16.)).child(note).child(tags))
     }

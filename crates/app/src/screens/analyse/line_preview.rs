@@ -3,9 +3,12 @@
 use super::*;
 
 impl AnalyseScreen {
-    /// Shows the selected row's line and actions without repeating its table figures.
+    /// Shows the selected row's line without repeating its table figures, and with
+    /// `with_actions` the buttons for it under it. Inside an engine's box the buttons go
+    /// along the bottom of the box instead.
     pub(super) fn render_line_preview(
         &mut self,
+        with_actions: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let selected = match self.pv_view.as_ref().filter(|_| self.pv_kibitz) {
@@ -13,7 +16,6 @@ impl AnalyseScreen {
             None => self.selected_row(),
         }
         .cloned();
-        let has_row = self.action_line().is_some();
         let pv = (selected.is_some() || self.pv_view.is_some())
             .then(|| self.render_pv(selected.as_ref(), cx));
         v_flex()
@@ -38,15 +40,17 @@ impl AnalyseScreen {
                     .children(pv),
             )
             .children(self.render_kibitz_row(cx))
-            .child(self.render_preview_actions(has_row, cx))
+            .when(with_actions, |preview| {
+                preview.child(div().mt(px(6.)).child(self.render_preview_actions(cx)))
+            })
     }
 
     /// Play on board, the main action, then Add variation and To repertoire, and Copy line
     /// at the right end, for the previewed line.
-    fn render_preview_actions(&self, has_row: bool, cx: &mut Context<Self>) -> gpui::Div {
+    pub(super) fn render_preview_actions(&self, cx: &mut Context<Self>) -> gpui::Div {
         let this = cx.entity();
+        let has_row = self.action_line().is_some();
         h_flex()
-            .mt(px(6.))
             .gap(px(6.))
             .flex_wrap()
             .child(
