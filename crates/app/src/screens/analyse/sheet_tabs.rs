@@ -68,16 +68,6 @@ impl AnalyseScreen {
             ));
         }
         let style = self.model.read(cx).config.view.scoresheet;
-        let layout = |id: &'static str, label: &'static str, value: ScoresheetStyle, tip| {
-            btn(id, label)
-                .mini()
-                .pad(7.)
-                .selected(style == value)
-                .tooltip(tip)
-                .on_click(this.listen(move |screen, _, cx| {
-                    screen.set_view(cx, |view| view.scoresheet = value);
-                }))
-        };
         h_flex()
             .flex_none()
             .h(px(40.))
@@ -87,17 +77,18 @@ impl AnalyseScreen {
             .child(tabs)
             .child(div().flex_1().min_w(px(4.)))
             .when(self.sheet_tab == SheetTab::Moves, |row| {
-                row.child(layout(
-                    "sheet-table",
-                    "analyse.sheet_tabs.table",
-                    ScoresheetStyle::Table,
-                    "analyse.sheet_tabs.one_row_per_move_scoresheet",
-                ))
-                .child(layout(
-                    "sheet-text",
-                    "analyse.sheet_tabs.text",
-                    ScoresheetStyle::Inline,
-                    "analyse.sheet_tabs.running_text_variations_brackets",
+                row.child(ui::widgets::tab_group(
+                    "sheet-layout",
+                    [
+                        (ScoresheetStyle::Table, "analyse.sheet_tabs.table"),
+                        (ScoresheetStyle::Inline, "analyse.sheet_tabs.text"),
+                    ],
+                    style,
+                    move |value, _, cx| {
+                        this.update(cx, |screen, cx| {
+                            screen.set_view(cx, |view| view.scoresheet = value)
+                        });
+                    },
                 ))
             })
     }
