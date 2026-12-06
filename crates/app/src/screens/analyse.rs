@@ -423,7 +423,7 @@ impl AnalyseScreen {
                         this.note
                             .update(cx, |note, cx| note.set_value(text, window, cx));
                     }
-                    ModelEvent::Engines | ModelEvent::Restored => {}
+                    ModelEvent::Engines | ModelEvent::Restored | ModelEvent::Puzzles => {}
                 },
             ),
         ];

@@ -14,6 +14,7 @@ use trainer::{Card, CardState, CuratedRow, RepNode, Repertoire};
 
 mod engines;
 mod games;
+mod puzzles;
 mod repertoire;
 
 pub use self::engines::*;
@@ -117,7 +118,7 @@ pub fn prepare(paths: &Paths, config: &mut Config) {
     config.next_engine_id = 5;
 
     let databases = paths.databases_dir();
-    let stamp = databases.join(".generated-v4");
+    let stamp = databases.join(".generated-v5");
     if stamp.exists() {
         return;
     }
@@ -156,6 +157,7 @@ pub fn prepare(paths: &Paths, config: &mut Config) {
             "Check f4 vs h4 move order — I keep playing h4 here.",
         );
     }
+    puzzles::write(&paths.puzzles_file());
     let _ = std::fs::write(stamp, "");
 }
 

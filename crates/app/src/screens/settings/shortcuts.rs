@@ -71,6 +71,7 @@ pub(super) const SHORTCUT_GROUPS: [(&str, &[(&str, &str)]); 5] = [
             ("show_analyse", "common.analyse"),
             ("show_database", "common.database"),
             ("show_train", "common.train"),
+            ("show_puzzles", "common.puzzles"),
             ("show_play", "common.play"),
             ("show_settings", "common.settings"),
             ("quit", "common.quit"),

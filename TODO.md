@@ -2,10 +2,10 @@
 
 ## Training
 
-- [ ] **Puzzles from a local database**: import the Lichess puzzle CSV,
+- [x] **Puzzles from a local database**: import the Lichess puzzle CSV,
       filter by rating and theme, and track a rating. Fast has no puzzles yet, and this is
       one of the most-requested items.
-- [ ] **Puzzles made from your own games**: find your blunders in
+- [x] **Puzzles made from your own games**: find your blunders in
       reviewed games and save the position before each one as a puzzle. Game review and
       account downloads already provide most of the pieces.
 

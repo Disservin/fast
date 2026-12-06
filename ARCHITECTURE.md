@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | `chess_core` | no | Game tree (mainline, variations, NAGs, comments), PGN in/out, notation, opening table |
 | `engine` | no | UCI parser, supervised engine processes, analysis events |
-| `db` | no | One SQLite file per database, streaming PGN import, filters, position search, editing and deleting games, copying a database or games between databases, notes |
-| `trainer` | no | Repertoire tree, SM-2 scheduler, leak and gap detection |
+| `db` | no | One SQLite file per database, streaming PGN import, filters, position search, editing and deleting games, copying a database or games between databases, notes, the puzzle collection |
+| `trainer` | no | Repertoire tree, SM-2 scheduler, leak and gap detection, puzzles (Lichess CSV format, solver, Glicko-2 rating) |
 | `ui` | yes | Design tokens and shared views: `BoardView`, scoresheet, timeline, buttons |
 | `fast` (`crates/app`) | yes | Window, routing, shortcuts, screens, configuration, demo mode |
 
@@ -89,8 +89,10 @@ Code shared across screens lives outside them:
 - `model.rs`: `ToastExt` and `ConfigExt` show a toast or change and save the settings through
   a handle to the model.
 - `format.rs`: counts, byte sizes, durations and the current time.
-- `review.rs`: engine review of stored games (accuracy and findings), used by Database and
-  Analyse. It has no GPUI code.
+- `review.rs`: engine review of stored games (accuracy and findings), used by Database,
+  Analyse and Puzzles. It has no GPUI code.
+- `puzzle_sources.rs`: downloads or imports the Lichess puzzle file and turns the user's
+  mistakes in reviewed games into puzzles. It has no GPUI code.
 
 ## Copying games between databases
 
@@ -436,7 +438,9 @@ needless frames: the board positions pieces proportionally so a resize needs onl
 ## Files
 
 - Config: `<config dir>/fast/config.toml`, including per-engine options re-applied at launch.
-- Data: `<data dir>/fast/{databases/*.sqlite, repertoire.json, notes.sqlite}`.
+- Data: `<data dir>/fast/{databases/*.sqlite, repertoire.json, notes.sqlite, puzzles.sqlite}`.
+  Backups leave out `puzzles.sqlite`: the Lichess puzzles can be downloaded again, and the
+  file is over a gigabyte with them.
 - Demo mode uses `fast-demo` instead and is regenerated if its stamp file is missing.
 
 ## Known limits
@@ -507,7 +511,7 @@ options as data and never run shell install commands.
 `Workspace` owns a typed list of tab entities and tracks the active tab and last
 selected tab per mode. Its public screen fields point at the current entity for
 each mode, so existing cross-screen actions target that mode's selected document.
-Analyse, Play and Database can have multiple independent entities; Train and
+Analyse, Play and Database can have multiple independent entities; Train, Puzzles and
 Settings remain singletons. Database/game-to-analysis actions create a new tab.
 A game opened from the Database tab keeps a `DbGame` link (file and game id), so
 Save in Analyse replaces that stored game instead of adding one to My games. The
@@ -657,6 +661,32 @@ and navigation grows into the remaining space, retaining a minimum height when
 the column needs to scroll. Eval, time, depth and bar views share this layout;
 tournament graphs keep their explicit heights.
 
+
+## Puzzles
+
+`puzzles.sqlite` (`db::PuzzleStore`) holds every puzzle, the attempts, repetition cards for
+puzzles from the user's games, and the user's Glicko-2 rating in `meta`. Puzzles follow the
+Lichess format: `moves[0]` is the opponent's setup move and the user plays every other move.
+`trainer::Solver` checks each move and accepts any checkmate, as Lichess does.
+
+- **Lichess puzzles** come from `lichess_db_puzzle.csv.zst` (downloaded with
+  `database_sources::download`) or a local `.csv` / `.csv.zst`. The import replaces the old
+  Lichess rows in one transaction, so Cancel keeps them. It drops the `(source, shuffle)`
+  index while inserting and builds it again at the end. `shuffle` is a hash of the id. Picking
+  walks that index from a random point and stops after a batch that passes the rating, theme
+  and opening filters. That takes under a millisecond at 5 million puzzles; sorting a rating
+  band took over a second. Themes are stored with spaces around them and matched with
+  `instr`. Importing 5 million puzzles takes about a minute and about 1 GB.
+- **Puzzles from my games** come from `puzzle_sources::mine_my_games`. For each game in My
+  games with a finished review, it takes the user's `?` and `??` moves from
+  `review::review_findings`. Each puzzle starts before the opponent's previous move and asks
+  for the first move of the engine's line. The id `g:<file>:<game>:<ply>` makes a second pass
+  add nothing. A pass runs after every batch review of My games and from Find in my games.
+- **Rating:** only Lichess puzzles are rated, and only on the first try. A wrong move, a hint
+  or Show solution counts as a loss. Puzzles from the user's games use the Train scheduler's
+  `Card` instead: a miss is due again the next day and appears under Missed.
+- Every store access, including picking the next batch, runs on a background thread with its
+  own connection. The screen keeps about 20 puzzles queued.
 
 ## Train recall phases
 

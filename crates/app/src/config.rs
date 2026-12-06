@@ -49,6 +49,11 @@ impl Paths {
     pub fn analysis_file(&self) -> PathBuf {
         self.data_dir.join("analysis.sqlite")
     }
+
+    /// The puzzle collection, attempts and puzzle rating.
+    pub fn puzzles_file(&self) -> PathBuf {
+        self.data_dir.join("puzzles.sqlite")
+    }
 }
 
 /// Moves a directory to its new name unless the new one already exists.
@@ -258,6 +263,7 @@ pub fn default_shortcuts() -> BTreeMap<String, String> {
         ("show_database", primary("2")),
         ("show_train", primary("3")),
         ("show_play", primary("4")),
+        ("show_puzzles", primary("5")),
         ("show_settings", primary(",")),
         ("next_explorer_db", String::new()),
         ("quit", primary("q")),
@@ -651,6 +657,7 @@ pub enum SavedTabKind {
     Analyse,
     Database,
     Train,
+    Puzzles,
     Play,
     Settings,
     Tournament,

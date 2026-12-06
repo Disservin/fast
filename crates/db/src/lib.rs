@@ -6,6 +6,7 @@ mod management;
 mod notes;
 mod order;
 mod positions;
+mod puzzles;
 mod queries;
 mod structure;
 mod transfer;
@@ -14,6 +15,7 @@ pub use edit::GameInfo;
 pub use import::{ImportControl, ImportOptions, ImportProgress, ImportSummary, import_games};
 pub use management::DatabaseStats;
 pub use notes::NoteStore;
+pub use puzzles::{PuzzleAttempt, PuzzleCounts, PuzzleFilter, PuzzleStore};
 pub use queries::{
     Filter, FilterStats, GameDetails, GameRow, MoveStat, PlayerLine, ResultFilter, ReviewPosition,
     ReviewSummary, SideFilter, Sort, SortKey, TimeClass, date_bound,

@@ -1,0 +1,413 @@
+//! Puzzles: tactics from the Lichess puzzle database and from the user's own games, with
+//! a puzzle rating.
+
+use std::{collections::VecDeque, path::PathBuf, time::Instant};
+
+use chess_core::Move;
+use db::{ImportControl, PuzzleAttempt, PuzzleCounts};
+use gpui::{
+    AppContext as _, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
+    Task, WeakEntity, Window, div, prelude::*, px, rgb,
+};
+use gpui_component::input::InputState;
+use trainer::{Puzzle, PuzzleRating, Solver};
+use ui::{
+    BoardEvent, BoardView, T,
+    widgets::{Listen, StyleExt, badge, btn, h_flex, mono, v_flex},
+};
+
+use crate::{
+    controls::new_input,
+    model::{AppModel, ModelEvent},
+    shell::Workspace,
+};
+
+mod filters;
+mod library;
+mod rating;
+mod solve;
+
+/// Which puzzles the screen deals out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Lichess,
+    MyGames,
+    /// Puzzles from the user's games that were missed and are due again.
+    MissedAgain,
+}
+
+/// Where the user is in the current puzzle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    /// The opponent's setup move is about to be played.
+    Setup,
+    /// Waiting for the user's move.
+    Asking,
+    /// The last move was right and the opponent answered.
+    Correct,
+    /// The last move was wrong; the user may try again.
+    Wrong,
+    /// Solved, or the solution was shown.
+    Done,
+}
+
+/// The puzzle on the board.
+pub struct Current {
+    pub puzzle: Puzzle,
+    pub solver: Solver,
+    /// A wrong move, hint or shown solution: the attempt counts as failed.
+    pub failed: bool,
+    /// The attempt has been saved.
+    pub recorded: bool,
+    pub started: Instant,
+}
+
+/// A running import, download or search of the user's games.
+pub struct Job {
+    pub text: SharedString,
+    pub fraction: Option<f32>,
+    pub control: ImportControl,
+    _task: Task<()>,
+}
+
+pub struct PuzzlesScreen {
+    model: Entity<AppModel>,
+    workspace: WeakEntity<Workspace>,
+    board: Entity<BoardView>,
+    visible: bool,
+    source: Source,
+    min_rating: u32,
+    max_rating: u32,
+    /// The rating range follows the user's rating until it is changed by hand.
+    range_set: bool,
+    themes: Vec<&'static str>,
+    themes_open: bool,
+    opening: Entity<InputState>,
+    queue: VecDeque<Puzzle>,
+    fetching: Option<Task<()>>,
+    /// Bumped whenever the filter changes, so puzzles fetched for an old filter are dropped.
+    generation: u64,
+    current: Option<Current>,
+    phase: Phase,
+    message: Option<SharedString>,
+    rating: PuzzleRating,
+    /// How much the last rated attempt changed the rating.
+    last_change: Option<f64>,
+    history: Vec<PuzzleAttempt>,
+    counts: PuzzleCounts,
+    imported_at: Option<i64>,
+    /// Whether the collection has been read once, so the empty state is not shown early.
+    loaded: bool,
+    job: Option<Job>,
+    _timer: Option<Task<()>>,
+    _stats: Option<Task<()>>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl PuzzlesScreen {
+    pub fn new(
+        model: Entity<AppModel>,
+        workspace: WeakEntity<Workspace>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let board = cx.new(|_| BoardView::new("puzzle-board"));
+        let prefs = model.read(cx).config.board.prefs();
+        board.update(cx, |board, cx| board.set_prefs(prefs, cx));
+        let opening = new_input(
+            "",
+            ui::i18n::t("puzzles.filters.opening_placeholder"),
+            window,
+            cx,
+        );
+        let subscriptions = vec![
+            cx.subscribe_in(&board, window, |this, _, event, _, cx| match event {
+                BoardEvent::Moved(mv) => this.user_move(*mv, cx),
+                BoardEvent::Square { .. } | BoardEvent::Premove(_) => {}
+            }),
+            cx.subscribe_in(&opening, window, |this, _, event, _, cx| {
+                if matches!(
+                    event,
+                    gpui_component::input::InputEvent::PressEnter { .. }
+                        | gpui_component::input::InputEvent::Blur
+                ) {
+                    this.filters_changed(cx);
+                }
+            }),
+            cx.subscribe_in(&model, window, |this, model, event, _, cx| match event {
+                ModelEvent::BoardPrefs => {
+                    let prefs = model.read(cx).config.board.prefs();
+                    this.board
+                        .update(cx, |board, cx| board.set_prefs(prefs, cx));
+                }
+                ModelEvent::Puzzles | ModelEvent::Restored => this.refresh(cx),
+                ModelEvent::Databases => cx.notify(),
+                _ => {}
+            }),
+        ];
+        let mut this = Self {
+            model,
+            workspace,
+            board,
+            visible: false,
+            source: Source::Lichess,
+            min_rating: 1400,
+            max_rating: 1700,
+            range_set: false,
+            themes: Vec::new(),
+            themes_open: false,
+            opening,
+            queue: VecDeque::new(),
+            fetching: None,
+            generation: 0,
+            current: None,
+            phase: Phase::Setup,
+            message: None,
+            rating: PuzzleRating::default(),
+            last_change: None,
+            history: Vec::new(),
+            counts: PuzzleCounts::default(),
+            imported_at: None,
+            loaded: false,
+            job: None,
+            _timer: None,
+            _stats: None,
+            _subscriptions: subscriptions,
+        };
+        this.refresh(cx);
+        this
+    }
+
+    pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
+        if visible && !self.visible {
+            self.refresh(cx);
+        }
+        self.visible = visible;
+    }
+
+    pub fn flip(&mut self, cx: &mut Context<Self>) {
+        self.board.update(cx, |board, cx| {
+            let flipped = board.is_flipped();
+            board.set_flipped(!flipped, cx);
+        });
+    }
+
+    fn store_path(&self, cx: &Context<Self>) -> PathBuf {
+        self.model.read(cx).paths.puzzles_file()
+    }
+
+    /// Reads the counts, rating and recent attempts again, then deals a puzzle if none is
+    /// on the board.
+    pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
+        let path = self.store_path(cx);
+        let today = crate::model::today();
+        self._stats = Some(crate::event_reader::spawn_job(
+            cx,
+            move || -> anyhow::Result<_> {
+                let store = db::PuzzleStore::open(&path)?;
+                Ok((
+                    store.counts(today)?,
+                    store.rating()?,
+                    store.history(rating::HISTORY)?,
+                    store.lichess_imported_at()?,
+                ))
+            },
+            |this, result, cx| {
+                match result {
+                    Ok((counts, rating, history, imported_at)) => {
+                        this.counts = counts;
+                        this.rating = rating;
+                        this.history = history;
+                        this.imported_at = imported_at;
+                        if !this.range_set {
+                            // Bounds on the stepper's 50-point grid.
+                            let centre = ((rating.rating / 50.).round() * 50.).max(500.) as u32;
+                            this.min_rating = centre.saturating_sub(100);
+                            this.max_rating = centre + 200;
+                        }
+                    }
+                    Err(err) => log::error!("reading puzzles: {err}"),
+                }
+                this.loaded = true;
+                if this.current.is_none() {
+                    this.deal(cx);
+                }
+            },
+        ));
+    }
+
+    /// The board column: what to do, the puzzle's facts once it is over, and the board.
+    fn render_center(&mut self, board_size: gpui::Pixels) -> impl IntoElement + use<> {
+        let heading = match (&self.current, self.phase) {
+            (None, _) => ui::i18n::t(if self.fetching.is_some() || !self.loaded {
+                "puzzles.finding_puzzle"
+            } else if self.collection_empty() {
+                "puzzles.no_puzzles_yet"
+            } else {
+                "puzzles.no_puzzles_match"
+            })
+            .to_owned(),
+            (Some(_), Phase::Done) => ui::i18n::t("puzzles.puzzle_over").to_owned(),
+            (Some(current), _) => {
+                let white = current
+                    .puzzle
+                    .user_color()
+                    .is_none_or(|color| color.is_white());
+                ui::i18n::t(if white {
+                    "puzzles.your_move_white"
+                } else {
+                    "puzzles.your_move_black"
+                })
+                .to_owned()
+            }
+        };
+        let done = self.phase == Phase::Done;
+        let puzzle_rating = self
+            .current
+            .as_ref()
+            .and_then(|current| current.puzzle.rating)
+            .filter(|_| done)
+            .map(|rating| rating.to_string());
+        let from_game = self.current.as_ref().is_some_and(|current| {
+            matches!(current.puzzle.source, trainer::PuzzleSource::MyGame { .. })
+        });
+        let has_puzzle = self.current.is_some();
+        v_flex()
+            .flex_none()
+            .w(board_size)
+            .child(
+                h_flex()
+                    .h(px(30.))
+                    .mt(px(20.))
+                    .mb(px(10.))
+                    .gap(px(10.))
+                    .child(
+                        div()
+                            .text_size(px(20.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .whitespace_nowrap()
+                            .child(heading),
+                    )
+                    .when(from_game, |row| {
+                        row.child(badge(ui::i18n::t("puzzles.from_my_games")))
+                    })
+                    .children(
+                        puzzle_rating
+                            .map(|rating| badge(ui::i18n::tf("puzzles.rated", &[&rating]))),
+                    ),
+            )
+            .when(has_puzzle, |column| {
+                column.child(div().size(board_size).flex_none().child(self.board.clone()))
+            })
+            .when(
+                !has_puzzle && self.loaded && self.fetching.is_none(),
+                |column| {
+                    column.child(div().mt(px(4.)).text_as(14., T.fg_2).child(ui::i18n::t(
+                        if self.collection_empty() {
+                            "puzzles.empty_explanation"
+                        } else {
+                            "puzzles.widen_filters"
+                        },
+                    )))
+                },
+            )
+    }
+
+    /// Whether the chosen source has no puzzles at all, as opposed to none matching.
+    fn collection_empty(&self) -> bool {
+        match self.source {
+            Source::Lichess => self.counts.lichess == 0,
+            Source::MyGames | Source::MissedAgain => self.counts.my_games == 0,
+        }
+    }
+
+    /// Opens the puzzle in Analyse: the game it came from, or its position.
+    fn open_in_analyse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(current) = &self.current else {
+            return;
+        };
+        let workspace = self.workspace.clone();
+        match current.puzzle.source.clone() {
+            trainer::PuzzleSource::MyGame {
+                database,
+                game_id,
+                ply,
+            } => {
+                let path = self.model.read(cx).paths.databases_dir().join(database);
+                let task = cx.background_spawn(async move {
+                    db::Database::open(&path)
+                        .and_then(|database| database.game(game_id))
+                        .ok()
+                        .flatten()
+                        .map(|game| game.to_pgn())
+                });
+                cx.spawn_in(window, async move |_, cx| {
+                    let Some(pgn) = task.await else {
+                        return;
+                    };
+                    let _ = workspace.update_in(cx, |workspace, window, cx| {
+                        workspace.open_pgn(&pgn, ply as usize, window, cx);
+                    });
+                })
+                .detach();
+            }
+            trainer::PuzzleSource::Lichess { .. } => {
+                let fen = chess_core::shakmaty::fen::Fen::from_position(
+                    current.solver.position(),
+                    chess_core::shakmaty::EnPassantMode::Legal,
+                )
+                .to_string();
+                if let Ok(tree) = chess_core::GameTree::from_fen(&fen) {
+                    let _ = workspace.update(cx, |workspace, cx| {
+                        workspace.open_analysis(tree, window, cx);
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// The puzzle board: as large as the window allows beside the two side columns.
+fn board_size(window: &Window) -> gpui::Pixels {
+    let viewport = window.viewport_size();
+    ui::board::snap_board_size(
+        (viewport.height - px(140.))
+            .min(viewport.width - px(720.))
+            .max(px(320.)),
+        window.scale_factor(),
+    )
+}
+
+impl Render for PuzzlesScreen {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let board_size = board_size(window);
+        let left = v_flex()
+            .w(px(300.))
+            .h_full()
+            .flex_none()
+            .bg(rgb(T.surface))
+            .border_r_as(T.border)
+            .child(
+                div()
+                    .id("puzzle-filters")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .child(self.render_filters(cx)),
+            )
+            .child(self.render_library(cx));
+        let center = self.render_center(board_size);
+        let side = v_flex()
+            .gap(px(16.))
+            .child(self.render_puzzle_panel(cx))
+            .child(self.render_rating(cx));
+        super::three_columns(left, "puzzle-center", center, "puzzle-side", side)
+    }
+}
+
+/// A short "Next" button used in more than one panel.
+fn next_button(this: &Entity<PuzzlesScreen>, primary: bool) -> ui::widgets::Btn {
+    let next =
+        btn("puzzle-next", "puzzles.next").on_click(this.listen(|screen, _, cx| screen.next(cx)));
+    if primary { next.primary() } else { next }
+}

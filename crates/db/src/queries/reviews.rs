@@ -6,6 +6,15 @@ use super::games::{ReviewPosition, ReviewSummary};
 use crate::{Database, Result};
 
 impl Database {
+    /// Games with a finished engine review, oldest first.
+    pub fn reviewed_game_ids(&self) -> Result<Vec<i64>> {
+        let mut statement = self
+            .conn
+            .prepare("SELECT DISTINCT game_id FROM review_summaries ORDER BY game_id")?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
     pub fn review_positions(&self, game_id: i64, job_key: &str) -> Result<Vec<ReviewPosition>> {
         let mut statement = self.conn.prepare(
             "SELECT ply,fen,eval_cp,mate_distance,depth,pv FROM review_positions

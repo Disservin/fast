@@ -84,10 +84,10 @@ impl Workspace {
             let reuse = match mode {
                 Mode::Analyse => first && path.as_ref() == Some(&default_analyse),
                 Mode::Play => first && path.as_ref() == Some(&default_play),
-                Mode::Database | Mode::Train | Mode::Settings => first,
+                Mode::Database | Mode::Train | Mode::Puzzles | Mode::Settings => first,
                 Mode::Tournament | Mode::TestPositions => false,
             };
-            if matches!(mode, Mode::Train | Mode::Settings) && !first {
+            if matches!(mode, Mode::Train | Mode::Puzzles | Mode::Settings) && !first {
                 continue;
             }
             let mut tab = match reuse.then(|| self.existing_content(mode)).flatten() {
@@ -147,6 +147,8 @@ impl Workspace {
         self.analyse
             .update(cx, |screen, cx| screen.set_visible(false, cx));
         self.train
+            .update(cx, |screen, cx| screen.set_visible(false, cx));
+        self.puzzles
             .update(cx, |screen, cx| screen.set_visible(false, cx));
         self.active_tab = u64::MAX;
         self.activate_tab(active, cx);

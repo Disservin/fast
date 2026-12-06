@@ -195,7 +195,8 @@ mod tests {
                             c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.'
                         })
                         && tables.contains(&literal.split('.').next().unwrap_or(""))
-                        && !literal.ends_with('.');
+                        && !literal.ends_with('.')
+                        && !is_file_name(literal);
                     if looks_like_key && !english.contains_key(literal) {
                         missing.push(format!("{}: {literal}", path.display()));
                     }
@@ -207,6 +208,12 @@ mod tests {
             "keys missing from en.toml:\n{}",
             missing.join("\n")
         );
+    }
+
+    /// File names such as `puzzles.sqlite` look like keys of the screen they belong to.
+    fn is_file_name(literal: &str) -> bool {
+        let extension = literal.rsplit('.').next().unwrap_or_default();
+        ["sqlite", "csv", "zst", "json", "toml", "pgn"].contains(&extension)
     }
 
     fn visit(dir: &Path, check: &mut dyn FnMut(&Path, &str)) {

@@ -8,6 +8,7 @@ impl Workspace {
             Mode::Analyse => TabContent::Analyse(self.analyse.clone()),
             Mode::Database => TabContent::Database(self.database.clone()),
             Mode::Train => TabContent::Train(self.train.clone()),
+            Mode::Puzzles => TabContent::Puzzles(self.puzzles.clone()),
             Mode::Play => TabContent::Play(self.play.clone()),
             Mode::Settings => TabContent::Settings(self.settings.clone()),
             Mode::Tournament => TabContent::Tournament(self.tournament.clone()?),
@@ -71,6 +72,8 @@ impl Workspace {
             }
             self.train
                 .update(cx, |screen, cx| screen.set_visible(false, cx));
+            self.puzzles
+                .update(cx, |screen, cx| screen.set_visible(false, cx));
         }
         if record && self.tabs.iter().any(|tab| tab.id == self.active_tab) {
             self.back_tabs.retain(|visited| *visited != self.active_tab);
@@ -93,6 +96,11 @@ impl Workspace {
             TabContent::Train(screen) => {
                 self.train = screen;
                 self.train
+                    .update(cx, |screen, cx| screen.set_visible(true, cx));
+            }
+            TabContent::Puzzles(screen) => {
+                self.puzzles = screen;
+                self.puzzles
                     .update(cx, |screen, cx| screen.set_visible(true, cx));
             }
             TabContent::Play(screen) => {
@@ -158,7 +166,7 @@ impl Workspace {
     }
 
     pub(super) fn new_tab(&mut self, mode: Mode, window: &mut Window, cx: &mut Context<Self>) {
-        if matches!(mode, Mode::Train | Mode::Settings) {
+        if matches!(mode, Mode::Train | Mode::Puzzles | Mode::Settings) {
             self.set_mode(mode, cx);
             return;
         }
@@ -265,6 +273,9 @@ impl Workspace {
                 }
                 TabContent::Play(screen) => screen.update(cx, |screen, cx| screen.suspend(cx)),
                 TabContent::Train(screen) => {
+                    screen.update(cx, |screen, cx| screen.set_visible(false, cx))
+                }
+                TabContent::Puzzles(screen) => {
                     screen.update(cx, |screen, cx| screen.set_visible(false, cx))
                 }
                 _ => {}
@@ -384,6 +395,7 @@ impl Workspace {
                 TabContent::Analyse(e) => cx.observe(e, move |this, _, cx| observe(this, cx)),
                 TabContent::Database(e) => cx.observe(e, move |this, _, cx| observe(this, cx)),
                 TabContent::Train(e) => cx.observe(e, move |this, _, cx| observe(this, cx)),
+                TabContent::Puzzles(e) => cx.observe(e, move |this, _, cx| observe(this, cx)),
                 TabContent::Play(e) => cx.observe(e, move |this, _, cx| observe(this, cx)),
                 TabContent::Settings(e) => cx.observe(e, move |this, _, cx| observe(this, cx)),
                 TabContent::Tournament(e) => cx.observe(e, move |this, _, cx| observe(this, cx)),

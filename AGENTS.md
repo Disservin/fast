@@ -1,8 +1,8 @@
 # AGENTS.md
 
 Fast is a native desktop chess workstation in Rust and [GPUI](https://www.gpui.rs). It is
-offline and single-user, and has tabs for Analyse, Database, Train, Play, Tournament, Test
-positions and Settings. `README.md` covers running the app. `ARCHITECTURE.md` covers the
+offline and single-user, and has tabs for Analyse, Database, Train, Puzzles, Play, Tournament,
+Test positions and Settings. `README.md` covers running the app. `ARCHITECTURE.md` covers the
 crates, threads, engine protocol and data flow. Update `ARCHITECTURE.md` when you change any of these.
 
 ## Checks
@@ -18,7 +18,7 @@ cargo build --release -p fast
 
 `cargo run -p fast -- --demo` starts a separate generated profile with every screen filled in and
 scripted engine output. Use it to look at UI changes without touching real data.
-`--screen analyse|database|train|play|tournament|test-positions|settings[:engines|board|databases|shortcuts|data]` picks the
+`--screen analyse|database|train|puzzles|play|tournament|test-positions|settings[:engines|board|databases|shortcuts|data]` picks the
 first screen.
 
 ## Code layout

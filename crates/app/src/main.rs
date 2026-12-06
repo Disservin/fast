@@ -39,6 +39,7 @@ mod persistence;
 mod position_index;
 mod process_guard;
 mod public_databases;
+mod puzzle_sources;
 mod recovery;
 mod review;
 mod screens;
@@ -63,7 +64,7 @@ use crate::{model::AppModel, shell::Workspace};
 pub struct Cli {
     /// Run with the generated demo profile.
     pub demo: bool,
-    /// Initial screen: analyse, database, train, play, tournament, settings[:section].
+    /// Initial screen: analyse, database, train, puzzles, play, tournament, settings[:section].
     pub screen: Option<String>,
     /// Draw the window controls even under server decorations (to test them on X11).
     pub client_decorations: bool,

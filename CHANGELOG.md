@@ -2,6 +2,11 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
+## Dev
+
+- Puzzles: a new tab with the Lichess puzzle database (downloaded or imported from a file), filters for rating, theme and opening, and a puzzle rating.
+- Puzzles: your `?` and `??` moves in reviewed games of My games become puzzles, and missed ones come back the next day.
+
 ## 0.2.2
 
 - Analyse: the Online panel no longer shows a tablebase entry for positions with too many pieces.

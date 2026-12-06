@@ -221,6 +221,7 @@ impl Workspace {
             Mode::Analyse => self.analyse.read(cx).breadcrumb(),
             Mode::Database => self.database.read(cx).breadcrumb(),
             Mode::Train => self.model.read(cx).repertoire.name.clone().into(),
+            Mode::Puzzles => ui::i18n::t("common.puzzles").into(),
             Mode::Play => self.play.read(cx).breadcrumb(),
             Mode::Settings => {
                 format!("Settings › {}", self.settings.read(cx).page().title()).into()
@@ -732,6 +733,11 @@ impl Workspace {
                                 cx,
                             ))
                             .child(self.mode_button(Mode::Train, ui::i18n::t("common.train"), cx))
+                            .child(self.mode_button(
+                                Mode::Puzzles,
+                                ui::i18n::t("common.puzzles"),
+                                cx,
+                            ))
                             .child(self.mode_button(Mode::Play, ui::i18n::t("common.play"), cx))
                             .child(self.new_tab_mode_button(cx)),
                     ),

@@ -18,7 +18,7 @@ pub struct Store {
 }
 
 /// Every kind of data Fast saves, in the order Settings lists them.
-pub const STORES: [Store; 10] = [
+pub const STORES: [Store; 11] = [
     Store {
         name: "common.settings",
         about: "app.storage.preferences_engines_shortcuts_panel_sizes",
@@ -45,6 +45,12 @@ pub const STORES: [Store; 10] = [
         name: "common.repertoire",
         about: "app.storage.training_lines_review_schedule",
         entries: &["repertoire.json", "repertoire.previous"],
+        in_config: false,
+    },
+    Store {
+        name: "common.puzzles",
+        about: "app.storage.puzzles_attempts_rating",
+        entries: &["puzzles.sqlite", "puzzles.sqlite-wal", "puzzles.sqlite-shm"],
         in_config: false,
     },
     Store {

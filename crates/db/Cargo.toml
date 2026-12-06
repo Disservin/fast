@@ -9,6 +9,7 @@ chess_core.workspace = true
 pgn-reader.workspace = true
 rusqlite.workspace = true
 thiserror.workspace = true
+trainer.workspace = true
 
 [dev-dependencies]
 mimalloc.workspace = true

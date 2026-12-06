@@ -23,6 +23,7 @@ use crate::{
         analyse::AnalyseScreen,
         database::DatabaseScreen,
         play::PlayScreen,
+        puzzles::PuzzlesScreen,
         settings::{SettingsPage, SettingsScreen},
         test_positions::TestPositionsScreen,
         tournament::TournamentScreen,
@@ -85,6 +86,7 @@ actions!(
         ShowAnalyse,
         ShowDatabase,
         ShowTrain,
+        ShowPuzzles,
         ShowPlay,
         ShowSettings,
         NextExplorerDb,
@@ -128,7 +130,7 @@ const TRAFFIC_LIGHTS_W: f32 = 72.;
 const WINDOW_CONTROL_W: f32 = 36.;
 const WINDOW_CONTROLS_W: f32 = WINDOW_CONTROL_W * 3. + 4.;
 /// Half the width of the centered mode switch.
-const MODE_SWITCH_HALF_W: f32 = 165.;
+const MODE_SWITCH_HALF_W: f32 = 210.;
 
 /// Key context present unless a text field has focus.
 pub const SHORTCUT_CONTEXT: &str = "FastShortcuts";
@@ -141,6 +143,7 @@ pub enum Mode {
     Analyse,
     Database,
     Train,
+    Puzzles,
     Play,
     Settings,
     /// Optional: only opened from the new-tab menu.
@@ -182,6 +185,7 @@ enum TabContent {
     Analyse(Entity<AnalyseScreen>),
     Database(Entity<DatabaseScreen>),
     Train(Entity<TrainScreen>),
+    Puzzles(Entity<PuzzlesScreen>),
     Play(Entity<PlayScreen>),
     Settings(Entity<SettingsScreen>),
     Tournament(Entity<TournamentScreen>),
@@ -193,6 +197,7 @@ impl TabContent {
             Self::Analyse(_) => Mode::Analyse,
             Self::Database(_) => Mode::Database,
             Self::Train(_) => Mode::Train,
+            Self::Puzzles(_) => Mode::Puzzles,
             Self::Play(_) => Mode::Play,
             Self::Settings(_) => Mode::Settings,
             Self::Tournament(_) => Mode::Tournament,
@@ -223,7 +228,7 @@ impl TabContent {
                 .read(cx)
                 .is_running()
                 .then_some(TabActivity::Searching),
-            Self::Train(_) | Self::Settings(_) => None,
+            Self::Train(_) | Self::Puzzles(_) | Self::Settings(_) => None,
         }
     }
 
@@ -239,6 +244,7 @@ impl TabContent {
                 Some(screen.read(cx).breadcrumb()),
             ),
             Self::Train(_) => (ui::i18n::t("common.train"), None),
+            Self::Puzzles(_) => (ui::i18n::t("common.puzzles"), None),
             Self::Settings(_) => (ui::i18n::t("common.settings"), None),
             Self::Play(screen) => (
                 ui::i18n::t("common.play"),
@@ -262,6 +268,7 @@ impl Mode {
             Self::Analyse => Kind::Analyse,
             Self::Database => Kind::Database,
             Self::Train => Kind::Train,
+            Self::Puzzles => Kind::Puzzles,
             Self::Play => Kind::Play,
             Self::Settings => Kind::Settings,
             Self::Tournament => Kind::Tournament,
@@ -275,6 +282,7 @@ impl Mode {
             Kind::Analyse => Self::Analyse,
             Kind::Database => Self::Database,
             Kind::Train => Self::Train,
+            Kind::Puzzles => Self::Puzzles,
             Kind::Play => Self::Play,
             Kind::Settings => Self::Settings,
             Kind::Tournament => Self::Tournament,
@@ -300,6 +308,7 @@ pub struct Workspace {
     pub analyse: Entity<AnalyseScreen>,
     pub database: Entity<DatabaseScreen>,
     pub train: Entity<TrainScreen>,
+    pub puzzles: Entity<PuzzlesScreen>,
     pub play: Entity<PlayScreen>,
     pub settings: Entity<SettingsScreen>,
     /// The tournament tab shown last, if one was ever opened.
@@ -352,6 +361,7 @@ fn start_screen(screen: Option<&str>) -> (Mode, Option<SettingsPage>) {
     match screen.unwrap_or("analyse") {
         "database" => (Mode::Database, None),
         "train" => (Mode::Train, None),
+        "puzzles" => (Mode::Puzzles, None),
         "play" => (Mode::Play, None),
         "settings" | "settings:general" => (Mode::Settings, Some(SettingsPage::General)),
         "settings:engines" => (Mode::Settings, Some(SettingsPage::Engines)),
@@ -381,6 +391,7 @@ impl Workspace {
         let analyse = cx.new(|cx| AnalyseScreen::new(model.clone(), this.clone(), window, cx));
         let database = cx.new(|cx| DatabaseScreen::new(model.clone(), this.clone(), window, cx));
         let train = cx.new(|cx| TrainScreen::new(model.clone(), this.clone(), window, cx));
+        let puzzles = cx.new(|cx| PuzzlesScreen::new(model.clone(), this.clone(), window, cx));
         let play = cx.new(|cx| PlayScreen::new(model.clone(), this.clone(), window, cx));
         let settings = cx.new(|cx| SettingsScreen::new(model.clone(), this.clone(), window, cx));
         let search = cx.new(|cx| {
@@ -447,6 +458,9 @@ impl Workspace {
         focus.focus(window, cx);
         let (mode, settings_page) = start_screen(screen);
         train.update(cx, |train, cx| train.set_visible(mode == Mode::Train, cx));
+        puzzles.update(cx, |puzzles, cx| {
+            puzzles.set_visible(mode == Mode::Puzzles, cx)
+        });
         analyse.update(cx, |analyse, cx| {
             analyse.set_visible(mode == Mode::Analyse, cx)
         });
@@ -457,6 +471,7 @@ impl Workspace {
             Mode::Analyse => TabContent::Analyse(analyse.clone()),
             Mode::Database => TabContent::Database(database.clone()),
             Mode::Train => TabContent::Train(train.clone()),
+            Mode::Puzzles => TabContent::Puzzles(puzzles.clone()),
             Mode::Play => TabContent::Play(play.clone()),
             // `--screen` never names the optional tournament tab.
             Mode::Settings | Mode::Tournament | Mode::TestPositions => {
@@ -485,6 +500,7 @@ impl Workspace {
             analyse,
             database,
             train,
+            puzzles,
             play,
             settings,
             tournament: None,
@@ -780,6 +796,7 @@ impl Workspace {
             Mode::Analyse => self.analyse.clone().into_any_element(),
             Mode::Database => self.database.clone().into_any_element(),
             Mode::Train => self.train.clone().into_any_element(),
+            Mode::Puzzles => self.puzzles.clone().into_any_element(),
             Mode::Play => self.play.clone().into_any_element(),
             Mode::Settings => self.settings.clone().into_any_element(),
             Mode::Tournament => match &self.tournament {
@@ -835,6 +852,7 @@ impl Workspace {
         .on_action(cx.listener(|this, _: &FlipBoard, _, cx| match this.mode {
             Mode::Play => this.play.update(cx, |screen, cx| screen.flip(cx)),
             Mode::Train => this.train.update(cx, |screen, cx| screen.flip(cx)),
+            Mode::Puzzles => this.puzzles.update(cx, |screen, cx| screen.flip(cx)),
             _ => this.analyse.update(cx, |screen, cx| screen.flip(cx)),
         }))
     }
@@ -956,6 +974,7 @@ impl Workspace {
         .on_action(cx.listener(|this, _: &ShowAnalyse, _, cx| this.set_mode(Mode::Analyse, cx)))
         .on_action(cx.listener(|this, _: &ShowDatabase, _, cx| this.set_mode(Mode::Database, cx)))
         .on_action(cx.listener(|this, _: &ShowTrain, _, cx| this.set_mode(Mode::Train, cx)))
+        .on_action(cx.listener(|this, _: &ShowPuzzles, _, cx| this.set_mode(Mode::Puzzles, cx)))
         .on_action(cx.listener(|this, _: &ShowPlay, _, cx| this.set_mode(Mode::Play, cx)))
         .on_action(cx.listener(|this, _: &ShowSettings, _, cx| this.set_mode(Mode::Settings, cx)))
     }

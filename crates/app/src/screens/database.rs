@@ -190,7 +190,10 @@ impl DatabaseScreen {
                     }
                 }
                 ModelEvent::Repertoire => this.apply_filter(cx),
-                ModelEvent::Engines | ModelEvent::Restored | ModelEvent::Notes => {}
+                ModelEvent::Engines
+                | ModelEvent::Restored
+                | ModelEvent::Notes
+                | ModelEvent::Puzzles => {}
             },
         ));
         self._subscriptions = subscriptions;

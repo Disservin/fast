@@ -1,6 +1,7 @@
 pub mod analyse;
 pub mod database;
 pub mod play;
+pub mod puzzles;
 pub mod settings;
 pub mod test_positions;
 pub mod tournament;

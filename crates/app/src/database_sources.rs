@@ -22,9 +22,9 @@ pub struct InstallProgress {
 
 /// A file that publishes its read position, so progress through a compressed archive
 /// can be measured against the archive's size.
-struct TrackedFile {
-    file: File,
-    position: Arc<AtomicU64>,
+pub(crate) struct TrackedFile {
+    pub(crate) file: File,
+    pub(crate) position: Arc<AtomicU64>,
 }
 
 impl Read for TrackedFile {
@@ -50,7 +50,7 @@ pub enum Source {
 }
 
 /// Downloads into a temporary file with bounded memory, progress and cancellation.
-fn download(
+pub(crate) fn download(
     url: &str,
     control: &ImportControl,
     progress: &impl Fn(InstallProgress),

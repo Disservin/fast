@@ -22,7 +22,7 @@ impl Render for DraggedTab {
 impl Workspace {
     /// Covers the content area when the + button is open: one card per kind of tab.
     pub(super) fn new_tab_picker(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let choices: [(Mode, &'static str, &str, &str); 6] = [
+        let choices: [(Mode, &'static str, &str, &str); 7] = [
             (
                 Mode::Analyse,
                 "icons/microscope.svg",
@@ -46,6 +46,12 @@ impl Workspace {
                 "icons/graduation-cap.svg",
                 ui::i18n::t("common.train"),
                 ui::i18n::t("shell.tab_bar.drill_repertoire_spaced_repetition"),
+            ),
+            (
+                Mode::Puzzles,
+                "icons/puzzle.svg",
+                ui::i18n::t("common.puzzles"),
+                ui::i18n::t("shell.tab_bar.solve_tactics_track_rating"),
             ),
             (
                 Mode::Tournament,
