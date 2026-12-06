@@ -2,11 +2,15 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
-## 0.2.0
+## Dev
 
 - Menus: the Go, Edit and Engine menus are fully translated.
+- Settings: the OLED theme is now called Pure black.
+
+## 0.2.0
+
 - Settings: the interface is available in Simplified Chinese.
-- Settings: a new Pure black theme for OLED screens.
+- Settings: a new OLED theme with a pure black background.
 - Database: a Databases view compares all databases by games, players, events, size and index state, with every action on the selected one as a button; removing a database asks first.
 - Database: every action has one place: Add games beside the picker, the Databases view for the database itself, and buttons above the table to review, export, copy or move and delete the matching games.
 - Database: imports, downloads, copies, index builds and reviews show together in one strip above the table, each with a progress bar and its own Cancel, and work on different databases can run at the same time.
