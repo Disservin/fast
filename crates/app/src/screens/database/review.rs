@@ -2,7 +2,7 @@
 //! evaluation and each game's accuracy.
 
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
@@ -68,10 +68,28 @@ struct ReviewSettings {
 }
 
 /// The position one review engine has reached in its current game.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct ReviewProgress {
     plies: usize,
     ply: usize,
+}
+
+impl ReviewProgress {
+    /// The share of the current game already reviewed. A game whose last position is
+    /// done counts as nothing here, since it is counted as finished right after.
+    fn partial(self) -> f32 {
+        if self.ply < self.plies {
+            self.ply as f32 / self.plies as f32
+        } else {
+            0.
+        }
+    }
+}
+
+/// Why a review engine stopped, with its log so the user can see what the engine said.
+pub(super) struct ReviewFailure {
+    pub error: anyhow::Error,
+    pub log: Option<engine::EngineLog>,
 }
 
 /// Shared state of a batch review: stop and pause flags, and the queue of games that
@@ -273,7 +291,8 @@ fn store_summary(
     Ok(())
 }
 
-/// Runs engine review for each game on a worker thread and stores the accuracy.
+/// Runs engine review for each game on a worker thread and stores the accuracy. A
+/// failure keeps the engine's log.
 fn review_games(
     engine: &engine::EngineConfig,
     path: &std::path::Path,
@@ -281,10 +300,55 @@ fn review_games(
     player: &str,
     settings: ReviewSettings,
     control: ReviewControlRef<'_>,
+    on_progress: impl FnMut(ReviewProgress),
+) -> Result<(), ReviewFailure> {
+    use engine::EngineHandle;
+    let database = Database::open(path).map_err(|error| ReviewFailure {
+        error: error.into(),
+        log: None,
+    })?;
+    let options = engine
+        .options
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    let handle = EngineHandle::spawn(engine.path.clone(), Vec::new(), options);
+    struct QuitGuard(EngineHandle);
+    impl Drop for QuitGuard {
+        fn drop(&mut self) {
+            self.0.quit();
+        }
+    }
+    let _quit = QuitGuard(handle.clone());
+    review_with(
+        &handle,
+        &database,
+        engine,
+        ids,
+        player,
+        settings,
+        control,
+        on_progress,
+    )
+    .map_err(|error| ReviewFailure {
+        error,
+        log: Some(handle.log()),
+    })
+}
+
+/// Reviews games from the shared queue with one running engine.
+#[allow(clippy::too_many_arguments)]
+fn review_with(
+    handle: &engine::EngineHandle,
+    database: &Database,
+    engine: &engine::EngineConfig,
+    ids: &[i64],
+    player: &str,
+    settings: ReviewSettings,
+    control: ReviewControlRef<'_>,
     mut on_progress: impl FnMut(ReviewProgress),
 ) -> anyhow::Result<()> {
     use Ordering;
-    use engine::EngineHandle;
     let ReviewControlRef {
         cancelled,
         paused,
@@ -300,20 +364,6 @@ fn review_games(
     }
     const START: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-    let database = Database::open(path)?;
-    let options = engine
-        .options
-        .iter()
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
-    let handle = EngineHandle::spawn(engine.path.clone(), Vec::new(), options);
-    struct QuitGuard(EngineHandle);
-    impl Drop for QuitGuard {
-        fn drop(&mut self) {
-            self.0.quit();
-        }
-    }
-    let _quit = QuitGuard(handle.clone());
     let events = handle.events();
     let mut search_id = 0;
     let limit_label = settings.limit.label();
@@ -373,7 +423,7 @@ fn review_games(
                 (Some(eval), None, 0, String::new())
             } else {
                 let found = search_position(
-                    &handle,
+                    handle,
                     &events,
                     &mut search_id,
                     PositionSearch {
@@ -421,7 +471,7 @@ fn review_games(
         if evals.len() == game.sans.len() + 1 && evals.iter().all(Option::is_some) {
             let white = !player.is_empty() && game.row.white.eq_ignore_ascii_case(player);
             store_summary(
-                &database,
+                database,
                 id,
                 &job_key,
                 engine,
@@ -496,6 +546,7 @@ impl DatabaseScreen {
         let paused = Arc::new(AtomicBool::new(false));
         let next = Arc::new(AtomicUsize::new(0));
         let finished = Arc::new(AtomicUsize::new(0));
+        let current = Arc::new(Mutex::new(vec![ReviewProgress::default(); engines]));
         let job = self.jobs.start(
             JobKind::Review,
             vec![path.clone()],
@@ -508,16 +559,22 @@ impl DatabaseScreen {
                 paused: paused.clone(),
             },
         );
+        self.jobs.report(
+            job,
+            ui::i18n::tf("database.import.games_of", &["0", &total.to_string()]),
+            Some(0.),
+        );
         let ids = Arc::new(ids);
         let (tx, rx) = smol::channel::bounded(1);
         let workers: Vec<_> = (0..engines)
-            .map(|_| {
-                let (engine, path, ids, player, tx) = (
+            .map(|worker| {
+                let (engine, path, ids, player, tx, current) = (
                     engine.clone(),
                     path.clone(),
                     ids.clone(),
                     player.clone(),
                     tx.clone(),
+                    current.clone(),
                 );
                 let (cancelled, paused, next, finished) = (
                     cancelled.clone(),
@@ -539,7 +596,10 @@ impl DatabaseScreen {
                             finished: &finished,
                         },
                         |progress| {
-                            let _ = tx.try_send(progress);
+                            if let Ok(mut current) = current.lock() {
+                                current[worker] = progress;
+                            }
+                            let _ = tx.try_send(());
                         },
                     );
                     // One failed engine stops the others too, so the error is not hidden.
@@ -551,40 +611,45 @@ impl DatabaseScreen {
             })
             .collect();
         drop(tx);
+        let engine_name = engine.name.clone();
         cx.spawn(async move |this, cx| {
-            while let Ok(progress) = rx.recv().await {
+            while rx.recv().await.is_ok() {
                 let _ = this.update(cx, |this, cx| {
                     let done = finished.load(Ordering::Relaxed).min(total);
+                    let current = current.lock().map(|c| c.clone()).unwrap_or_default();
+                    // Games under way count by the share of their positions done, so the
+                    // bar moves within long games too.
+                    let partial: f32 = current.iter().map(|p| p.partial()).sum();
+                    let fraction = ((done as f32 + partial) / total.max(1) as f32).min(1.);
                     let mut detail = ui::i18n::tf(
                         "database.import.games_of",
                         &[&done.to_string(), &total.to_string()],
                     );
                     // With one engine its position in the current game says how far it is.
-                    if engines == 1 {
+                    if let [progress] = current[..]
+                        && progress.ply < progress.plies
+                    {
                         detail.push_str(", ");
                         detail.push_str(&ui::i18n::tf(
                             "database.table.position",
                             &[&progress.ply.to_string(), &progress.plies.to_string()],
                         ));
                     }
-                    this.jobs
-                        .report(job, detail, Some(done as f32 / total.max(1) as f32));
+                    this.jobs.report(job, detail, Some(fraction));
                     cx.notify();
                 });
             }
-            let mut error = None;
+            let mut failure = None;
             for worker in workers {
                 if let Err(err) = worker.await {
-                    error.get_or_insert(err);
+                    failure.get_or_insert(err);
                 }
             }
             let _ = this.update(cx, |this, cx| {
-                this.jobs.finish(job);
-                if let Some(err) = error {
-                    this.model.toast(
-                        ui::i18n::tf("database.review.stopped", &[&format!("{err:#}")]),
-                        cx,
-                    );
+                // A failure stays in the job strip with the engine's log until dismissed.
+                match failure {
+                    Some(failure) => this.jobs.fail(job, failure, engine_name),
+                    None => this.jobs.finish(job),
                 }
                 this.apply_filter(cx);
             });

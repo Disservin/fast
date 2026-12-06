@@ -164,7 +164,10 @@ is skipped without blocking the UI.
 - Batch review starts as many processes of the review engine as `config.review_engines`
   (set by the "Engines at once" stepper), each on its own `background_spawn` worker with its
   own database connection. The workers take the next game from a shared atomic index, and an
-  error in one cancels the rest.
+  error in one cancels the rest. Each worker writes its place in its current game to a shared
+  list, so the job's fraction counts partly reviewed games. A failure returns the worker's
+  `EngineLog`, and the job strip keeps the error with a button that opens that log in a
+  `DebugWindow` until it is dismissed.
 - The standard initial position is sent as `position startpos`, other starts as
   `position fen`, with the moves after `moves`.
 - Analysis engines that offer `UCI_AnalyseMode` get it set to `true`.

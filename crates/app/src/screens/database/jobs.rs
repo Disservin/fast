@@ -69,11 +69,23 @@ pub(super) struct Job {
     stop: Stop,
 }
 
+/// A job that stopped on an error, kept in the strip until dismissed so the error and
+/// the engine's log can still be read.
+pub(super) struct FailedJob {
+    id: JobId,
+    title: String,
+    error: String,
+    /// The engine whose log is shown, and the log itself.
+    engine: String,
+    log: Option<engine::EngineLog>,
+}
+
 /// The jobs running on this tab.
 #[derive(Default)]
 pub(super) struct Jobs {
     next: JobId,
     running: Vec<Job>,
+    failed: Vec<FailedJob>,
 }
 
 impl Jobs {
@@ -114,6 +126,30 @@ impl Jobs {
     /// Takes a finished job off the strip.
     pub(super) fn finish(&mut self, id: JobId) {
         self.running.retain(|job| job.id != id);
+    }
+
+    /// Takes a job off the strip and puts its error in its place, with the engine's
+    /// log when there is one.
+    pub(super) fn fail(&mut self, id: JobId, failure: review::ReviewFailure, engine: String) {
+        let title = self
+            .running
+            .iter()
+            .find(|job| job.id == id)
+            .map(|job| job.title.clone())
+            .unwrap_or_default();
+        self.finish(id);
+        self.failed.push(FailedJob {
+            id,
+            title,
+            error: format!("{:#}", failure.error),
+            engine,
+            log: failure.log,
+        });
+    }
+
+    /// Takes a failed job's error off the strip.
+    fn dismiss(&mut self, id: JobId) {
+        self.failed.retain(|job| job.id != id);
     }
 
     /// Whether a running job writes to the database at `path`, so another change to it
@@ -208,6 +244,56 @@ pub(super) fn job_row(
         .into_any_element()
 }
 
+/// A row for a job that stopped on an error: its title, the error in `warn`, a button
+/// that opens the engine's log in its own window, and Dismiss.
+fn failed_row(job: &FailedJob, this: &Entity<DatabaseScreen>) -> AnyElement {
+    let id = job.id;
+    let mut actions = Vec::new();
+    if let Some(log) = job.log.clone() {
+        let engine = job.engine.clone();
+        actions.push(
+            btn(("failed-job-log", id), "database.jobs.show_engine_log")
+                .compact()
+                .on_click(move |_, cx| {
+                    crate::debug_window::DebugWindow::open(&engine, log.clone(), cx);
+                })
+                .into_any_element(),
+        );
+    }
+    actions.push(
+        btn(("failed-job-dismiss", id), "database.jobs.dismiss")
+            .compact()
+            .on_click(this.listen(move |screen, _, cx| {
+                screen.jobs.dismiss(id);
+                cx.notify();
+            }))
+            .into_any_element(),
+    );
+    h_flex()
+        .gap(px(12.))
+        .justify_between()
+        .px(px(16.))
+        .py(px(8.))
+        .child(
+            v_flex()
+                .gap(px(4.))
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .truncate()
+                        .child(ui::i18n::tf("database.jobs.stopped", &[&job.title])),
+                )
+                .child(
+                    mono(job.error.clone())
+                        .text_as(12., T.warn)
+                        .whitespace_normal(),
+                ),
+        )
+        .child(h_flex().flex_none().gap(px(6.)).children(actions))
+        .into_any_element()
+}
+
 impl DatabaseScreen {
     /// Every running job of this tab, and the position index update of the whole app,
     /// as rows of one panel above the table.
@@ -280,6 +366,9 @@ impl DatabaseScreen {
                 job.fraction,
                 actions,
             ));
+        }
+        for job in &self.jobs.failed {
+            rows.push(failed_row(job, &this));
         }
         if rows.is_empty() {
             return None;

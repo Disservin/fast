@@ -536,6 +536,9 @@ variations_had_illegal_moves_were = "{} Varianten enthielten unzulässige Züge 
 variations_left_out = "Ausgelassene Varianten"
 
 [database.jobs]
+dismiss = "Ausblenden"
+show_engine_log = "Engine-Log anzeigen"
+stopped = "{} abgebrochen"
 stopping = "Wird gestoppt…"
 
 [database.left]
@@ -650,7 +653,6 @@ reviewing_with = "{} wird mit {} analysiert"
 selected_game = "Ausgewählte Partie"
 side = "Seite"
 start = "Analyse starten"
-stopped = "Analyse gestoppt: {}"
 
 [database.table]
 acc = "Genauigkeit"

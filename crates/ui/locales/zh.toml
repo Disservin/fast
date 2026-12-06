@@ -536,6 +536,9 @@ variations_had_illegal_moves_were = "{} 条变着含有非法着法，已被略�
 variations_left_out = "略去的变着"
 
 [database.jobs]
+dismiss = "关闭"
+show_engine_log = "显示引擎日志"
+stopped = "{}已停止"
 stopping = "正在停止…"
 
 [database.left]
@@ -650,7 +653,6 @@ reviewing_with = "正在复盘 {}（引擎 {}）"
 selected_game = "所选对局"
 side = "执子方"
 start = "开始复盘"
-stopped = "复盘已停止：{}"
 
 [database.table]
 acc = "准确率"

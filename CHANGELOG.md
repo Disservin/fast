@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.1.6
 
+- Database: the batch review bar moves within each game, and a review stopped by an engine crash keeps its error in the job strip with a button that opens the engine's log.
 - Database: a Databases view compares all databases by games, players, events, size and index state, and shows every action on the selected one as a button.
 - Database: every database action has one place: Add games beside the picker, the Databases view for the database itself, and a Matching games menu above the table for review, export, copying and deleting.
 - Database: imports, downloads, copies, index builds and reviews show together in one strip above the table, each with its own Cancel, and work on different databases can run at the same time.

@@ -536,6 +536,9 @@ variations_had_illegal_moves_were = "{} variations had illegal moves and were le
 variations_left_out = "Variations left out"
 
 [database.jobs]
+dismiss = "Dismiss"
+show_engine_log = "Show engine log"
+stopped = "{} stopped"
 stopping = "Stopping…"
 
 [database.left]
@@ -650,7 +653,6 @@ reviewing_with = "Reviewing {} with {}"
 selected_game = "Selected game"
 side = "Side"
 start = "Start review"
-stopped = "Review stopped: {}"
 
 [database.table]
 acc = "Acc."
