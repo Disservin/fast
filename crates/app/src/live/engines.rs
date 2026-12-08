@@ -120,6 +120,7 @@ impl LiveAnalysis {
                         .cloned()
                         .unwrap_or_default()
                 },
+                fresh: BTreeMap::new(),
                 running: false,
                 log: EngineLog::default(),
                 _reader: None,
@@ -242,55 +243,53 @@ impl LiveAnalysis {
                     update,
                 } if from == search_id => {
                     let Some(pos) = &pos else { continue };
-                    // Remembered lines stay until the new search is as deep.
-                    if live.lines.get(&update.multipv).is_some_and(|line| {
-                        line.cached && !line.stale && line.update.depth > update.depth
-                    }) {
-                        continue;
-                    }
+                    let multipv = update.multipv;
                     // A fail-high/low line's move is only the one being tried, and a
                     // progress line has no move at all: keep the last real line and
                     // its score, and take just the search progress.
                     let progress_only = update.pv.is_empty();
-                    if progress_only || update.bound {
-                        if let Some(line) = live.lines.get_mut(&update.multipv) {
-                            analysed = true;
-                            // A stale line came from another limit or engine: its depth
-                            // says nothing about this search.
-                            let stale = line.stale;
-                            let kept = &mut line.update;
-                            kept.depth = if stale {
-                                update.depth
-                            } else {
-                                kept.depth.max(update.depth)
-                            };
-                            kept.seldepth = update.seldepth.or(kept.seldepth);
-                            kept.nodes = update.nodes.or(kept.nodes);
-                            kept.nps = update.nps.or(kept.nps);
-                            kept.tbhits = update.tbhits.or(kept.tbhits);
-                            kept.hashfull = update.hashfull.or(kept.hashfull);
-                            kept.time_ms = update.time_ms.or(kept.time_ms);
-                            continue;
-                        }
-                        if progress_only {
-                            continue;
-                        }
+                    let merged = if (progress_only || update.bound)
+                        && let Some(line) = live.fresh.get_mut(&multipv)
+                    {
+                        let kept = &mut line.update;
+                        kept.depth = kept.depth.max(update.depth);
+                        kept.seldepth = update.seldepth.or(kept.seldepth);
+                        kept.nodes = update.nodes.or(kept.nodes);
+                        kept.nps = update.nps.or(kept.nps);
+                        kept.tbhits = update.tbhits.or(kept.tbhits);
+                        kept.hashfull = update.hashfull.or(kept.hashfull);
+                        kept.time_ms = update.time_ms.or(kept.time_ms);
+                        true
+                    } else if progress_only {
+                        continue;
+                    } else {
+                        let line = LiveLine::new(
+                            pos,
+                            update,
+                            current_limit.clone(),
+                            current_signature.clone(),
+                            crate::analysis_store::position_key(&self.fen, &self.moves),
+                        );
+                        live.fresh.insert(multipv, line);
+                        false
+                    };
+                    let fresh = &live.fresh[&multipv];
+                    // Remembered lines stay, with all their figures, until the new
+                    // search is as deep; the search's own progress shows beside them.
+                    if live.lines.get(&multipv).is_some_and(|line| {
+                        line.cached && !line.stale && line.update.depth > fresh.update.depth
+                    }) {
+                        continue;
                     }
                     analysed = true;
-                    let line = LiveLine::new(
-                        pos,
-                        update,
-                        current_limit.clone(),
-                        current_signature.clone(),
-                        crate::analysis_store::position_key(&self.fen, &self.moves),
-                    );
-                    if line.update.multipv == 1
-                        && !line.update.bound
-                        && let Some(score) = line.score
+                    if !merged
+                        && multipv == 1
+                        && !fresh.update.bound
+                        && let Some(score) = fresh.score
                     {
-                        newest_eval = Some((score, line.update.depth));
+                        newest_eval = Some((score, fresh.update.depth));
                     }
-                    live.lines.insert(line.update.multipv, line);
+                    live.lines.insert(multipv, fresh.clone());
                 }
                 EngineEvent::Analysis { .. } => {}
                 EngineEvent::BestMove {
@@ -330,7 +329,7 @@ impl LiveAnalysis {
         if let Some(reason) = crash {
             live.handle = None;
             live.running = false;
-            live.lines.clear();
+            live.clear_lines();
             let name = live.config.name.clone();
             log::error!("engine {name} crashed: {reason}");
             self.model.update(cx, |model, cx| {
@@ -368,7 +367,7 @@ impl LiveAnalysis {
                 engine.handle = None;
                 engine._reader = None;
                 engine.running = false;
-                engine.lines.clear();
+                engine.clear_lines();
                 let id = engine.config.id;
                 self.model.update(cx, |model, cx| {
                     model.set_engine_status(id, EngineStatus::Stopped, cx);
@@ -399,7 +398,7 @@ impl LiveAnalysis {
         self.cache.forget_engine(id);
         if let Some(live) = self.engines.iter_mut().find(|live| live.config.id == id) {
             live.config.options.insert(name.to_owned(), value.clone());
-            live.lines.clear();
+            live.clear_lines();
             if let Some(handle) = &live.handle {
                 handle.set_option(name, Some(value));
                 live.running = !self.paused;
@@ -412,37 +411,31 @@ impl LiveAnalysis {
         cx.notify();
     }
 
-    /// Explicitly replaces a restored record with a fresh search under current settings.
+    /// Drops the remembered lines for the current position, saved ones included, and
+    /// shows the running search in their place without interrupting it. An engine that
+    /// had nothing to search, because its remembered line already reached the depth
+    /// limit, starts now.
     pub fn replace_cached(&mut self, id: EngineId, cx: &mut Context<Self>) {
         let position = crate::analysis_store::position_key(&self.fen, &self.moves);
-        let limit = crate::analysis_store::current_limit(
-            self.limit_override
-                .unwrap_or(self.model.read(cx).config.analysis_limit),
-        );
-        let config = self
-            .engines
-            .iter()
-            .find(|engine| engine.config.id == id)
-            .map(|e| e.config.clone());
-        if let Some(config) = config {
-            let key = crate::analysis_store::identity(&position, &config, &limit);
-            if let Some(store) = self.model.read(cx).analyses.as_ref()
-                && let Err(err) = store.delete(&key)
-            {
-                self.model
-                    .toast(format!("Could not replace cached analysis: {err:#}"), cx);
-                return;
-            }
+        if let Some(store) = self.model.read(cx).analyses.as_ref()
+            && let Err(err) = store.delete_position(id, &position)
+        {
+            self.model
+                .toast(format!("Could not replace cached analysis: {err:#}"), cx);
+            return;
         }
-        self.cache.forget_engine(id);
-        if let Some(engine) = self
+        self.cache.forget(id, self.hash);
+        let Some(engine) = self
             .engines
             .iter_mut()
             .find(|engine| engine.config.id == id)
-        {
-            engine.lines.clear();
+        else {
+            return;
+        };
+        engine.lines = engine.fresh.clone();
+        if !engine.running || self.model.read(cx).demo {
+            self.search_engines(Some(id), cx);
         }
-        self.search(cx);
         cx.emit(LiveEvent::Updated);
         cx.notify();
     }

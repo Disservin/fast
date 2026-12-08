@@ -90,6 +90,7 @@ impl LiveAnalysis {
             (Score::Cp(cp), 0)
         });
         for engine in &mut self.engines {
+            engine.fresh.clear();
             // A drawn repetition may have lines from its earlier visits; they no longer
             // apply once the game is over.
             engine.lines = if self.end.is_some() {
@@ -194,7 +195,7 @@ impl LiveAnalysis {
         // Restricted scores must not overwrite unrestricted cache entries or be
         // reused to skip the new search at a fixed depth.
         for engine in &mut self.engines {
-            engine.lines.clear();
+            engine.clear_lines();
         }
         self.search(cx);
         cx.emit(LiveEvent::Updated);
@@ -202,12 +203,20 @@ impl LiveAnalysis {
     }
 
     pub fn search(&mut self, cx: &mut App) {
+        self.search_engines(None, cx);
+    }
+
+    /// Starts a search of the current position. With `only`, just that engine starts,
+    /// joining the search already running so the others carry on undisturbed.
+    pub(super) fn search_engines(&mut self, only: Option<EngineId>, cx: &mut App) {
         if !self.on || self.paused || !self.active {
             return;
         }
         let Some(pos) = &self.pos else { return };
         let terminal = self.end.is_some();
-        self.search_id = next_search_id();
+        if only.is_none() {
+            self.search_id = next_search_id();
+        }
         let hash = position_hash(pos);
         let limit = self
             .limit_override
@@ -236,8 +245,11 @@ impl LiveAnalysis {
             let mut scripted = crate::demo::scripted_lines(hash);
             let search_limit = crate::analysis_store::current_limit(limit);
             for engine in &mut self.engines {
+                if only.is_some_and(|only| only != engine.config.id) {
+                    continue;
+                }
                 let signature = crate::analysis_store::engine_signature(&engine.config);
-                engine.lines.clear();
+                engine.clear_lines();
                 if let Some(lines) = scripted.remove(engine.config.name.as_str()) {
                     let requested = engine
                         .config
@@ -284,6 +296,9 @@ impl LiveAnalysis {
             let Some(handle) = &engine.handle else {
                 continue;
             };
+            if only.is_some_and(|only| only != engine.config.id) {
+                continue;
+            }
             // Engines left out of a single-engine search stop and drop their lines, so
             // only that engine's results show and count.
             if self
@@ -292,7 +307,7 @@ impl LiveAnalysis {
             {
                 handle.stop();
                 engine.running = false;
-                engine.lines.clear();
+                engine.clear_lines();
                 self.model.update(cx, |model, cx| {
                     model.set_engine_status(engine.config.id, EngineStatus::Ready, cx);
                 });
@@ -324,7 +339,7 @@ impl LiveAnalysis {
             {
                 handle.stop();
                 engine.running = false;
-                engine.lines.clear();
+                engine.clear_lines();
                 continue;
             }
             // A remembered line already reaches the depth limit: nothing to search.
@@ -342,6 +357,7 @@ impl LiveAnalysis {
                 continue;
             }
             engine.running = true;
+            engine.fresh.clear();
             self.model.update(cx, |model, cx| {
                 model.set_engine_status(engine.config.id, EngineStatus::Searching, cx);
             });

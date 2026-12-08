@@ -296,7 +296,7 @@ impl AnalyseScreen {
                                 "analyse.engines_panel.replace_cached_analysis",
                             )
                             .medium()
-                            .tooltip("analyse.engines_panel.discard_saved_result_run_fresh")
+                            .tooltip("analyse.engines_panel.drop_saved_result_show_running")
                             .on_click(this.listen(
                                 move |screen, _, cx| {
                                     screen
@@ -374,6 +374,10 @@ impl AnalyseScreen {
         let live = self.live.read(cx);
         let running = live.engines.iter().find(|engine| engine.config.id == id);
         let stats = running.and_then(|engine| engine.stats()).cloned();
+        // The running search's own numbers, while remembered lines are shown instead.
+        let search = running
+            .filter(|engine| engine.running)
+            .map(|engine| engine.search_stats().cloned());
         let best = running.and_then(|engine| engine.lines.get(&1));
         let (cached, stale) = (
             best.is_some_and(|line| line.cached),
@@ -391,42 +395,27 @@ impl AnalyseScreen {
             Vec::new()
         } else if unsupported {
             vec![(None, ui::i18n::t("common.no_chess960_support").to_owned())]
-        } else if stale {
-            vec![(None, ui::i18n::t("analyse.engines_panel.stale").to_owned())]
-        } else if cached {
-            vec![(None, ui::i18n::t("analyse.engines_panel.cached").to_owned())]
+        } else if cached || stale {
+            // A remembered result keeps all its figures, followed by how deep the new
+            // search has come so far.
+            let word = if stale {
+                "analyse.engines_panel.stale"
+            } else {
+                "analyse.engines_panel.cached"
+            };
+            let mut parts = vec![(None, ui::i18n::t(word).to_owned())];
+            parts.extend(stats.as_ref().map(search_figures).unwrap_or_default());
+            if let Some(search) = &search {
+                let depth = search
+                    .as_ref()
+                    .map_or_else(|| "—".to_owned(), |stats| stats.depth.to_string());
+                parts.push((Some("analyse.engines_panel.new_depth"), depth));
+            }
+            parts
         } else {
-            stats.as_ref().map_or_else(
-                || vec![(None, "—".to_owned())],
-                |stats| {
-                    let mut parts = vec![(Some("common.depth"), stats.depth.to_string())];
-                    parts.extend(
-                        stats
-                            .nodes
-                            .map(|nodes| (Some("common.nodes"), engine::format_nodes(nodes))),
-                    );
-                    parts.extend(stats.tbhits.filter(|hits| *hits > 0).map(|hits| {
-                        (Some("analyse.engines_panel.tb"), engine::format_nodes(hits))
-                    }));
-                    parts.extend(stats.nps.map(|nps| {
-                        (
-                            Some("analyse.engines_panel.speed"),
-                            engine::format_speed(nps),
-                        )
-                    }));
-                    parts.extend(
-                        stats
-                            .time_ms
-                            .map(|ms| (Some("common.time"), super::search_time(ms))),
-                    );
-                    parts.extend(
-                        stats
-                            .hashfull
-                            .map(|full| (Some("Hash"), format!("{:.0}%", f64::from(full) / 10.))),
-                    );
-                    parts
-                },
-            )
+            stats
+                .as_ref()
+                .map_or_else(|| vec![(None, "—".to_owned())], search_figures)
         };
         let value_colour = if unsupported { T.warn } else { T.fg_2 };
         let figures = summary.into_iter().map(move |(label, value)| {
@@ -451,7 +440,10 @@ impl AnalyseScreen {
             }
             SharedString::from(lines.join("\n"))
         };
-        let progress = stats
+        let progress = search
+            .clone()
+            .flatten()
+            .or_else(|| stats.clone())
             .as_ref()
             .and_then(|stats| panels::limit_progress(stats, limit))
             .filter(|_| config.use_analysis);
@@ -821,4 +813,38 @@ impl AnalyseScreen {
         }
         lines
     }
+}
+
+/// A search's figures for an engine row, each a label and its value: depth, nodes,
+/// tablebase hits, speed, time and hash use.
+fn search_figures(stats: &engine::AnalysisUpdate) -> Vec<(Option<&'static str>, String)> {
+    let mut parts = vec![(Some("common.depth"), stats.depth.to_string())];
+    parts.extend(
+        stats
+            .nodes
+            .map(|nodes| (Some("common.nodes"), engine::format_nodes(nodes))),
+    );
+    parts.extend(
+        stats
+            .tbhits
+            .filter(|hits| *hits > 0)
+            .map(|hits| (Some("analyse.engines_panel.tb"), engine::format_nodes(hits))),
+    );
+    parts.extend(stats.nps.map(|nps| {
+        (
+            Some("analyse.engines_panel.speed"),
+            engine::format_speed(nps),
+        )
+    }));
+    parts.extend(
+        stats
+            .time_ms
+            .map(|ms| (Some("common.time"), super::search_time(ms))),
+    );
+    parts.extend(
+        stats
+            .hashfull
+            .map(|full| (Some("Hash"), format!("{:.0}%", f64::from(full) / 10.))),
+    );
+    parts
 }

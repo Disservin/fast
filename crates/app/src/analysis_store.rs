@@ -91,9 +91,12 @@ impl AnalysisStore {
         Ok(())
     }
 
-    pub fn delete(&self, key: &str) -> Result<()> {
-        self.0
-            .execute("DELETE FROM analyses WHERE cache_key=?1", [key])?;
+    /// Forgets every saved analysis of a position by one engine, under any limit.
+    pub fn delete_position(&self, engine_id: EngineId, position: &str) -> Result<()> {
+        self.0.execute(
+            "DELETE FROM analyses WHERE position=?1 AND engine_id=?2",
+            params![position, engine_id as i64],
+        )?;
         Ok(())
     }
 }

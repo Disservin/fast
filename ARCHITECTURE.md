@@ -258,8 +258,11 @@ replaced when its engine, binary, threads or hash change, and quits when the tab
 
 `LiveAnalysis` keeps a `LineCache` of each engine's lines per position hash (Zobrist), so lines
 survive navigation and transpositions share them. Restored lines are marked `cached` and stay
-until the new search reaches their depth. Changing an engine's options or configuration
-forgets its entries; the cache starts over past 50,000 positions.
+in `LiveEngine::lines` until the new search reaches their depth. The running search's own lines
+are kept apart in `LiveEngine::fresh`, so the Engines panel shows its depth beside the cached
+figures, and Replace cached analysis drops the saved record and the cache entry and shows `fresh`
+at once without restarting the search. Changing an engine's options or configuration forgets
+its entries; the cache starts over past 50,000 positions.
 
 Each Analyse tab also keeps a `MoveCache` (`explorer.rs`) of its opening-tree answers, keyed by
 database, position hash and player, holding the 512 most recent. Only answers missing from it

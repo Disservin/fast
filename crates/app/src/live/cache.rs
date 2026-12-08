@@ -50,6 +50,11 @@ impl LineCache {
         self.entries.insert(key, stored);
     }
 
+    /// Forgets one engine's lines for one position.
+    pub fn forget(&mut self, engine: EngineId, hash: u64) {
+        self.entries.remove(&(engine, hash));
+    }
+
     pub fn forget_engine(&mut self, engine: EngineId) {
         self.entries.retain(|(id, _), _| *id != engine);
     }

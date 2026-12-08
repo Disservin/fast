@@ -90,7 +90,12 @@ impl LiveLine {
 pub struct LiveEngine {
     pub config: EngineConfig,
     pub handle: Option<EngineHandle>,
+    /// The lines shown: remembered ones until the running search is as deep, then
+    /// the running search's own.
     pub lines: BTreeMap<u32, LiveLine>,
+    /// The running search's own lines, kept apart from remembered ones so its
+    /// progress shows beside them and it can take over at once when they are dropped.
+    pub fresh: BTreeMap<u32, LiveLine>,
     pub running: bool,
     /// Kept after a crash so the failure can be read.
     pub log: EngineLog,
@@ -98,9 +103,20 @@ pub struct LiveEngine {
 }
 
 impl LiveEngine {
-    /// Latest numbers for the whole search, from the best line.
+    /// Numbers for the best line shown, remembered or from the running search.
     pub fn stats(&self) -> Option<&AnalysisUpdate> {
         self.lines.get(&1).map(|line| &line.update)
+    }
+
+    /// Latest numbers of the running search itself, even while remembered lines show.
+    pub fn search_stats(&self) -> Option<&AnalysisUpdate> {
+        self.fresh.get(&1).map(|line| &line.update)
+    }
+
+    /// Drops every line, shown and searched.
+    pub fn clear_lines(&mut self) {
+        self.lines.clear();
+        self.fresh.clear();
     }
 }
 
