@@ -13,8 +13,9 @@ pub(super) struct EnginePlay {
     pub side: chess_core::Color,
     /// The position the engine is to move in and when it got there, for the dwell.
     waiting: Option<(NodeId, std::time::Instant)>,
-    /// A move queued during the engine's turn, played after its reply if still legal.
-    premove: Option<(chess_core::Square, chess_core::Square)>,
+    /// Moves queued during the engine's turn: the first is played after its reply if
+    /// still legal, the rest after its later replies.
+    premove: Vec<(chess_core::Square, chess_core::Square)>,
     _poll: Task<()>,
 }
 
@@ -44,7 +45,7 @@ impl AnalyseScreen {
             } else {
                 play.side = side;
                 play.waiting = None;
-                play.premove = None;
+                play.premove.clear();
                 self.sync_play_board(cx);
                 cx.notify();
             }
@@ -93,7 +94,7 @@ impl AnalyseScreen {
         self.engine_play = Some(EnginePlay {
             side,
             waiting: None,
-            premove: None,
+            premove: Vec::new(),
             _poll: poll,
         });
         self.sync_play_board(cx);
@@ -149,29 +150,34 @@ impl AnalyseScreen {
         true
     }
 
-    /// Plays the move queued during the engine's turn, if it is legal now, and clears it.
+    /// Plays the first move queued during the engine's turn if it is legal now; an
+    /// illegal one drops the whole queue, as on Chess.com.
     fn play_premove(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((from, to)) = self
-            .engine_play
-            .as_mut()
-            .and_then(|play| play.premove.take())
-        else {
+        let Some(play) = self.engine_play.as_mut() else {
             return;
         };
-        self.board
-            .update(cx, |board, cx| board.set_premove(None, cx));
+        if play.premove.is_empty() {
+            return;
+        }
+        let (from, to) = play.premove.remove(0);
         let pos = &self.tree.node(self.current).pos;
-        if self.live.read(cx).end.is_none()
-            && let Some(mv) = ui::board::premove_move(pos, from, to)
-        {
+        let mv =
+            ui::board::premove_move(pos, from, to).filter(|_| self.live.read(cx).end.is_none());
+        if mv.is_none() {
+            play.premove.clear();
+        }
+        let rest = play.premove.clone();
+        self.board
+            .update(cx, |board, cx| board.set_premove(rest, cx));
+        if let Some(mv) = mv {
             self.play_move(mv, window, cx);
         }
     }
 
-    /// Keeps a move queued on the board while the engine is to move.
+    /// Keeps the moves queued on the board while the engine is to move.
     pub(super) fn queue_premove(
         &mut self,
-        premove: Option<(chess_core::Square, chess_core::Square)>,
+        premove: Vec<(chess_core::Square, chess_core::Square)>,
         cx: &mut Context<Self>,
     ) {
         if let Some(play) = &mut self.engine_play {
@@ -180,13 +186,14 @@ impl AnalyseScreen {
         }
     }
 
-    /// Drops a queued move, as when the user goes to another position.
+    /// Drops the queued moves, as when the user goes to another position.
     pub(super) fn drop_premove(&mut self, cx: &mut Context<Self>) {
         if let Some(play) = &mut self.engine_play
-            && play.premove.take().is_some()
+            && !play.premove.is_empty()
         {
+            play.premove.clear();
             self.board
-                .update(cx, |board, cx| board.set_premove(None, cx));
+                .update(cx, |board, cx| board.set_premove(Vec::new(), cx));
         }
     }
 
@@ -194,10 +201,15 @@ impl AnalyseScreen {
     /// a premove during the engine's turn; otherwise both sides move freely.
     fn sync_play_board(&self, cx: &mut Context<Self>) {
         let player = self.engine_side().map(|side| !side);
-        let premove = self.engine_play.as_ref().and_then(|play| play.premove);
+        let premove = self
+            .engine_play
+            .as_ref()
+            .map(|play| play.premove.clone())
+            .unwrap_or_default();
         self.board.update(cx, |board, cx| {
             board.set_player(player, cx);
             board.set_premoves(player.is_some(), cx);
+            board.set_multi_premoves(true, cx);
             board.set_premove(premove, cx);
         });
     }

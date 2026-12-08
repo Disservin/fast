@@ -6,10 +6,22 @@ use super::*;
 /// Lichess, since the position will have changed by the time the move is played.
 /// Squares of the player's own pieces count, as those may be captured first.
 pub fn premove_targets(pos: &Chess, from: Square) -> Vec<Square> {
+    premove_targets_after(pos, &[], from)
+}
+
+/// Where a piece could be premoved once the moves already queued are played: pieces
+/// stand where the queue puts them, and a king or rook the queue moves cannot castle.
+pub fn premove_targets_after(
+    pos: &Chess,
+    queued: &[(Square, Square)],
+    from: Square,
+) -> Vec<Square> {
     use chess_core::shakmaty::{Bitboard, CastlingSide, attacks};
-    let Some(piece) = pos.board().piece_at(from) else {
+    let board = premoved_board(pos, queued);
+    let Some(piece) = board.piece_at(from) else {
         return Vec::new();
     };
+    let moved = |square: Square| queued.iter().any(|&(start, _)| start == square);
     let empty = Bitboard::EMPTY;
     let mut targets = match piece.role {
         Role::Pawn => {
@@ -42,7 +54,10 @@ pub fn premove_targets(pos: &Chess, from: Square) -> Vec<Square> {
                 (CastlingSide::QueenSide, File::C),
             ] {
                 if castles.has(piece.color, side)
+                    && pos.board().king_of(piece.color) == Some(from)
+                    && !moved(from)
                     && let Some(rook) = castles.rook(piece.color, side)
+                    && !moved(rook)
                 {
                     squares.add(Square::from_coords(file, from.rank()));
                     squares.add(rook);
@@ -53,6 +68,55 @@ pub fn premove_targets(pos: &Chess, from: Square) -> Vec<Square> {
     };
     targets.discard(from);
     targets.into_iter().collect()
+}
+
+/// The pieces as they stand once the queued premoves are played, as the board shows
+/// them while they wait: a king moved two squares or onto its own rook castles, and a
+/// pawn reaching the last rank becomes a queen.
+pub fn premoved_board(pos: &Chess, queued: &[(Square, Square)]) -> Board {
+    let mut board = pos.board().clone();
+    for &(from, to) in queued {
+        let Some(mut piece) = board.remove_piece_at(from) else {
+            continue;
+        };
+        let onto_own_rook = board.piece_at(to)
+            == Some(Piece {
+                color: piece.color,
+                role: Role::Rook,
+            });
+        let files_apart = (from.file() as i32 - to.file() as i32).abs();
+        if piece.role == Role::King
+            && from.rank() == to.rank()
+            && (files_apart > 1 || onto_own_rook)
+        {
+            let king_side = to.file() > from.file();
+            let side = if king_side {
+                chess_core::shakmaty::CastlingSide::KingSide
+            } else {
+                chess_core::shakmaty::CastlingSide::QueenSide
+            };
+            let rook_from = if onto_own_rook {
+                Some(to)
+            } else {
+                pos.castles().rook(piece.color, side)
+            };
+            let rank = from.rank();
+            if let Some(rook_from) = rook_from
+                && let Some(rook) = board.remove_piece_at(rook_from)
+            {
+                let file = if king_side { File::F } else { File::D };
+                board.set_piece_at(Square::from_coords(file, rank), rook);
+            }
+            let file = if king_side { File::G } else { File::C };
+            board.set_piece_at(Square::from_coords(file, rank), piece);
+            continue;
+        }
+        if piece.role == Role::Pawn && matches!(to.rank(), Rank::First | Rank::Eighth) {
+            piece.role = Role::Queen;
+        }
+        board.set_piece_at(to, piece);
+    }
+    board
 }
 
 /// The legal move a queued premove stands for in `pos`, if any. Castling may be

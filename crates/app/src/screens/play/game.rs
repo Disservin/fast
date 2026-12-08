@@ -72,7 +72,7 @@ impl PlayScreen {
             label: "10+5".to_owned(),
             takebacks: false,
             premoves: true,
-            premove: None,
+            premove: Vec::new(),
             last_tick: Instant::now(),
             elapsed_ms: 0,
             search_id: 0,
@@ -320,7 +320,7 @@ impl PlayScreen {
             },
             takebacks: self.allow_takebacks && !self_play,
             premoves: self.allow_premoves && !self_play,
-            premove: None,
+            premove: Vec::new(),
             last_tick: Instant::now(),
             elapsed_ms: 0,
             search_id: 0,
@@ -577,10 +577,14 @@ impl PlayScreen {
         // Repetition and the move-count rules end the game too, as on Lichess.
         let end = game.tree.game_end(game.current);
         let after = game.tree.node(game.current).pos.clone();
-        // The engine just moved: a queued premove is played now if still legal, and
-        // dropped otherwise.
-        let premove = if after.turn() == game.user {
-            game.premove.take()
+        // The engine just moved: the first queued premove is played now if still legal,
+        // and the rest wait their turn; an illegal one drops the whole queue.
+        let premove = if after.turn() == game.user && !game.premove.is_empty() {
+            let first = game.premove.remove(0);
+            if ui::board::premove_move(&after, first.0, first.1).is_none() {
+                game.premove.clear();
+            }
+            Some(first)
         } else {
             None
         };
@@ -821,7 +825,7 @@ impl PlayScreen {
             return;
         }
         // A premove was meant for the position being taken back.
-        game.premove = None;
+        game.premove.clear();
         // Back to the user's previous turn: undo the reply and the user's move.
         let mut node = game.current;
         for _ in 0..2 {

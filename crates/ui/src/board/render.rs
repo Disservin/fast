@@ -26,7 +26,7 @@ impl Render for BoardView {
             self.selected
                 .map(|from| {
                     if self.premove_mode() {
-                        premove_targets(&self.pos, from)
+                        self.premove_targets(from)
                     } else {
                         self.legal_targets(from)
                     }
@@ -102,7 +102,8 @@ impl BoardView {
                 }
                 if self
                     .premove
-                    .is_some_and(|(from, to)| from == square || to == square)
+                    .iter()
+                    .any(|&(from, to)| from == square || to == square)
                 {
                     sq = sq.child(div().absolute().inset_0().bg(premove_tint()));
                 }
@@ -163,10 +164,8 @@ impl BoardView {
     /// a piece being dragged, which is drawn under the pointer instead.
     fn render_pieces(&self, cell: Pixels, hidden: Option<Square>) -> Div {
         let mut pieces_el = div().absolute().inset_0();
-        let shown = self
-            .edit
-            .clone()
-            .unwrap_or_else(|| self.pos.board().clone());
+        // Queued premoves show where they will leave the pieces, as on Chess.com.
+        let shown = self.edit.clone().unwrap_or_else(|| self.premoved_board());
         for (square, piece) in shown {
             if Some(square) == hidden {
                 continue;
@@ -205,7 +204,7 @@ impl BoardView {
         let mut hints = Vec::new();
         for target in targets {
             let (x, y) = self.grid(target);
-            let occupied = self.pos.board().piece_at(target).is_some();
+            let occupied = self.premoved_board().piece_at(target).is_some();
             let hint = div()
                 .absolute()
                 .left(relative(x as f32 * CELL))

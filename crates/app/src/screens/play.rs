@@ -124,8 +124,9 @@ struct Game {
     takebacks: bool,
     /// The player may queue a move during the engine's turn.
     premoves: bool,
-    /// The queued move, played as soon as it is the player's turn if still legal.
-    premove: Option<(chess_core::Square, chess_core::Square)>,
+    /// The queued moves: the first is played as soon as it is the player's turn if
+    /// still legal, and the rest wait for the next turns.
+    premove: Vec<(chess_core::Square, chess_core::Square)>,
     last_tick: Instant,
     elapsed_ms: u64,
     search_id: u64,
@@ -414,7 +415,7 @@ impl PlayScreen {
                         && game.premoves
                         && game.result.is_none()
                     {
-                        game.premove = *premove;
+                        game.premove = premove.clone();
                     }
                 }
                 BoardEvent::Square { .. } => {}
@@ -597,7 +598,7 @@ impl PlayScreen {
         self.board.update(cx, |board, cx| {
             board.set_position(pos, None, false, cx);
             board.set_interactive(false, cx);
-            board.set_premove(None, cx);
+            board.set_premove(Vec::new(), cx);
         });
     }
 
@@ -610,12 +611,17 @@ impl PlayScreen {
         let active = game.result.is_none();
         let interactive = active && !game.self_play() && self.viewed.is_none();
         let premoves = game.premoves && interactive;
-        let premove = game.premove.filter(|_| premoves);
+        let premove = if premoves {
+            game.premove.clone()
+        } else {
+            Vec::new()
+        };
         self.board.update(cx, |board, cx| {
             board.set_position(pos, last, animate, cx);
             board.set_player(Some(user), cx);
             board.set_interactive(interactive, cx);
             board.set_premoves(premoves, cx);
+            board.set_multi_premoves(true, cx);
             board.set_premove(premove, cx);
         });
     }

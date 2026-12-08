@@ -263,8 +263,9 @@ fn dest_green() -> gpui::Rgba {
 
 pub enum BoardEvent {
     Moved(Move),
-    /// A move queued for when it is the player's turn again (`None`: cancelled).
-    Premove(Option<(Square, Square)>),
+    /// The moves queued for when it is the player's turn again, first to play first;
+    /// empty when they were cancelled.
+    Premove(Vec<(Square, Square)>),
     /// A square was clicked while editing: `erase` for the right button.
     Square {
         square: Square,
@@ -357,8 +358,10 @@ pub struct BoardView {
     edit: Option<Board>,
     /// The player may queue a move while the opponent is to move.
     premoves: bool,
-    /// The queued move, highlighted until the owner plays or drops it.
-    premove: Option<(Square, Square)>,
+    /// The queued moves, highlighted until the owner plays or drops them.
+    premove: Vec<(Square, Square)>,
+    /// Several moves may be queued, as on Chess.com, instead of only one.
+    multi_premoves: bool,
 }
 
 impl EventEmitter<BoardEvent> for BoardView {}
@@ -387,7 +390,8 @@ impl BoardView {
             dropped: None,
             edit: None,
             premoves: false,
-            premove: None,
+            premove: Vec::new(),
+            multi_premoves: false,
         }
     }
 
@@ -395,17 +399,34 @@ impl BoardView {
     pub fn set_premoves(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.premoves = enabled;
         if !enabled {
-            self.premove = None;
+            self.premove.clear();
         }
         cx.notify();
     }
 
-    /// Replaces the highlighted premove, e.g. clearing it once played.
-    pub fn set_premove(&mut self, premove: Option<(Square, Square)>, cx: &mut Context<Self>) {
+    /// Lets the player queue several premoves, each from where the last one leaves the
+    /// pieces, instead of only one.
+    pub fn set_multi_premoves(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.multi_premoves = enabled;
+        cx.notify();
+    }
+
+    /// Replaces the highlighted premoves, e.g. dropping one once played.
+    pub fn set_premove(&mut self, premove: Vec<(Square, Square)>, cx: &mut Context<Self>) {
         if self.premove != premove {
             self.premove = premove;
             cx.notify();
         }
+    }
+
+    /// The pieces as they stand once the queued premoves are played.
+    fn premoved_board(&self) -> Board {
+        premoved_board(&self.pos, &self.premove)
+    }
+
+    /// Where a piece could be premoved, after the moves already queued.
+    fn premove_targets(&self, from: Square) -> Vec<Square> {
+        premove_targets_after(&self.pos, &self.premove, from)
     }
 
     /// The opponent is to move and the player may queue a move meanwhile.
@@ -419,15 +440,22 @@ impl BoardView {
     /// A piece that can be picked up: to move now, or to premove.
     fn can_pick(&self, square: Square) -> bool {
         self.can_move_piece(square)
-            || (self.premove_mode()
-                && self.pos.board().color_at(square).is_some()
-                && self.pos.board().color_at(square) == self.player)
+            || (self.premove_mode() && {
+                let color = self.premoved_board().color_at(square);
+                color.is_some() && color == self.player
+            })
     }
 
+    /// Adds a premove to the queue (or replaces the one queued, when only one may
+    /// wait), or with `None` drops them all.
     fn queue_premove(&mut self, premove: Option<(Square, Square)>, cx: &mut Context<Self>) {
-        self.premove = premove;
+        match premove {
+            Some(premove) if self.multi_premoves => self.premove.push(premove),
+            Some(premove) => self.premove = vec![premove],
+            None => self.premove.clear(),
+        }
         self.selected = None;
-        cx.emit(BoardEvent::Premove(premove));
+        cx.emit(BoardEvent::Premove(self.premove.clone()));
         cx.notify();
     }
 
@@ -715,6 +743,38 @@ mod tests {
         let promote = fen("8/4P3/8/8/8/8/k7/4K3 w - - 0 1");
         assert_eq!(
             premove_move(&promote, Square::E7, Square::E8).and_then(|mv| mv.promotion()),
+            Some(Role::Queen)
+        );
+    }
+
+    #[test]
+    fn queued_premoves_move_the_pieces_they_leave_behind() {
+        let pos = fen("r3k2r/8/8/8/8/8/4P3/R3K2R b KQkq - 0 1");
+        // The pawn goes two squares, then on: the second premove starts from e4.
+        let queued = [(Square::E2, Square::E4)];
+        let board = premoved_board(&pos, &queued);
+        assert_eq!(board.role_at(Square::E4), Some(Role::Pawn));
+        assert!(board.piece_at(Square::E2).is_none());
+        assert_eq!(
+            premove_targets_after(&pos, &queued, Square::E4),
+            vec![Square::D5, Square::E5, Square::F5]
+        );
+        // Castling by the king's two-square step puts the rook beside it.
+        let castled = premoved_board(&pos, &[(Square::E1, Square::G1)]);
+        assert_eq!(castled.role_at(Square::G1), Some(Role::King));
+        assert_eq!(castled.role_at(Square::F1), Some(Role::Rook));
+        assert!(castled.piece_at(Square::H1).is_none());
+        // A king the queue has moved cannot castle any more.
+        let stepped = [(Square::E1, Square::E2)];
+        assert!(!premove_targets_after(&pos, &stepped, Square::E2).contains(&Square::G2));
+        assert!(
+            !premove_targets_after(&pos, &[(Square::H1, Square::H4)], Square::E1)
+                .contains(&Square::G1)
+        );
+        // A pawn reaching the last rank shows as a queen.
+        let promote = fen("8/4P3/8/8/8/8/k7/4K3 b - - 0 1");
+        assert_eq!(
+            premoved_board(&promote, &[(Square::E7, Square::E8)]).role_at(Square::E8),
             Some(Role::Queen)
         );
     }

@@ -94,13 +94,13 @@ impl BoardView {
                 self.circles.clear();
                 if let Some(from) = self.selected
                     && from != square
-                    && premove_targets(&self.pos, from).contains(&square)
+                    && self.premove_targets(from).contains(&square)
                 {
                     self.queue_premove(Some((from, square)), cx);
                     return;
                 }
                 if self.can_pick(square) {
-                    if let Some(piece) = self.pos.board().piece_at(square) {
+                    if let Some(piece) = self.premoved_board().piece_at(square) {
                         self.drag = Some(Drag {
                             from: square,
                             piece,
@@ -111,14 +111,14 @@ impl BoardView {
                     self.selected = (self.selected != Some(square)).then_some(square);
                 } else {
                     self.selected = None;
-                    if self.premove.is_some() {
+                    if !self.premove.is_empty() {
                         self.queue_premove(None, cx);
                     }
                 }
                 cx.notify();
             }
-            // A right click drops a queued premove, as on Lichess.
-            MouseButton::Right if self.premove.is_some() => {
+            // A right click drops the queued premoves, as on Lichess.
+            MouseButton::Right if !self.premove.is_empty() => {
                 self.queue_premove(None, cx);
             }
             MouseButton::Left => {
@@ -206,7 +206,7 @@ impl BoardView {
                     && target != drag.from
                 {
                     if self.premove_mode() {
-                        if premove_targets(&self.pos, drag.from).contains(&target) {
+                        if self.premove_targets(drag.from).contains(&target) {
                             self.queue_premove(Some((drag.from, target)), cx);
                         }
                     } else {
