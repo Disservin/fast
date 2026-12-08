@@ -428,7 +428,6 @@ impl Workspace {
             );
         }
         let toggle = this.clone();
-        let play = this.clone();
         let settings = this.clone();
         menu.child(div().my(px(4.)).h(px(1.)).bg(rgb(T.divider)))
             .when(!engines.is_empty(), |menu| {
@@ -464,40 +463,6 @@ impl Workspace {
                         });
                     })),
                 )
-            })
-            .when(!engines.is_empty(), |menu| {
-                let playing = self.analyse.read(cx).engine_side();
-                [
-                    (chess_core::Color::White, "shell.top_bar.engine_plays_white"),
-                    (chess_core::Color::Black, "shell.top_bar.engine_plays_black"),
-                ]
-                .into_iter()
-                .fold(menu, |menu, (side, label)| {
-                    let on = playing == Some(side);
-                    menu.child(
-                        btn(
-                            SharedString::from(format!("engine-menu-play-{side:?}")),
-                            label,
-                        )
-                        .compact()
-                        .kind(BtnKind::Ghost)
-                        .left()
-                        .pad(14.)
-                        .full()
-                        .icon(if on {
-                            "icons/check.svg"
-                        } else {
-                            "icons/swords.svg"
-                        })
-                        .tooltip("shell.top_bar.engine_answers_on_board")
-                        .on_click(play.listen(move |this, window, cx| {
-                            this.engine_menu_open = false;
-                            this.analyse.update(cx, |analyse, cx| {
-                                analyse.toggle_engine_side(side, window, cx);
-                            });
-                        })),
-                    )
-                })
             })
             .child(
                 btn("engine-menu-settings", "shell.top_bar.engine_settings")

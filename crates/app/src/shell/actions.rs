@@ -52,6 +52,15 @@ pub(super) fn app_menus() -> Vec<gpui::Menu> {
                 AnalyseBackward,
             ),
             MenuItem::separator(),
+            MenuItem::action(
+                ui::i18n::t("shell.top_bar.engine_plays_white"),
+                EnginePlaysWhite,
+            ),
+            MenuItem::action(
+                ui::i18n::t("shell.top_bar.engine_plays_black"),
+                EnginePlaysBlack,
+            ),
+            MenuItem::separator(),
             MenuItem::action(ui::i18n::t("common.engine_output_window"), EngineOutput),
         ]),
     ]

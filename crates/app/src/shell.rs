@@ -73,6 +73,8 @@ actions!(
         PauseEngine,
         EngineOutput,
         AnalyseBackward,
+        EnginePlaysWhite,
+        EnginePlaysBlack,
         MoreLines,
         FewerLines,
         ToggleAllMoves,
@@ -934,6 +936,18 @@ impl Workspace {
             this.set_mode(Mode::Analyse, cx);
             this.analyse
                 .update(cx, |screen, cx| screen.toggle_backward(window, cx));
+        }))
+        .on_action(cx.listener(|this, _: &EnginePlaysWhite, window, cx| {
+            this.set_mode(Mode::Analyse, cx);
+            this.analyse.update(cx, |screen, cx| {
+                screen.toggle_engine_side(chess_core::Color::White, window, cx)
+            });
+        }))
+        .on_action(cx.listener(|this, _: &EnginePlaysBlack, window, cx| {
+            this.set_mode(Mode::Analyse, cx);
+            this.analyse.update(cx, |screen, cx| {
+                screen.toggle_engine_side(chess_core::Color::Black, window, cx)
+            });
         }))
         .on_action(cx.listener(|this, _: &EngineOutput, _, cx| {
             this.analyse
