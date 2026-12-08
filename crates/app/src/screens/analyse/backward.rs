@@ -122,6 +122,11 @@ impl AnalyseScreen {
             return true;
         }
         let Some(parent) = self.tree.node(self.current).parent else {
+            let reviewer = self.live.read(cx).only_engine;
+            let annotated = reviewer.map_or(0, |engine| self.annotate_review(engine, cx));
+            if annotated > 0 {
+                self.rebuild_rows(cx);
+            }
             self.stop_backward(
                 Some(ui::i18n::t("analyse.backward.backwards_analysis_finished")),
                 cx,
@@ -151,5 +156,115 @@ impl AnalyseScreen {
             self.model.toast(message.to_owned(), cx);
         }
         cx.notify();
+    }
+}
+
+impl AnalyseScreen {
+    /// Marks each inaccuracy, mistake and blunder in the shown line as a finished game
+    /// review on Lichess does: its symbol, a comment naming the best move, and the
+    /// engine's best line from the position before it as a variation. Returns how many
+    /// moves were marked.
+    fn annotate_review(&mut self, engine: EngineId, cx: &gpui::App) -> usize {
+        let ids = self.timeline_ids();
+        let (root_eval, _) = self.line_evals(&[GameTree::ROOT], cx);
+        let (evals, _) = self.line_evals(&ids, cx);
+        let first_ply = ids.first().map_or(0, |id| self.tree.node(*id).ply - 1);
+        let line: Vec<Option<i32>> = root_eval.into_iter().chain(evals).collect();
+        let (_, qualities) = review_card::review_line(&line, first_ply);
+        let mut annotated = 0;
+        for (index, quality) in qualities {
+            let Some(&id) = ids.get(index) else { continue };
+            let Some(parent) = self.tree.node(id).parent else {
+                continue;
+            };
+            let best = {
+                let live = self.live.read(cx);
+                live.cache
+                    .best_line(
+                        engine,
+                        position_hash(&self.tree.node(parent).pos),
+                        &crate::analysis_store::tree_position_key(&self.tree, parent),
+                    )
+                    .map(|line| line.sans.clone())
+                    .unwrap_or_default()
+            };
+            let played = self.tree.node(id).san.clone();
+            let Some(first) = best.first().filter(|best| !same_move(best, &played)) else {
+                continue;
+            };
+            let Some(nag) = quality_nag(quality) else {
+                continue;
+            };
+            let comment = review_comment(quality, first);
+            let node = self.tree.node_mut(id);
+            if !node.nags.iter().any(|nag| (1..=6).contains(nag)) {
+                node.nags.push(nag);
+                node.nags.sort_unstable();
+            }
+            if !node.comment.contains(&comment) {
+                node.comment = match node.comment.trim() {
+                    "" => comment,
+                    text => format!("{text} {comment}"),
+                };
+            }
+            let mut at = parent;
+            for san in best.iter().take(REVIEW_LINE_PLIES) {
+                match self.tree.add_san(at, san) {
+                    Ok(next) => at = next,
+                    Err(err) => {
+                        log::warn!("could not add review line move {san}: {err}");
+                        break;
+                    }
+                }
+            }
+            annotated += 1;
+        }
+        annotated
+    }
+}
+
+/// The most moves of the engine's line a review adds as a variation.
+const REVIEW_LINE_PLIES: usize = 12;
+
+/// The NAG for a move judged an inaccuracy, mistake or blunder.
+fn quality_nag(quality: Quality) -> Option<u8> {
+    match quality {
+        Quality::Inaccuracy => Some(6),
+        Quality::Mistake => Some(2),
+        Quality::Blunder => Some(4),
+        _ => None,
+    }
+}
+
+/// The comment a review writes on a weak move, as Lichess does: "Mistake. dxc5 was
+/// best." It is stored in the game, so it stays in English.
+fn review_comment(quality: Quality, best: &str) -> String {
+    let kind = match quality {
+        Quality::Inaccuracy => "Inaccuracy",
+        Quality::Mistake => "Mistake",
+        _ => "Blunder",
+    };
+    format!("{kind}. {best} was best.")
+}
+
+/// Whether two SAN moves are the same move, ignoring check and mate marks.
+fn same_move(a: &str, b: &str) -> bool {
+    a.trim_end_matches(['+', '#']) == b.trim_end_matches(['+', '#'])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn review_comments_name_the_best_move() {
+        assert_eq!(
+            review_comment(Quality::Mistake, "dxc5"),
+            "Mistake. dxc5 was best."
+        );
+        assert_eq!(quality_nag(Quality::Blunder), Some(4));
+        assert_eq!(quality_nag(Quality::Good), None);
+        assert!(same_move("Qxf7#", "Qxf7"));
+        assert!(!same_move("Nf3", "Nc3"));
     }
 }

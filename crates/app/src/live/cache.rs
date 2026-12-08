@@ -59,6 +59,19 @@ impl LineCache {
         self.entries.retain(|(id, _), _| *id != engine);
     }
 
+    /// One engine's best line for a position, if it was searched from the same game
+    /// position (not only reached by transposition from another start).
+    pub fn best_line(
+        &self,
+        engine: EngineId,
+        hash: u64,
+        position_context: &str,
+    ) -> Option<&LiveLine> {
+        self.get(engine, hash)?
+            .get(&1)
+            .filter(|line| line.position_context == position_context)
+    }
+
     /// The best line's White-relative eval and depth for a position from any engine,
     /// preferring the order given.
     pub fn eval(
