@@ -22,6 +22,12 @@ impl AnalyseScreen {
         self.engine_play.as_ref().map(|play| play.side)
     }
 
+    /// Whether the engine's view is kept off the screen: its lines, arrows, evaluations
+    /// and move judgements, which would give its moves away while it plays.
+    pub(super) fn engine_hidden(&self) -> bool {
+        self.engine_play.is_some()
+    }
+
     /// Lets the engine play `side` from the board, or stops it when it already does.
     /// It searches the backwards-analysis node count per move, with the review engine.
     pub fn toggle_engine_side(
@@ -85,7 +91,7 @@ impl AnalyseScreen {
             waiting: None,
             _poll: poll,
         });
-        cx.notify();
+        self.rebuild_rows(cx);
     }
 
     /// Plays the engine's move once its search of the shown position has finished and
@@ -147,6 +153,6 @@ impl AnalyseScreen {
             live.only_engine = None;
             live.search(cx);
         });
-        cx.notify();
+        self.rebuild_rows(cx);
     }
 }

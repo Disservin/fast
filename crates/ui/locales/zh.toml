@@ -74,6 +74,7 @@ what_engines_send_receive = "引擎发送和接收的内容"
 white_wins = "白胜"
 
 [analyse.engine_play]
+lines_hidden = "引擎对弈时隐藏"
 needs_real_engine = "与引擎对弈需要真实引擎；演示模式只有预设的着法。"
 stopped_no_engine = "引擎已停止对弈：它不再运行。"
 

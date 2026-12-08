@@ -551,6 +551,18 @@ impl AnalyseScreen {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let this = cx.entity();
+        if self.engine_hidden() {
+            return v_flex().child(
+                div()
+                    .h(px(LINE_H))
+                    .px(px(16.))
+                    .flex()
+                    .items_center()
+                    .border_b_as(T.divider)
+                    .text_as(12., T.muted)
+                    .child(ui::i18n::t("analyse.engine_play.lines_hidden")),
+            );
+        }
         let rows: Vec<(usize, MoveRow)> = self
             .rows
             .iter()

@@ -38,7 +38,7 @@ pub(super) fn engine_colour(config: &engine::EngineConfig, index: usize) -> u32 
 impl AnalyseScreen {
     /// The score the header shows: the main engine's, else the stored one.
     pub(super) fn shown_score(&self, cx: &gpui::App) -> Option<Score> {
-        if self.editor.is_some() {
+        if self.editor.is_some() || self.engine_hidden() {
             return None;
         }
         self.live
@@ -61,6 +61,9 @@ impl AnalyseScreen {
     /// its arrow is drawn in: the engine's own colour, or with quality arrows on, the
     /// move's quality unless the engine has an arrow colour set.
     pub(super) fn engine_best_moves(&self, cx: &gpui::App) -> Vec<(String, String, u32)> {
+        if self.engine_hidden() {
+            return Vec::new();
+        }
         let quality_arrows = self.model.read(cx).config.view.quality_arrows;
         let live = self.live.read(cx);
         live.engines

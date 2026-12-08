@@ -74,6 +74,7 @@ what_engines_send_receive = "Was die Engines senden und empfangen"
 white_wins = "Weiß gewinnt"
 
 [analyse.engine_play]
+lines_hidden = "Ausgeblendet, solange die Engine spielt"
 needs_real_engine = "Gegen die Engine spielen braucht eine echte Engine; der Demomodus hat nur vorgegebene Züge."
 stopped_no_engine = "Die Engine spielt nicht mehr, weil sie nicht mehr läuft."
 

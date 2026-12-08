@@ -70,6 +70,12 @@ impl AnalyseScreen {
         let primary_id = live.primary().map(|engine| engine.config.id);
         let mut engines: Vec<&crate::live::LiveEngine> = live.engines.iter().collect();
         engines.sort_by_key(|engine| Some(engine.config.id) != primary_id);
+        // While the engine plays, its lines stay off the table, the panel and the board.
+        let engines = if self.engine_hidden() {
+            Vec::new()
+        } else {
+            engines
+        };
         for engine in engines {
             let show_wdl = crate::live::wdl_visible(&engine.config, true);
             for line in engine.lines.values() {

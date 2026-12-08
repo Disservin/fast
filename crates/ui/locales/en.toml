@@ -74,6 +74,7 @@ what_engines_send_receive = "What the engines send and receive"
 white_wins = "White wins"
 
 [analyse.engine_play]
+lines_hidden = "Hidden while the engine plays"
 needs_real_engine = "Playing the engine needs a real engine; demo mode only has scripted lines."
 stopped_no_engine = "The engine stopped playing: it is no longer running."
 

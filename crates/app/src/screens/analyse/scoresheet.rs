@@ -183,7 +183,7 @@ impl AnalyseScreen {
         let evals = self
             .evals
             .iter()
-            .filter(|(id, _)| **id != GameTree::ROOT)
+            .filter(|(id, _)| **id != GameTree::ROOT && !self.engine_hidden())
             .map(|(&id, &cp)| (id, eval_label(cp, self.mates.get(&id).copied()).into()))
             .collect();
         let props = ScoresheetProps {

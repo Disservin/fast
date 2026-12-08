@@ -231,14 +231,16 @@ impl AnalyseScreen {
                     .relative()
                     .size(board_size)
                     .flex_none()
-                    .child(
-                        div().absolute().left(px(-14.)).top(px(0.)).child(
-                            ui::eval_bar::EvalBar::new("analysis-eval", share, board_size)
-                                .flipped(self.board.read(cx).is_flipped())
-                                .mid_line()
-                                .label(bar_label),
-                        ),
-                    )
+                    .when(!self.engine_hidden(), |board| {
+                        board.child(
+                            div().absolute().left(px(-14.)).top(px(0.)).child(
+                                ui::eval_bar::EvalBar::new("analysis-eval", share, board_size)
+                                    .flipped(self.board.read(cx).is_flipped())
+                                    .mid_line()
+                                    .label(bar_label),
+                            ),
+                        )
+                    })
                     .on_scroll(cx.listener(Self::wheel_step))
                     .child(self.board.clone())
             })
@@ -332,6 +334,11 @@ impl AnalyseScreen {
         ids: &[NodeId],
         cx: &gpui::App,
     ) -> (Vec<Option<i32>>, Vec<Option<u32>>) {
+        // While the engine plays, no evaluation shows: not in the bar, the review or the
+        // move judgements.
+        if self.engine_hidden() {
+            return (vec![None; ids.len()], vec![None; ids.len()]);
+        }
         let live = self.live.read(cx);
         let engines = live.engine_ids();
         ids.iter()
