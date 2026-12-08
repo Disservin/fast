@@ -422,6 +422,7 @@ impl Workspace {
             );
         }
         let toggle = this.clone();
+        let play = this.clone();
         let settings = this.clone();
         menu.child(div().my(px(4.)).h(px(1.)).bg(rgb(T.divider)))
             .when(!engines.is_empty(), |menu| {
@@ -456,6 +457,29 @@ impl Workspace {
                             }
                         });
                     })),
+                )
+            })
+            .when(!engines.is_empty(), |menu| {
+                menu.child(
+                    btn("engine-menu-play", "shell.top_bar.play_this_position")
+                        .compact()
+                        .kind(BtnKind::Ghost)
+                        .left()
+                        .pad(14.)
+                        .full()
+                        .icon("icons/swords.svg")
+                        .tooltip("shell.top_bar.play_engine_from_position")
+                        .on_click(play.listen(move |this, window, cx| {
+                            this.engine_menu_open = false;
+                            let side = {
+                                let analyse = this.analyse.read(cx);
+                                chess_core::Position::turn(&analyse.tree.node(analyse.current).pos)
+                            };
+                            this.set_mode(Mode::Play, cx);
+                            this.play.update(cx, |play, cx| {
+                                play.play_from_analyse(side, window, cx);
+                            });
+                        })),
                 )
             })
             .child(

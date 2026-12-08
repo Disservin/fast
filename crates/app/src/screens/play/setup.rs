@@ -48,6 +48,31 @@ impl PlayScreen {
         Some(config)
     }
 
+    /// Starts a game against the engine from the Analyse board, with the player on the
+    /// side to move and the time control last chosen. A game still in progress is left
+    /// alone, and the setup opens instead when there is no engine to play.
+    pub fn play_from_analyse(&mut self, side: Color, window: &mut Window, cx: &mut Context<Self>) {
+        if self.game.as_ref().is_some_and(|game| game.result.is_none()) {
+            self.model.toast("play.setup.finish_current_game_first", cx);
+            return;
+        }
+        self.mode = Mode::VsEngine;
+        self.colour = if side.is_white() {
+            ColourChoice::White
+        } else {
+            ColourChoice::Black
+        };
+        self.start_from.update(cx, |select, cx| {
+            select.set_selected_index(Some(gpui_component::IndexPath::new(1)), window, cx);
+        });
+        if self.opponents.is_empty() {
+            self.show_setup = true;
+            cx.notify();
+            return;
+        }
+        self.start_game(window, cx);
+    }
+
     pub(super) fn render_setup(&mut self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
         let grid = self.render_time_grid(cx);

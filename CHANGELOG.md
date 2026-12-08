@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Analyse: Play this position in the engine menu starts a game against the engine from the board, with you on the side to move.
 - Analyse: when backwards analysis finishes, each inaccuracy, mistake and blunder gets its symbol, a comment such as "Mistake. dxc5 was best." and the engine's best line as a variation, as on Lichess.
 - Analyse: going back through an analysed game keeps each move's inaccuracy, mistake and blunder marks, which change only when a deeper search finds otherwise.
 - Analyse: cached analysis keeps its depth, nodes, speed and time, with the new search's depth beside them, and Replace cached analysis switches to the running search without restarting it.
