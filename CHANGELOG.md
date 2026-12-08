@@ -2,7 +2,7 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
-## Dev
+## 0.2.2
 
 - Play: queue several premoves, as on Chess.com; the board shows where they leave the pieces, and an illegal one drops the rest.
 - Analyse: Engine › Engine plays White or Black lets the engine answer for that side on the Analyse board, searching the nodes per move set in Settings › Analysis; its lines, arrows and evaluations stay hidden while it plays, and you can queue several premoves during its turn.
