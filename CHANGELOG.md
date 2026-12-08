@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Analyse: going back through an analysed game keeps each move's inaccuracy, mistake and blunder marks, which change only when a deeper search finds otherwise.
 - Analyse: cached analysis keeps its depth, nodes, speed and time, with the new search's depth beside them, and Replace cached analysis switches to the running search without restarting it.
 - Analyse: evaluations of 20 pawns or more show their score instead of a bare # or -#, and are saved with the game.
 - Analyse: the log holds still while reading back through it, instead of jumping as new engine lines arrive once it is full.

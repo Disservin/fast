@@ -367,10 +367,11 @@ impl AnalyseScreen {
             cx.subscribe_in(&live, window, |this, _, event, _, cx| match event {
                 LiveEvent::Updated => this.rebuild_rows(cx),
                 LiveEvent::Eval(node, score, depth) => {
-                    // Keep the deeper of what is known: a game's annotations or the engine.
-                    // A backward run searches every move to the same limit, so its results
-                    // replace older ones.
-                    if this.depths.get(node).is_none_or(|known| *known <= *depth)
+                    // Only a deeper search changes a known eval, so a move's badge holds
+                    // while going back through the game. A backward run searches every
+                    // move to the same limit, so its results replace older ones.
+                    let known = this.depths.get(node).copied();
+                    if review_card::replaces_eval(known, *depth)
                         || !this.evals.contains_key(node)
                         || this.backward.is_some()
                     {

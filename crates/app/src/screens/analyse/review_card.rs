@@ -11,6 +11,19 @@ pub(super) struct SideReview {
     pub counts: [usize; 3],
 }
 
+/// Whether a live eval at `depth` takes the place of the one known for a move, whose
+/// depth is `known` (0 for an eval written in the game without one). Only a deeper
+/// search may change it, so revisiting a move cannot flip its badge with a search that
+/// went no further; an eval from the game gives way once the search is deep enough to
+/// badge moves by.
+pub(super) fn replaces_eval(known: Option<u32>, depth: u32) -> bool {
+    match known {
+        None => true,
+        Some(0) => depth >= MIN_BADGE_DEPTH,
+        Some(known) => depth > known,
+    }
+}
+
 /// Reviews a line from its evaluations: `evals[0]` is the position before the first
 /// move (if known) and `evals[i]` the position after move `i`, all White-relative.
 /// Returns both sides (White first) and the quality of each move that lost ground,
@@ -458,6 +471,16 @@ mod tests {
         assert_eq!(marks, vec![(3, Quality::Blunder)]);
         assert!(sides[0].accuracy.unwrap() > 95.);
         assert!(sides[1].accuracy.unwrap() < sides[0].accuracy.unwrap());
+    }
+
+    #[test]
+    fn only_a_deeper_search_replaces_an_eval() {
+        assert!(replaces_eval(None, 1));
+        assert!(!replaces_eval(Some(20), 20));
+        assert!(!replaces_eval(Some(20), 12));
+        assert!(replaces_eval(Some(20), 21));
+        assert!(!replaces_eval(Some(0), MIN_BADGE_DEPTH - 1));
+        assert!(replaces_eval(Some(0), MIN_BADGE_DEPTH));
     }
 
     #[test]
