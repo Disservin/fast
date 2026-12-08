@@ -96,6 +96,7 @@ mod board_column;
 mod board_header;
 mod database_explorer;
 mod editor;
+mod engine_play;
 mod engines_panel;
 mod explorer_panel;
 mod files;
@@ -290,6 +291,8 @@ pub struct AnalyseScreen {
     pv_peek_at: Option<Point<Pixels>>,
     pv_focus: FocusHandle,
     backward: Option<BackwardRun>,
+    /// The engine playing one side on the board.
+    engine_play: Option<engine_play::EnginePlay>,
     /// How many lines each engine showed last, so its block keeps that height while it
     /// waits for the first lines of a new position instead of shrinking and growing back.
     engine_line_counts: HashMap<EngineId, usize>,
@@ -549,6 +552,7 @@ impl AnalyseScreen {
             pv_focus: cx.focus_handle(),
             scale: window.scale_factor(),
             backward: None,
+            engine_play: None,
             engine_line_counts: HashMap::new(),
             _subscriptions: subscriptions,
         };
@@ -607,6 +611,7 @@ impl AnalyseScreen {
         });
         if !visible {
             self.stop_backward(None, cx);
+            self.stop_engine_play(cx);
             self.kibitz.update(cx, |kibitz, cx| kibitz.stop(cx));
         } else if self.pv_kibitz {
             self.pv_played = None;

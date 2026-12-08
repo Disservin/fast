@@ -247,8 +247,9 @@ impl SettingsScreen {
                     .child(option_row(
                         ui::i18n::t("settings.analysis.review_engine"),
                         Some(ui::i18n::t(
-                            "The engine that analyses the game for the game review. Only \
-                             engines turned on in Analyse can review.",
+                            "The engine that analyses the game for the game review and \
+                             plays a side on the Analyse board. Only engines turned on in \
+                             Analyse can review.",
                         )),
                         self.render_backward_engine(cx),
                     ))
@@ -256,14 +257,17 @@ impl SettingsScreen {
                         ui::i18n::t("settings.analysis.nodes_per_position"),
                         Some(ui::i18n::t(
                             "The review engine searches this many nodes in every position, \
-                             from the last move back to the first. A fixed node count gives \
-                             every position the same effort on any machine.",
+                             from the last move back to the first, and for every move it \
+                             plays on the Analyse board. A fixed node count gives every \
+                             position the same effort on any machine.",
                         )),
                         field,
                     ))
                     .child(div().pt(px(10.)).text_as(12., T.muted).child(ui::i18n::t(
                         "Start it with Analyse backwards above the game graph, or its \
-                                 shortcut. The search limit for ordinary analysis is not used.",
+                                 shortcut, and let the engine play a side from the engine menu \
+                                 in the top bar. The search limit for ordinary analysis is not \
+                                 used.",
                     ))),
             )
     }

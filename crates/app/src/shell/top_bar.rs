@@ -309,6 +309,12 @@ impl Workspace {
             let analyse = self.analyse.read(cx);
             let template = if count == 0 {
                 "common.no_engine"
+            } else if let Some(side) = analyse.engine_side() {
+                if side.is_white() {
+                    "shell.top_bar.engine_plays_white"
+                } else {
+                    "shell.top_bar.engine_plays_black"
+                }
             } else if analyse.live_paused(cx) {
                 "shell.top_bar.engines_paused"
             } else if !analyse.live_on(cx) {
@@ -460,27 +466,38 @@ impl Workspace {
                 )
             })
             .when(!engines.is_empty(), |menu| {
-                menu.child(
-                    btn("engine-menu-play", "shell.top_bar.play_this_position")
+                let playing = self.analyse.read(cx).engine_side();
+                [
+                    (chess_core::Color::White, "shell.top_bar.engine_plays_white"),
+                    (chess_core::Color::Black, "shell.top_bar.engine_plays_black"),
+                ]
+                .into_iter()
+                .fold(menu, |menu, (side, label)| {
+                    let on = playing == Some(side);
+                    menu.child(
+                        btn(
+                            SharedString::from(format!("engine-menu-play-{side:?}")),
+                            label,
+                        )
                         .compact()
                         .kind(BtnKind::Ghost)
                         .left()
                         .pad(14.)
                         .full()
-                        .icon("icons/swords.svg")
-                        .tooltip("shell.top_bar.play_engine_from_position")
+                        .icon(if on {
+                            "icons/check.svg"
+                        } else {
+                            "icons/swords.svg"
+                        })
+                        .tooltip("shell.top_bar.engine_answers_on_board")
                         .on_click(play.listen(move |this, window, cx| {
                             this.engine_menu_open = false;
-                            let side = {
-                                let analyse = this.analyse.read(cx);
-                                chess_core::Position::turn(&analyse.tree.node(analyse.current).pos)
-                            };
-                            this.set_mode(Mode::Play, cx);
-                            this.play.update(cx, |play, cx| {
-                                play.play_from_analyse(side, window, cx);
+                            this.analyse.update(cx, |analyse, cx| {
+                                analyse.toggle_engine_side(side, window, cx);
                             });
                         })),
-                )
+                    )
+                })
             })
             .child(
                 btn("engine-menu-settings", "shell.top_bar.engine_settings")

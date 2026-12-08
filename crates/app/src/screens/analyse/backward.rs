@@ -29,6 +29,7 @@ impl AnalyseScreen {
             );
             return;
         }
+        self.stop_engine_play(cx);
         // A fixed node count, set in Settings › Analysis, so every position gets the same
         // search whatever the limit for ordinary analysis.
         let nodes = self.model.read(cx).config.backward_nodes.max(1);
