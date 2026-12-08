@@ -361,7 +361,7 @@ impl AnalyseScreen {
             }),
             cx.subscribe_in(&board, window, |this, _, event, window, cx| match event {
                 BoardEvent::Moved(mv) => this.play_move(*mv, window, cx),
-                BoardEvent::Premove(_) => {}
+                BoardEvent::Premove(premove) => this.queue_premove(*premove, cx),
                 BoardEvent::Square { square, erase } => {
                     let (square, erase) = (*square, *erase);
                     this.edit_position(cx, |editor| editor.paint(square, erase));
@@ -726,6 +726,8 @@ impl AnalyseScreen {
     }
 
     pub fn jump(&mut self, id: NodeId, window: &mut Window, cx: &mut Context<Self>) {
+        // A premove was meant for the position the engine was answering.
+        self.drop_premove(cx);
         let adjacent = self.tree.node(id).parent == Some(self.current);
         // Remember the way here, so forward steps retrace it after stepping back.
         let path = self.tree.path_to(id);
