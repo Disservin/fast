@@ -112,10 +112,9 @@ pub(crate) const LOG_ROW_H: f32 = 19.;
 /// off the front and new ones arrive at the end.
 pub(crate) fn keep_log_anchor(scroll: &UniformListScrollHandle, old: &[LogLine], new: &[LogLine]) {
     let state = scroll.0.borrow();
-    let row = state
-        .last_item_size
-        .map_or(LOG_ROW_H, |size| f32::from(size.item.height))
-        .max(1.);
+    // Every row is `LOG_ROW_H` tall (`log_row`); `last_item_size` holds the viewport,
+    // not one row.
+    let row = LOG_ROW_H;
     let mut offset = state.base_handle.offset();
     let top = (-f32::from(offset.y) / row).floor().max(0.) as usize;
     let Some(anchor) = old.get(top).map(|line| line.seq) else {
