@@ -3,13 +3,11 @@
 use super::*;
 
 /// A White-relative evaluation as the scoresheet shows it beside a move: pawns
-/// ("+0.35"), or a mate ("#3", "#-2", and "#" or "-#" when its distance
-/// is not known).
+/// ("+0.35", "+25.40"), or a mate ("#3", "#-2"). Every mate carries its distance,
+/// so a large score without one is a real evaluation, not a mate.
 pub(super) fn eval_label(cp: i32, mate: Option<i32>) -> String {
     match mate {
         Some(mate) => format!("#{mate}"),
-        None if cp >= chess_core::annotation::MATE_CP => "#".to_owned(),
-        None if cp <= -chess_core::annotation::MATE_CP => "-#".to_owned(),
         None => Score::Cp(cp).display(),
     }
 }
@@ -346,6 +344,6 @@ mod tests {
         assert_eq!(eval_label(35, None), "+0.35");
         assert_eq!(eval_label(-120, None), "-1.20");
         assert_eq!(eval_label(2000, Some(3)), "#3");
-        assert_eq!(eval_label(-2000, None), "-#");
+        assert_eq!(eval_label(-2540, None), "-25.40");
     }
 }

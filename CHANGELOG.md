@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Analyse: evaluations of 20 pawns or more show their score instead of a bare # or -#, and are saved with the game.
 - Analyse: the log holds still while reading back through it, instead of jumping as new engine lines arrive once it is full.
 - Analyse: the scroll wheel over the board steps through the moves, down to go forward and up to go back.
 - Analyse: a pencil button after the note tags opens a dialog to add, rename and delete tags, with a link on to Settings.

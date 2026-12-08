@@ -164,18 +164,17 @@ pub fn parse_annotation(comment: &str) -> MoveAnnotation {
 }
 
 /// The `[%eval]` command for a White-relative evaluation: `[%eval 0.35,24]` with
-/// the search depth, `[%eval #-3]` for a mate in that many moves. A mate whose
-/// distance is not known (`cp` at ±`MATE_CP` without `mate`) cannot be written.
-pub fn eval_command(cp: i32, mate: Option<i32>, depth: Option<u32>) -> Option<String> {
+/// the search depth, `[%eval #-3]` for a mate in that many moves. A score without a
+/// mate distance is written in pawns, however large.
+pub fn eval_command(cp: i32, mate: Option<i32>, depth: Option<u32>) -> String {
     let value = match mate {
         Some(mate) => format!("#{mate}"),
-        None if cp.abs() >= MATE_CP => return None,
         None => format!("{:.2}", f64::from(cp) / 100.0),
     };
-    Some(match depth.filter(|depth| *depth > 0) {
+    match depth.filter(|depth| *depth > 0) {
         Some(depth) => format!("[%eval {value},{depth}]"),
         None => format!("[%eval {value}]"),
-    })
+    }
 }
 
 /// `comment` with its `[%eval]` command replaced by `command`, or with `command`
@@ -308,19 +307,10 @@ mod tests {
 
     #[test]
     fn eval_commands_round_trip_and_replace_the_old_one() {
-        assert_eq!(
-            eval_command(35, None, Some(24)).as_deref(),
-            Some("[%eval 0.35,24]")
-        );
-        assert_eq!(
-            eval_command(-120, None, None).as_deref(),
-            Some("[%eval -1.20]")
-        );
-        assert_eq!(
-            eval_command(-MATE_CP, Some(-3), Some(30)).as_deref(),
-            Some("[%eval #-3,30]")
-        );
-        assert_eq!(eval_command(MATE_CP, None, Some(30)), None);
+        assert_eq!(eval_command(35, None, Some(24)), "[%eval 0.35,24]");
+        assert_eq!(eval_command(-120, None, None), "[%eval -1.20]");
+        assert_eq!(eval_command(-MATE_CP, Some(-3), Some(30)), "[%eval #-3,30]");
+        assert_eq!(eval_command(2540, None, Some(30)), "[%eval 25.40,30]");
         let note = parse_annotation("[%eval 0.35,24]");
         assert_eq!((note.eval_cp, note.depth), (Some(35), Some(24)));
         assert_eq!(parse_annotation("[%eval #-3,30]").eval_cp, Some(-MATE_CP));

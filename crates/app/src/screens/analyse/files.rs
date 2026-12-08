@@ -220,10 +220,9 @@ impl AnalyseScreen {
         }
         self.db_findings = findings;
         self.db_saved_pgn = write_pgn(&self.tree);
-        let mate = chess_core::annotation::MATE_CP;
         for position in &details.review_positions {
             if let Some(id) = node_at(position.ply as usize) {
-                self.evals.insert(id, position.eval_cp.clamp(-mate, mate));
+                self.evals.insert(id, position.eval_cp);
                 self.depths.insert(id, position.depth);
                 if let Some(distance) = position.mate_distance {
                     self.mates.insert(id, distance);
@@ -268,10 +267,7 @@ impl AnalyseScreen {
             if note.eval_cp.is_some() && note.depth.unwrap_or(0) >= depth.unwrap_or(0) {
                 continue;
             }
-            let Some(command) = chess_core::eval_command(cp, self.mates.get(&id).copied(), depth)
-            else {
-                continue;
-            };
+            let command = chess_core::eval_command(cp, self.mates.get(&id).copied(), depth);
             let comment = chess_core::with_eval_command(&node.comment, &command);
             tree.node_mut(id).comment = comment;
         }
