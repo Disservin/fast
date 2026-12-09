@@ -38,16 +38,25 @@ pub enum BoardTheme {
     Graphite,
     Paper,
     Plum,
+    /// Grey-violet squares with violet highlights, made for the Pure black palette.
+    Violet,
+    Ice,
+    Terracotta,
+    ElectricViolet,
 }
 
 impl BoardTheme {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 10] = [
         Self::Blue,
         Self::Walnut,
         Self::Moss,
         Self::Graphite,
         Self::Paper,
         Self::Plum,
+        Self::Violet,
+        Self::Ice,
+        Self::Terracotta,
+        Self::ElectricViolet,
     ];
 
     pub fn colors(self) -> (u32, u32) {
@@ -56,9 +65,60 @@ impl BoardTheme {
             Self::Blue => (0xA7B1B8, 0x687E89),
             Self::Walnut => (0xE9D7B4, 0xA97A50),
             Self::Moss => (0xB1B69F, 0x607451),
-            Self::Graphite => (0x8C9096, 0x42464C),
+            Self::Graphite => (0xC9CACF, 0x5C5E66),
             Self::Paper => (0xEAF0F5, 0x91A5BF),
             Self::Plum => (0xB7A5B7, 0x775B7C),
+            Self::Violet => (0x9E99B0, 0x484351),
+            Self::Ice => (0xE4ECF3, 0x5D82A6),
+            Self::Terracotta => (0xF1E3D3, 0xC0714F),
+            Self::ElectricViolet => (0xE7E1FF, 0x7A5CF0),
+        }
+    }
+
+    /// The colour laid over the selected square, as `(0xRRGGBB, opacity)`.
+    pub fn selected(self) -> (u32, f32) {
+        match self {
+            Self::Graphite => (0xFFFFFF, 0.42),
+            Self::Violet => (0xA18AC9, 1.0),
+            Self::Ice => (0x5CE1E6, 0.60),
+            Self::Terracotta => (0xFF9F5A, 0.70),
+            Self::ElectricViolet => (0xB9A4FF, 0.70),
+            _ => DEST_GREEN,
+        }
+    }
+
+    /// The colour of the legal-move dots and capture rings, as `(0xRRGGBB, opacity)`.
+    pub fn dots(self) -> (u32, f32) {
+        match self {
+            Self::Graphite => (0x000000, 0.30),
+            Self::Violet => (0xB9A5E8, 0.85),
+            Self::Ice => (0x0A1928, 0.30),
+            Self::Terracotta => (0x3C190A, 0.30),
+            Self::ElectricViolet => (0x140A32, 0.32),
+            _ => DEST_GREEN,
+        }
+    }
+
+    /// The board's outline, when the board has its own rather than the palette's.
+    pub fn edge(self) -> Option<u32> {
+        match self {
+            Self::Graphite => Some(0x2A2A30),
+            Self::Ice => Some(0x1E2A36),
+            Self::Terracotta => Some(0x3A2418),
+            Self::ElectricViolet => Some(0x2C2350),
+            _ => None,
+        }
+    }
+
+    /// The colour of a square the last move left or reached, from its usual colour.
+    pub fn last_move(self, base: u32) -> u32 {
+        match self {
+            Self::Violet => 0x8573A9,
+            Self::Graphite => blend(base, 0xFFFFFF, 0.28),
+            Self::Ice => blend(base, 0x5CE1E6, 0.42),
+            Self::Terracotta => blend(base, 0xFF9F5A, 0.50),
+            Self::ElectricViolet => blend(base, 0xB9A4FF, 0.50),
+            _ => last_move_color(base),
         }
     }
 }
@@ -72,6 +132,10 @@ impl DisplayName for BoardTheme {
             Self::Graphite => "ui.board.graphite",
             Self::Paper => "ui.paper",
             Self::Plum => "ui.plum",
+            Self::Violet => "ui.board.violet",
+            Self::Ice => "ui.board.ice",
+            Self::Terracotta => "ui.board.terracotta",
+            Self::ElectricViolet => "ui.board.electric_violet",
         }
     }
 }
@@ -239,7 +303,7 @@ pub fn brush(modifiers: &Modifiers) -> u32 {
 }
 
 /// Lichess' selected-square and move-destination green, rgba(20, 85, 30, 0.5).
-pub const DEST_GREEN: (f32, f32, f32, f32) = (20., 85., 30., 0.5);
+const DEST_GREEN: (u32, f32) = (0x14551E, 0.5);
 
 /// `top` at opacity `alpha` over `base`, both `0xRRGGBB`.
 pub fn blend(base: u32, top: u32, alpha: f32) -> u32 {
@@ -251,21 +315,11 @@ pub fn blend(base: u32, top: u32, alpha: f32) -> u32 {
     channel(16) | channel(8) | channel(0)
 }
 
-/// A brighter green for boards whose dark squares are too dark for Lichess' one, so the
-/// selected square and the legal-move dots stand out: rgba(155, 199, 0, 0.6).
-const DEST_BRIGHT: (f32, f32, f32, f32) = (155., 199., 0., 0.6);
-
-/// The selected-square and move-destination colour on `theme`.
-fn dest_green(theme: BoardTheme) -> gpui::Rgba {
-    let (r, g, b, a) = match theme {
-        BoardTheme::Graphite => DEST_BRIGHT,
-        _ => DEST_GREEN,
-    };
+/// `(0xRRGGBB, opacity)` as a GPUI colour.
+fn tint((color, alpha): (u32, f32)) -> gpui::Rgba {
     gpui::Rgba {
-        r: r / 255.,
-        g: g / 255.,
-        b: b / 255.,
-        a,
+        a: alpha,
+        ..gpui::rgb(color)
     }
 }
 

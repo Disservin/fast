@@ -12,7 +12,8 @@ pub(super) fn tile(id: impl Into<gpui::ElementId>, selected: bool) -> gpui::Stat
         .items_center()
         .gap(px(6.))
         .p(px(8.))
-        .w(px(84.))
+        // At least 84px, wider for a long name such as Electric violet.
+        .min_w(px(84.))
         .rounded(px(6.))
         .cursor_pointer()
         .border_1()

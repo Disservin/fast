@@ -1315,11 +1315,15 @@ plum = "梅紫"
 
 [ui.board]
 blue = "蓝色"
+electric_violet = "电光紫"
 fantasy = "奇幻"
 flat = "扁平"
 graphite = "石墨"
+ice = "冰蓝"
 letters = "字母"
 moss = "苔绿"
+terracotta = "赤陶"
+violet = "紫罗兰"
 walnut = "胡桃木"
 
 [ui.graph]

@@ -1315,11 +1315,15 @@ plum = "Pflaume"
 
 [ui.board]
 blue = "Blau"
+electric_violet = "Elektroviolett"
 fantasy = "Fantasie"
 flat = "Flach"
 graphite = "Graphit"
+ice = "Eis"
 letters = "Buchstaben"
 moss = "Moos"
+terracotta = "Terrakotta"
+violet = "Violett"
 walnut = "Walnuss"
 
 [ui.graph]

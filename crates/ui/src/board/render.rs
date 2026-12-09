@@ -44,7 +44,7 @@ impl Render for BoardView {
             .size_full()
             // One device pixel, so the squares inside start on a pixel boundary.
             .border(px(1.0 / window.scale_factor()))
-            .border_color(rgb(T.border_strong))
+            .border_color(rgb(self.prefs.theme.edge().unwrap_or(T.border_strong)))
             .child(self.render_squares(last, checked))
             .child(self.render_pieces(cell, hidden))
             .children(self.render_hints(cell, targets))
@@ -91,14 +91,19 @@ impl BoardView {
                 let color = match (is_light, highlighted) {
                     (true, false) => light,
                     (false, false) => dark,
-                    (true, true) => last_move_color(light),
-                    (false, true) => last_move_color(dark),
+                    (true, true) => self.prefs.theme.last_move(light),
+                    (false, true) => self.prefs.theme.last_move(dark),
                 };
                 // Like Lichess: each coordinate takes the other square colour.
                 let coordinate_color = if is_light { dark } else { light };
                 let mut sq = div().relative().flex_1().bg(rgb(color));
                 if self.selected == Some(square) && self.interactive && !editing {
-                    sq = sq.child(div().absolute().inset_0().bg(dest_green(self.prefs.theme)));
+                    sq = sq.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .bg(tint(self.prefs.theme.selected())),
+                    );
                 }
                 if self
                     .premove
@@ -219,9 +224,12 @@ impl BoardView {
                         .size_full()
                         .rounded_full()
                         .border(cell * 0.09)
-                        .border_color(dest_green(self.prefs.theme))
+                        .border_color(tint(self.prefs.theme.dots()))
                 } else {
-                    div().size(relative(0.3)).rounded_full().bg(dest_green(self.prefs.theme))
+                    div()
+                        .size(relative(0.3))
+                        .rounded_full()
+                        .bg(tint(self.prefs.theme.dots()))
                 });
             hints.push(hint);
         }
