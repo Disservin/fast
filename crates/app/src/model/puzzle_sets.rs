@@ -7,10 +7,7 @@ use db::{GameSet, SetChanges, Whose};
 use gpui::{Context, Task};
 
 use super::{AppModel, ModelEvent};
-use crate::{
-    puzzle_check::OnlyMoveCheck,
-    puzzle_sources::{OnlyMoveSearch, make_game_set},
-};
+use crate::puzzle_sources::{OnlyMoveSearch, make_game_set};
 
 /// A request to make the puzzle set of one database.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,9 +147,11 @@ impl AppModel {
                     .cloned()
             })
             .flatten();
-        let (threads, hash_mb) = (
+        // As many engines side by side as a batch review runs, each with its threads and hash.
+        let (threads, hash_mb, workers) = (
             self.config.review_threads.max(1),
             self.config.review_hash_mb.max(1),
+            self.config.review_engines.max(1) as usize,
         );
         let database = request.database.clone();
         let job_request = request.clone();
@@ -182,13 +181,14 @@ impl AppModel {
                 let Some(engine) = engine else {
                     return Ok(Outcome::NoEngine);
                 };
-                // The engine starts only when a position has not been checked before.
-                let mut checker: Option<OnlyMoveCheck> = None;
-                let mut check = |fen: &str, setup: &str| {
-                    checker
-                        .get_or_insert_with(|| OnlyMoveCheck::start(&engine, threads, hash_mb))
-                        .only_line(fen, setup)
-                };
+                // Engines start only when there are positions not checked before.
+                let mut check =
+                    |jobs: &[(String, String)],
+                     found: &mut crate::puzzle_sources::SolutionCallback<'_>| {
+                        crate::puzzle_check::solve_all(
+                            &engine, threads, hash_mb, workers, jobs, found,
+                        )
+                    };
                 let changes = make_game_set(
                     &store,
                     &databases,

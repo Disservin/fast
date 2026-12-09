@@ -79,16 +79,20 @@ pub fn import_file(
     Ok(count)
 }
 
-/// Finds the solution in UCI after the setup move from the FEN, or `None` when the
-/// position has no single clearly best move.
-pub type SolutionCheck<'a> = dyn FnMut(&str, &str) -> Result<Option<Vec<String>>> + 'a;
+/// Hands each found solution to its callback, with its index in the jobs: the solution in
+/// UCI after the job's setup move from its FEN, or `None` when the position has no single
+/// clearly best move.
+pub type SolutionCallback<'a> = dyn FnMut(usize, Option<Vec<String>>) -> Result<()> + 'a;
+
+/// Checks a batch of positions, each a FEN and setup move.
+pub type SolutionCheck<'a> =
+    dyn FnMut(&[(String, String)], &mut SolutionCallback<'_>) -> Result<()> + 'a;
 
 /// How a puzzle set is checked for one clearly best move.
 pub struct OnlyMoveSearch<'a> {
     /// Names the engine and search, so verdicts are reused only from the same ones.
     pub signature: String,
-    /// The solution in UCI after the setup move from the FEN, or `None` when the position
-    /// has no single clearly best move.
+    /// Checks the positions not checked before.
     pub check: &'a mut SolutionCheck<'a>,
     /// Reports how many positions are checked, of how many.
     pub progress: &'a dyn Fn(usize, usize),
@@ -145,27 +149,44 @@ pub fn make_game_set(
     }
     let mut store = PuzzleStore::open(store_path)?;
     let total = candidates.len();
-    let mut puzzles = Vec::new();
-    for (done, (mut puzzle, played)) in candidates.into_iter().enumerate() {
+    // Saved verdicts first; the rest are searched in one batch and saved as they come.
+    let mut solutions: Vec<Option<Option<Vec<String>>>> = Vec::with_capacity(total);
+    let mut jobs = Vec::new();
+    let mut job_candidates = Vec::new();
+    for (index, (puzzle, _)) in candidates.iter().enumerate() {
+        let setup = &puzzle.moves[0];
+        let saved = store.only_move(&puzzle.fen, setup, &search.signature)?;
+        if saved.is_none() {
+            jobs.push((puzzle.fen.clone(), setup.clone()));
+            job_candidates.push(index);
+        }
+        solutions.push(
+            saved.map(|saved| saved.map(|line| line.split(' ').map(str::to_owned).collect())),
+        );
+    }
+    let mut done = total - jobs.len();
+    (search.progress)(done, total);
+    (search.check)(&jobs, &mut |job, solution| {
+        let (fen, setup) = &jobs[job];
+        let saved = solution.as_ref().map(|line| line.join(" "));
+        store.set_only_move(fen, setup, &search.signature, saved.as_deref())?;
+        solutions[job_candidates[job]] = Some(solution);
+        done += 1;
         (search.progress)(done, total);
-        let setup = puzzle.moves[0].clone();
-        let solution = match store.only_move(&puzzle.fen, &setup, &search.signature)? {
-            Some(saved) => saved.map(|line| line.split(' ').map(str::to_owned).collect()),
-            None => {
-                let solution = (search.check)(&puzzle.fen, &setup)?;
-                let saved = solution.as_ref().map(|line| line.join(" "));
-                store.set_only_move(&puzzle.fen, &setup, &search.signature, saved.as_deref())?;
-                solution
-            }
-        };
+        Ok(())
+    })?;
+    let mut puzzles = Vec::new();
+    for ((mut puzzle, played), solution) in candidates.into_iter().zip(solutions) {
         // The deeper search may find that the move played was best after all.
-        if let Some(solution) = solution.filter(|line| line.first() != Some(&played)) {
+        if let Some(solution) = solution
+            .flatten()
+            .filter(|line| line.first() != Some(&played))
+        {
             puzzle.moves.truncate(1);
             puzzle.moves.extend(solution);
             puzzles.push(puzzle);
         }
     }
-    (search.progress)(total, total);
     Ok(store.replace_game_set(set, &puzzles)?)
 }
 
@@ -356,9 +377,12 @@ mod tests {
                 &names,
                 OnlyMoveSearch {
                     signature: "test".into(),
-                    check: &mut |_, _| {
-                        searched.set(searched.get() + 1);
-                        Ok(Some(vec!["g7g6".into()]))
+                    check: &mut |jobs, found| {
+                        for job in 0..jobs.len() {
+                            searched.set(searched.get() + 1);
+                            found(job, Some(vec!["g7g6".into()]))?;
+                        }
+                        Ok(())
                     },
                     progress: &|_, _| {},
                 },
@@ -395,7 +419,12 @@ mod tests {
             &[],
             OnlyMoveSearch {
                 signature: "test".into(),
-                check: &mut |_, _| Ok(None),
+                check: &mut |jobs, found| {
+                    for job in 0..jobs.len() {
+                        found(job, None)?;
+                    }
+                    Ok(())
+                },
                 progress: &|_, _| {},
             },
         )

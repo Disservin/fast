@@ -695,11 +695,14 @@ Lichess format: `moves[0]` is the opponent's setup move and the user plays every
   are stored as a very large score, so a lost position that gets mated sooner, or a won one
   that wins by less, gives no puzzle.
 - **One clear answer:** `puzzle_check::OnlyMoveCheck` then searches each candidate's
-  position (after the setup move) with MultiPV 2 for 1,000,000 nodes, using the batch
-  review's engine, threads and hash, or else the first analysis engine. The best move's
+  position (after the setup move) with MultiPV 2 for 400,000 nodes, using the batch
+  review's engine, threads and hash, or else the first analysis engine.
+  `puzzle_check::solve_all` runs as many engines side by side as the batch review's
+  "engines at once" and saves each verdict as it arrives. The best move's
   expected score must beat the second's by 0.3, so positions with several wins, several
   mates or several fine moves are dropped, and the move it finds becomes the answer. While
-  the next position after the opponent's best reply also has one clearly best move, the
+  the next position after the opponent's best reply (taken from the engine's line, so each
+  step costs one search) also has one clearly best move, the
   solution goes on, up to three of the solver's moves, so a fork is played to the piece it
   wins. Verdicts
   are kept in the `only_moves` table by position, setup move and engine, so an update

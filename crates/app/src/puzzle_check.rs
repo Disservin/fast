@@ -2,7 +2,13 @@
 //! of the puzzle's position, and the first must be far better than the second. The
 //! solution goes on while each next position also has one. It has no GPUI code.
 
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
+};
 
 use engine::{EngineConfig, EngineEvent, EngineHandle, Limits, Score, SearchRequest};
 
@@ -11,7 +17,67 @@ use engine::{EngineConfig, EngineEvent, EngineHandle, Limits, Score, SearchReque
 pub const ONLY_MOVE_GAP: f64 = 0.3;
 /// The search for each position: enough to see short tactics, quick enough for hundreds
 /// of positions.
-const CHECK_NODES: u64 = 1_000_000;
+const CHECK_NODES: u64 = 400_000;
+
+/// What one search found: each line's score, for the side to move, and first move, by
+/// line number, and the opponent's reply to the best move when the engine gave one.
+#[derive(Default)]
+struct Searched {
+    lines: HashMap<u32, (Score, String)>,
+    reply: Option<String>,
+}
+
+/// Checks `jobs`, each a FEN and setup move, with `workers` engines side by side, and
+/// hands each solution to `on_result` on this thread as it comes in, with the job's
+/// index, so it can be saved at once. The first error stops the rest.
+pub fn solve_all(
+    engine: &EngineConfig,
+    threads: u32,
+    hash_mb: u32,
+    workers: usize,
+    jobs: &[(String, String)],
+    on_result: &mut dyn FnMut(usize, Option<Vec<String>>) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    if jobs.is_empty() {
+        return Ok(());
+    }
+    let workers = workers.clamp(1, jobs.len());
+    let next = AtomicUsize::new(0);
+    let (sender, results) = mpsc::channel();
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            let sender = sender.clone();
+            let next = &next;
+            scope.spawn(move || {
+                let mut check = OnlyMoveCheck::start(engine, threads, hash_mb);
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((fen, setup)) = jobs.get(index) else {
+                        break;
+                    };
+                    let result = check.only_line(fen, setup);
+                    let failed = result.is_err();
+                    if sender.send((index, result)).is_err() || failed {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(sender);
+        let mut error = None;
+        for (index, result) in results {
+            if error.is_some() {
+                continue;
+            }
+            if let Err(err) = result.and_then(|solution| on_result(index, solution)) {
+                // Stop handing out work; the engines finish their current position.
+                next.store(jobs.len(), Ordering::Relaxed);
+                error = Some(err);
+            }
+        }
+        error.map_or(Ok(()), Err)
+    })
+}
 
 /// An engine process that checks puzzle positions one after another.
 pub struct OnlyMoveCheck {
@@ -78,36 +144,34 @@ impl OnlyMoveCheck {
         // One game per puzzle, so the engine keeps its hash between the steps.
         self.game += 1;
         let first = self.search(fen, &[setup.to_owned()])?;
-        let Some(best) = clear_best(first.get(&1), first.get(&2)) else {
+        let Some(best) = clear_best(first.lines.get(&1), first.lines.get(&2)) else {
             return Ok(None);
         };
         let mut line = vec![best];
+        // The engine's line already holds the opponent's best reply to each move.
+        let mut reply = first.reply;
         while line.len() < MAX_SOLUTION_MOVES * 2 - 1 {
-            let mut moves: Vec<String> = std::iter::once(setup.to_owned())
-                .chain(line.iter().cloned())
-                .collect();
             // No reply means the last move ended the game.
-            let Some((_, reply)) = self.search(fen, &moves)?.remove(&1) else {
+            let Some(answer) = reply.take() else {
                 break;
             };
-            moves.push(reply.clone());
+            let moves: Vec<String> = std::iter::once(setup.to_owned())
+                .chain(line.iter().cloned())
+                .chain(std::iter::once(answer.clone()))
+                .collect();
             let next = self.search(fen, &moves)?;
-            let Some(again) = clear_best(next.get(&1), next.get(&2)) else {
+            let Some(again) = clear_best(next.lines.get(&1), next.lines.get(&2)) else {
                 break;
             };
-            line.push(reply);
+            line.push(answer);
             line.push(again);
+            reply = next.reply;
         }
         Ok(Some(line))
     }
 
-    /// Searches the position after `moves` from `fen` and returns each line's score, for
-    /// the side to move, and first move, by line number.
-    fn search(
-        &mut self,
-        fen: &str,
-        moves: &[String],
-    ) -> anyhow::Result<HashMap<u32, (Score, String)>> {
+    /// Searches the position after `moves` from `fen`.
+    fn search(&mut self, fen: &str, moves: &[String]) -> anyhow::Result<Searched> {
         self.search_id += 1;
         self.handle.search(SearchRequest {
             fen: fen.to_owned(),
@@ -121,18 +185,22 @@ impl OnlyMoveCheck {
             game: self.game,
             chess960: false,
         });
-        let mut lines: HashMap<u32, (Score, String)> = HashMap::new();
+        let mut found = Searched::default();
         loop {
             match smol::block_on(self.events.recv()) {
                 Ok(EngineEvent::Analysis { search_id, update })
                     if search_id == self.search_id && !update.bound =>
                 {
                     if let (Some(score), Some(mv)) = (update.score, update.pv.first()) {
-                        lines.insert(update.multipv.max(1), (score, mv.clone()));
+                        let number = update.multipv.max(1);
+                        found.lines.insert(number, (score, mv.clone()));
+                        if number == 1 {
+                            found.reply = update.pv.get(1).cloned();
+                        }
                     }
                 }
                 Ok(EngineEvent::BestMove { search_id, .. }) if search_id == self.search_id => {
-                    return Ok(lines);
+                    return Ok(found);
                 }
                 Ok(EngineEvent::Crashed(reason)) => anyhow::bail!(reason),
                 Ok(_) => {}

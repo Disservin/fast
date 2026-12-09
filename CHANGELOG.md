@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Puzzles: checking positions while a set is made is several times faster: it runs as many engines at once as a batch review and searches less per position.
 - Puzzles: a puzzle from your games goes on for up to three of your moves while each one is the only good move, so a combination such as a fork is played out to the piece it wins.
 - Puzzles: the Moves panel lists the moves before and during the puzzle; click one or use the arrow keys to see earlier positions.
 - Puzzles: Next sits centred under the board, and clicking a move in the engine's line after a puzzle opens the line in Analyse up to that move.
