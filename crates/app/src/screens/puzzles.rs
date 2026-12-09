@@ -342,10 +342,25 @@ impl PuzzlesScreen {
                 )),
                 trainer::PuzzleSource::Lichess { .. } => None,
             });
+        // Once the puzzle is over, its first themes go beside the heading.
+        let themes: Vec<String> = self
+            .current
+            .as_ref()
+            .filter(|_| done)
+            .map(|current| {
+                current
+                    .puzzle
+                    .themes
+                    .iter()
+                    .take(SHOWN_THEMES)
+                    .map(|theme| filters::theme_label(theme))
+                    .collect()
+            })
+            .unwrap_or_default();
         let has_puzzle = self.current.is_some();
         v_flex()
             .flex_none()
-            .w(board_size + px(BLOCK_GAP + BLOCK_WIDTH))
+            .w(board_size)
             .child(
                 h_flex()
                     .h(px(30.))
@@ -360,26 +375,14 @@ impl PuzzlesScreen {
                             .child(heading),
                     )
                     .children(from_game.map(badge))
+                    .children(themes.into_iter().map(badge))
                     .children(
                         puzzle_rating
                             .map(|rating| badge(ui::i18n::tf("puzzles.rated", &[&rating]))),
                     ),
             )
             .when(has_puzzle, |column| {
-                column.child(
-                    h_flex()
-                        .gap(px(BLOCK_GAP))
-                        .child(div().size(board_size).flex_none().child(self.board.clone()))
-                        .child(
-                            v_flex()
-                                .w(px(BLOCK_WIDTH))
-                                .h(board_size)
-                                .flex_none()
-                                .gap(px(8.))
-                                .children(self.render_moves(cx))
-                                .child(self.render_actions(cx)),
-                        ),
-                )
+                column.child(div().size(board_size).flex_none().child(self.board.clone()))
             })
             .when(
                 !has_puzzle && self.loaded && self.fetching.is_none(),
@@ -449,19 +452,20 @@ impl PuzzlesScreen {
     }
 }
 
-/// The moves and the puzzle's actions beside the board, as tall as it, and the space
-/// between them and the board.
-const BLOCK_WIDTH: f32 = 280.;
-const BLOCK_GAP: f32 = 8.;
+/// How many of a finished puzzle's themes show beside the heading.
+const SHOWN_THEMES: usize = 3;
+/// How far the board sits below the top of the side column: the heading's margins and
+/// height, less the side column's own top padding.
+const BOARD_OFFSET: f32 = 20. + 30. + 10. - 24.;
 
 /// The puzzle board: as large as the window allows beside the two side columns.
 fn board_size(window: &Window) -> gpui::Pixels {
     let viewport = window.viewport_size();
     ui::board::snap_board_size(
         // Title and tab bars, the heading above the board and a margin below it, and the
-        // side columns with the moves beside the board.
+        // side columns.
         (viewport.height - px(180.))
-            .min(viewport.width - px(760. + BLOCK_GAP + BLOCK_WIDTH))
+            .min(viewport.width - px(760.))
             .max(px(320.)),
         window.scale_factor(),
     )
@@ -486,11 +490,19 @@ impl Render for PuzzlesScreen {
             )
             .child(self.render_library(cx));
         let center = self.render_center(board_size, cx);
+        // As tall as the board reaches, so the actions at its foot line up with the
+        // board's bottom edge and stay put while panels above them come and go.
         let side = v_flex()
+            .h(board_size + px(BOARD_OFFSET))
             .gap(px(16.))
+            // Only Lichess puzzles are rated, so the rating shows only with them.
+            .when(self.source == Source::Lichess, |side| {
+                side.child(self.render_rating(cx))
+            })
             .children(self.render_analysis(cx))
-            .children(self.render_themes())
-            .child(self.render_rating(cx));
+            .children(self.render_moves(cx))
+            .when(self.current.is_none(), |side| side.child(div().flex_1()))
+            .child(self.render_actions(cx));
         let dialog = self.render_make_dialog(cx);
         div()
             .relative()

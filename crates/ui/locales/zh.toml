@@ -887,8 +887,6 @@ show_solution = "显示答案"
 solution_shown = "已显示答案。"
 solved = "已解出。"
 solved_after_mistake = "已解出，但中途有失误。"
-themes = "主题"
-title = "谜题"
 wrong_move = "{} 不是正确着法，请再试一次。"
 
 [puzzles.themes]

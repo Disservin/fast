@@ -887,8 +887,6 @@ show_solution = "Show solution"
 solution_shown = "Solution shown."
 solved = "Solved."
 solved_after_mistake = "Solved, after a mistake."
-themes = "Themes"
-title = "Puzzle"
 wrong_move = "{} is not the move. Try again."
 
 [puzzles.themes]

@@ -5,7 +5,7 @@ use ui::widgets::{col_heading, panel, panel_header, table_header};
 use super::*;
 
 /// How many attempts the panel lists.
-pub(super) const HISTORY: usize = 12;
+pub(super) const HISTORY: usize = 5;
 
 impl PuzzlesScreen {
     /// The rating, its deviation and last change, then a table of recent attempts.

@@ -6,10 +6,7 @@ use std::time::Duration;
 use chess_core::{Position, shakmaty::san::SanPlus};
 use db::PuzzleFilter;
 use trainer::{Card, Grade, PuzzleSource, Step};
-use ui::{
-    Arrow,
-    widgets::{badge, panel, panel_header},
-};
+use ui::{Arrow, widgets::panel};
 
 use super::*;
 
@@ -510,36 +507,6 @@ impl PuzzlesScreen {
             .px(px(16.))
             .justify_center()
             .child(body)
-    }
-
-    /// The puzzle's themes, once it is over.
-    pub(super) fn render_themes(&self) -> Option<impl IntoElement + use<>> {
-        let current = self
-            .current
-            .as_ref()
-            .filter(|_| self.phase == Phase::Done)?;
-        if current.puzzle.themes.is_empty() {
-            return None;
-        }
-        Some(
-            panel()
-                .flex_none()
-                .child(panel_header("puzzles.solve.themes"))
-                .child(
-                    h_flex()
-                        .flex_wrap()
-                        .gap(px(4.))
-                        .px(px(16.))
-                        .py(px(12.))
-                        .children(
-                            current
-                                .puzzle
-                                .themes
-                                .iter()
-                                .map(|theme| badge(filters::theme_label(theme))),
-                        ),
-                ),
-        )
     }
 
     /// The trainer's last word, in the same box as Train uses: `warn` with a cross for a
