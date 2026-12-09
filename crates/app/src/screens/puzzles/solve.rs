@@ -40,6 +40,7 @@ impl PuzzlesScreen {
     /// Forgets queued puzzles after a filter change and deals a new one.
     pub(super) fn filters_changed(&mut self, cx: &mut Context<Self>) {
         self.generation += 1;
+        self.exhausted = false;
         self.queue.clear();
         self.fetching = None;
         if self
@@ -81,6 +82,7 @@ impl PuzzlesScreen {
                     return;
                 }
                 this.fetching = None;
+                let before = this.queue.len();
                 match result {
                     Ok(puzzles) => this.queue.extend(
                         puzzles
@@ -89,6 +91,9 @@ impl PuzzlesScreen {
                     ),
                     Err(err) => log::error!("fetching puzzles: {err}"),
                 }
+                // Nothing new: asking again would only find nothing again.
+                this.exhausted = this.queue.len() == before;
+                cx.notify();
                 if this.current.is_none() {
                     this.deal(cx);
                 }
@@ -117,7 +122,7 @@ impl PuzzlesScreen {
             }
             log::warn!("skipping puzzle {} with an illegal move", puzzle.id);
         }
-        if self.queue.len() < BATCH / 2 {
+        if self.queue.len() < BATCH / 2 && !self.exhausted {
             self.fetch(cx);
         }
         self.start = self

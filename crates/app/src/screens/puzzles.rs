@@ -90,6 +90,9 @@ pub struct PuzzlesScreen {
     opening: Entity<InputState>,
     queue: VecDeque<Puzzle>,
     fetching: Option<Task<()>>,
+    /// The last fetch found nothing new, so no more are made until the filters or the
+    /// collection change.
+    exhausted: bool,
     /// Bumped whenever the filter changes, so puzzles fetched for an old filter are dropped.
     generation: u64,
     current: Option<Current>,
@@ -193,6 +196,7 @@ impl PuzzlesScreen {
             opening,
             queue: VecDeque::new(),
             fetching: None,
+            exhausted: false,
             generation: 0,
             current: None,
             phase: Phase::Setup,
@@ -249,6 +253,8 @@ impl PuzzlesScreen {
     /// Reads the counts, rating and recent attempts again, then deals a puzzle if none is
     /// on the board.
     pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
+        // The collection may have changed, so a fetch may find puzzles again.
+        self.exhausted = false;
         let path = self.store_path(cx);
         let today = crate::model::today();
         self._stats =
@@ -273,6 +279,7 @@ impl PuzzlesScreen {
                             }) {
                                 this.games_database = None;
                                 this.generation += 1;
+                                this.exhausted = false;
                                 this.queue.clear();
                                 this.fetching = None;
                             }
@@ -492,8 +499,10 @@ impl Render for PuzzlesScreen {
             })
             .children(self.render_analysis(cx))
             .children(self.render_moves(cx))
-            .when(self.current.is_none(), |side| side.child(div().flex_1()))
-            .child(self.render_actions(cx));
+            // With no puzzle the box would only say so; the board column explains why.
+            .when(self.current.is_some(), |side| {
+                side.child(self.render_actions(cx))
+            });
         let dialog = self.render_make_dialog(cx);
         div()
             .relative()

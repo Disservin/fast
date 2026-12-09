@@ -70,6 +70,7 @@ impl PuzzlesScreen {
                 };
                 this.model.update(cx, |model, cx| model.toast(text, cx));
                 this.generation += 1;
+                this.exhausted = false;
                 this.queue.clear();
                 this.fetching = None;
                 this.refresh(cx);
