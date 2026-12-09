@@ -704,7 +704,9 @@ Lichess format: `moves[0]` is the opponent's setup move and the user plays every
   the next position after the opponent's best reply (taken from the engine's line, so each
   step costs one search) also has one clearly best move, the
   solution goes on, up to three of the solver's moves, so a fork is played to the piece it
-  wins. Verdicts
+  wins. Later moves need a gap of 0.15, and while the solver is still down material
+  against the start, the engine's best capture continues the line even when another move
+  also wins. Verdicts
   are kept in the `only_moves` table by position, setup move and engine, so an update
   searches only new positions. The engine starts only when one is needed, and the library
   row shows how many positions are checked.

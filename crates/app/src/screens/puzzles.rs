@@ -343,7 +343,7 @@ impl PuzzlesScreen {
         let has_puzzle = self.current.is_some();
         v_flex()
             .flex_none()
-            .w(board_size)
+            .w(board_size + px(NEXT_GAP + NEXT_WIDTH))
             .child(
                 h_flex()
                     .h(px(30.))
@@ -364,22 +364,24 @@ impl PuzzlesScreen {
                     ),
             )
             .when(has_puzzle, |column| {
-                column
-                    .child(div().size(board_size).flex_none().child(self.board.clone()))
-                    .child(
-                        h_flex().justify_center().mt(px(NEXT_GAP)).child(
+                column.child(
+                    h_flex()
+                        .items_center()
+                        .gap(px(NEXT_GAP))
+                        .child(div().size(board_size).flex_none().child(self.board.clone()))
+                        .child(
                             btn("puzzle-next", "puzzles.next")
                                 .kind(if done {
                                     ui::widgets::BtnKind::Primary
                                 } else {
                                     ui::widgets::BtnKind::Normal
                                 })
-                                .w(240.)
+                                .w(NEXT_WIDTH)
                                 .h(NEXT_HEIGHT)
                                 .text(16.)
                                 .on_click(this.listen(|screen, _, cx| screen.next(cx))),
                         ),
-                    )
+                )
             })
             .when(
                 !has_puzzle && self.loaded && self.fetching.is_none(),
@@ -449,7 +451,8 @@ impl PuzzlesScreen {
     }
 }
 
-/// The Next button under the board, and the space above it.
+/// The Next button beside the board, halfway down it, and the space between them.
+const NEXT_WIDTH: f32 = 120.;
 const NEXT_HEIGHT: f32 = 48.;
 const NEXT_GAP: f32 = 14.;
 
@@ -457,9 +460,10 @@ const NEXT_GAP: f32 = 14.;
 fn board_size(window: &Window) -> gpui::Pixels {
     let viewport = window.viewport_size();
     ui::board::snap_board_size(
-        // Title and tab bars, the heading above the board, Next below it and a margin.
-        (viewport.height - px(180. + NEXT_GAP + NEXT_HEIGHT))
-            .min(viewport.width - px(760.))
+        // Title and tab bars, the heading above the board and a margin below it, and the
+        // side columns with Next beside the board.
+        (viewport.height - px(180.))
+            .min(viewport.width - px(760. + NEXT_GAP + NEXT_WIDTH))
             .max(px(320.)),
         window.scale_factor(),
     )

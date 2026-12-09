@@ -10,11 +10,15 @@ use std::{
     },
 };
 
+use chess_core::Position as _;
 use engine::{EngineConfig, EngineEvent, EngineHandle, Limits, Score, SearchRequest};
 
 /// How far the best move's expected score, from 0 to 1, must be above the second best's.
 /// With several winning moves, several mates, or several ways to hold, it is no puzzle.
 pub const ONLY_MOVE_GAP: f64 = 0.3;
+/// The same for the later moves of a solution, which follow from the first.
+const FOLLOW_UP_GAP: f64 = 0.15;
+
 /// The search for each position: enough to see short tactics, quick enough for hundreds
 /// of positions.
 const CHECK_NODES: u64 = 400_000;
@@ -99,7 +103,7 @@ const MAX_SOLUTION_MOVES: usize = 3;
 /// Names the engine and search behind a verdict, so another engine checks again.
 pub fn signature(engine: &EngineConfig) -> String {
     format!(
-        "{} {} {CHECK_NODES} nodes, up to {MAX_SOLUTION_MOVES} moves",
+        "{} {} {CHECK_NODES} nodes, up to {MAX_SOLUTION_MOVES} moves, wins material back",
         engine.name, engine.version
     )
 }
@@ -116,10 +120,51 @@ fn expected(score: Score) -> f64 {
 /// The best move when it is far ahead of the second best, from each line's score and
 /// first move. A position with one legal move, or an engine that gave one line, has no
 /// puzzle.
-fn clear_best(first: Option<&(Score, String)>, second: Option<&(Score, String)>) -> Option<String> {
+fn clear_best(
+    first: Option<&(Score, String)>,
+    second: Option<&(Score, String)>,
+    gap: f64,
+) -> Option<String> {
     let (best, mv) = first?;
     let (next, _) = second?;
-    (expected(*best) - expected(*next) >= ONLY_MOVE_GAP).then(|| mv.clone())
+    (expected(*best) - expected(*next) >= gap).then(|| mv.clone())
+}
+
+/// The position after the UCI `moves` from `fen`.
+fn position_after(fen: &str, moves: &[String]) -> Option<chess_core::Chess> {
+    use chess_core::shakmaty::{CastlingMode, fen::Fen};
+    let mut pos: chess_core::Chess = fen
+        .parse::<Fen>()
+        .ok()?
+        .into_position(CastlingMode::Standard)
+        .ok()?;
+    for text in moves {
+        let mv = parse_move(&pos, text)?;
+        pos.play_unchecked(mv);
+    }
+    Some(pos)
+}
+
+/// The UCI move `text` in `pos`, if it is legal there.
+fn parse_move(pos: &chess_core::Chess, text: &str) -> Option<chess_core::Move> {
+    chess_core::shakmaty::uci::UciMove::from_ascii(text.as_bytes())
+        .ok()?
+        .to_move(pos)
+        .ok()
+}
+
+/// Whether the side to move after `before` has less material after `moves` than it had
+/// then, all from `fen`: a combination that has not yet won its material back.
+fn material_behind(fen: &str, before: &[String], moves: &[String]) -> bool {
+    let (Some(start), Some(now)) = (position_after(fen, before), position_after(fen, moves)) else {
+        return false;
+    };
+    let white = start.turn().is_white();
+    let score = |pos: &chess_core::Chess| {
+        let score = chess_core::material_balance(pos.board()).score;
+        if white { score } else { -score }
+    };
+    score(&now) < score(&start)
 }
 
 impl OnlyMoveCheck {
@@ -137,14 +182,20 @@ impl OnlyMoveCheck {
     }
 
     /// The solution after `setup` from `fen`, in UCI, or `None` when the position has no
-    /// single clearly best move. While the side to move keeps having one clearly best
-    /// move, the line goes on with the opponent's best reply and that move, so a
-    /// combination is played to its end, up to `MAX_SOLUTION_MOVES` moves of the solver.
+    /// single clearly best move. The line goes on with the opponent's best reply and the
+    /// next move while that move is also clearly best, by a smaller margin, or is the best
+    /// recapture after the opponent captured, so a combination is played until the
+    /// material is won, up to `MAX_SOLUTION_MOVES` moves of the solver.
     pub fn only_line(&mut self, fen: &str, setup: &str) -> anyhow::Result<Option<Vec<String>>> {
+        self.solve(fen, &[setup.to_owned()])
+    }
+
+    /// The solution in the position after `before` from `fen`, as for `only_line`.
+    fn solve(&mut self, fen: &str, before: &[String]) -> anyhow::Result<Option<Vec<String>>> {
         // One game per puzzle, so the engine keeps its hash between the steps.
         self.game += 1;
-        let first = self.search(fen, &[setup.to_owned()])?;
-        let Some(best) = clear_best(first.lines.get(&1), first.lines.get(&2)) else {
+        let first = self.search(fen, before)?;
+        let Some(best) = clear_best(first.lines.get(&1), first.lines.get(&2), ONLY_MOVE_GAP) else {
             return Ok(None);
         };
         let mut line = vec![best];
@@ -155,13 +206,29 @@ impl OnlyMoveCheck {
             let Some(answer) = reply.take() else {
                 break;
             };
-            let moves: Vec<String> = std::iter::once(setup.to_owned())
-                .chain(line.iter().cloned())
-                .chain(std::iter::once(answer.clone()))
+            let moves: Vec<String> = before
+                .iter()
+                .chain(&line)
+                .chain(std::iter::once(&answer))
+                .cloned()
                 .collect();
             let next = self.search(fen, &moves)?;
-            let Some(again) = clear_best(next.lines.get(&1), next.lines.get(&2)) else {
-                break;
+            let again = match clear_best(next.lines.get(&1), next.lines.get(&2), FOLLOW_UP_GAP) {
+                Some(again) => again,
+                // Mid-combination, down material against the start, the engine's best
+                // capture goes on even when another move also wins, until the material is
+                // back.
+                None => match next.lines.get(&1) {
+                    Some((_, best))
+                        if material_behind(fen, before, &moves)
+                            && position_after(fen, &moves)
+                                .and_then(|pos| parse_move(&pos, best))
+                                .is_some_and(|mv| mv.is_capture()) =>
+                    {
+                        best.clone()
+                    }
+                    _ => break,
+                },
             };
             line.push(answer);
             line.push(again);
@@ -220,7 +287,7 @@ mod tests {
 
     #[test]
     fn only_a_clearly_best_move_makes_a_puzzle() {
-        let check = |best, next| clear_best(Some(&line(best)), Some(&line(next)));
+        let check = |best, next| clear_best(Some(&line(best)), Some(&line(next)), ONLY_MOVE_GAP);
         // Winning against equal, and holding against losing.
         assert!(check(Score::Cp(400), Score::Cp(0)).is_some());
         assert!(check(Score::Cp(0), Score::Mate(-5)).is_some());
@@ -230,7 +297,7 @@ mod tests {
         assert!(check(Score::Mate(1), Score::Mate(3)).is_none());
         assert!(check(Score::Cp(30), Score::Cp(10)).is_none());
         // One legal move.
-        assert!(clear_best(Some(&line(Score::Cp(0))), None).is_none());
+        assert!(clear_best(Some(&line(Score::Cp(0))), None, ONLY_MOVE_GAP).is_none());
     }
 
     /// Checks two positions with a real engine. Run with
@@ -253,6 +320,12 @@ mod tests {
             check.only_line(queens, "d1d8").unwrap(),
             Some(vec!["e8d8".to_owned()])
         );
+        // Rxf7 Rxf7 Qxc8+ wins back the exchange with a rook: the line goes on through the
+        // recapture.
+        let exchange = "2r2rk1/4qpbp/Q2p2p1/4p3/p3n3/5R2/BPP2PPP/R1B3K1 w - - 0 19";
+        let line = check.solve(exchange, &[]).unwrap().unwrap();
+        assert!(line.len() >= 3, "{line:?}");
+        assert_eq!(&line[..3], ["f3f7", "f8f7", "a6c8"]);
         // After ...Kh8 the knight forks king and queen: Nf7+ Kg8 Nxd8, three moves long.
         let fork = "3q2k1/6pp/8/4N3/8/8/6PP/6K1 b - - 0 1";
         assert_eq!(
