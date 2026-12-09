@@ -15,6 +15,8 @@ use super::*;
 
 /// How many puzzles to fetch at once, so Next is instant.
 const BATCH: usize = 20;
+/// The height of the box under the moves, the same while solving and after.
+const ACTIONS_HEIGHT: f32 = 176.;
 /// The pause before the opponent's moves, so the user sees them being played.
 const REPLY_DELAY: Duration = Duration::from_millis(450);
 
@@ -441,99 +443,121 @@ impl PuzzlesScreen {
         }
     }
 
-    /// The Puzzle panel beside the board: the message, Hint and Show solution while
-    /// solving, then Retry, Open in Analyse and the themes.
-    pub(super) fn render_puzzle_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// The box at the foot of the column beside the board, always the same height so
+    /// nothing moves when the puzzle ends: the message with Hint and Show solution while
+    /// solving, then the result with a large Next, Retry and Open in Analyse.
+    pub(super) fn render_actions(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
-        let solving = self.current.is_some() && self.phase != Phase::Done;
         let done = self.current.is_some() && self.phase == Phase::Done;
         let tool =
             |id: &'static str, label: &'static str, action: fn(&mut Self, &mut Context<Self>)| {
                 btn(id, label)
                     .flex_1()
-                    .disabled(!solving || self.phase == Phase::Setup)
+                    .disabled(self.phase == Phase::Setup)
                     .on_click(this.listen(move |screen, _, cx| action(screen, cx)))
             };
-        let themes: Vec<String> = self
-            .current
-            .as_ref()
-            .filter(|_| done)
-            .map(|current| {
-                current
-                    .puzzle
-                    .themes
-                    .iter()
-                    .map(|theme| filters::theme_label(theme))
-                    .collect()
-            })
-            .unwrap_or_default();
         let open_this = this.clone();
+        let body = v_flex().gap(px(10.)).children(self.render_message());
+        let body = if self.current.is_none() {
+            body.child(
+                div()
+                    .text_as(13., T.muted)
+                    .child(ui::i18n::t("puzzles.solve.nothing_to_solve")),
+            )
+        } else if done {
+            body.child(
+                btn("puzzle-next", "puzzles.next")
+                    .primary()
+                    .full()
+                    .h(48.)
+                    .text(16.)
+                    .on_click(this.listen(|screen, _, cx| screen.next(cx))),
+            )
+            .child(
+                h_flex()
+                    .gap(px(6.))
+                    .child(
+                        btn("puzzle-retry", "puzzles.solve.retry")
+                            .compact()
+                            .flex_1()
+                            .on_click(this.listen(|screen, _, cx| screen.retry(cx))),
+                    )
+                    .child(
+                        btn("puzzle-analyse", "puzzles.solve.open_in_analyse")
+                            .compact()
+                            .flex_1()
+                            .on_click(move |window, cx| {
+                                open_this
+                                    .update(cx, |screen, cx| screen.open_in_analyse(window, cx));
+                            }),
+                    ),
+            )
+        } else {
+            body.child(
+                h_flex()
+                    .gap(px(6.))
+                    .child(tool("puzzle-hint", "puzzles.solve.hint", Self::hint))
+                    .child(tool(
+                        "puzzle-solution",
+                        "puzzles.solve.show_solution",
+                        Self::show_solution,
+                    )),
+            )
+        };
         panel()
             .flex_none()
-            .child(panel_header("puzzles.solve.title"))
-            .child(
-                v_flex()
-                    .px(px(16.))
-                    .py(px(14.))
-                    .gap(px(10.))
-                    .children(self.render_message())
-                    .when(solving, |column| {
-                        column.child(
-                            h_flex()
-                                .gap(px(6.))
-                                .child(tool("puzzle-hint", "puzzles.solve.hint", Self::hint))
-                                .child(tool(
-                                    "puzzle-solution",
-                                    "puzzles.solve.show_solution",
-                                    Self::show_solution,
-                                )),
-                        )
-                    })
-                    .when(done, |column| {
-                        column
-                            .when(!themes.is_empty(), |column| {
-                                column.child(
-                                    h_flex()
-                                        .flex_wrap()
-                                        .gap(px(4.))
-                                        .children(themes.into_iter().map(badge)),
-                                )
-                            })
-                            .child(
-                                h_flex()
-                                    .gap(px(6.))
-                                    .child(
-                                        btn("puzzle-retry", "puzzles.solve.retry")
-                                            .compact()
-                                            .on_click(
-                                                this.listen(|screen, _, cx| screen.retry(cx)),
-                                            ),
-                                    )
-                                    .child(
-                                        btn("puzzle-analyse", "puzzles.solve.open_in_analyse")
-                                            .compact()
-                                            .on_click(move |window, cx| {
-                                                open_this.update(cx, |screen, cx| {
-                                                    screen.open_in_analyse(window, cx)
-                                                });
-                                            }),
-                                    ),
-                            )
-                    })
-                    .when(self.current.is_none(), |column| {
-                        column.child(
-                            div()
-                                .text_as(13., T.muted)
-                                .child(ui::i18n::t("puzzles.solve.nothing_to_solve")),
-                        )
-                    }),
-            )
+            .h(px(ACTIONS_HEIGHT))
+            .px(px(16.))
+            .justify_center()
+            .child(body)
+    }
+
+    /// The puzzle's themes, once it is over.
+    pub(super) fn render_themes(&self) -> Option<impl IntoElement + use<>> {
+        let current = self
+            .current
+            .as_ref()
+            .filter(|_| self.phase == Phase::Done)?;
+        if current.puzzle.themes.is_empty() {
+            return None;
+        }
+        Some(
+            panel()
+                .flex_none()
+                .child(panel_header("puzzles.solve.themes"))
+                .child(
+                    h_flex()
+                        .flex_wrap()
+                        .gap(px(4.))
+                        .px(px(16.))
+                        .py(px(12.))
+                        .children(
+                            current
+                                .puzzle
+                                .themes
+                                .iter()
+                                .map(|theme| badge(filters::theme_label(theme))),
+                        ),
+                ),
+        )
     }
 
     /// The trainer's last word, in the same box as Train uses: `warn` with a cross for a
     /// wrong move, `good` with a tick once solved.
     fn render_message(&self) -> Option<impl IntoElement + use<>> {
-        let message = self.message.clone()?;
+        let current = self.current.as_ref()?;
+        let message = self.message.clone().unwrap_or_else(|| {
+            let white = current
+                .puzzle
+                .user_color()
+                .is_none_or(|color| color.is_white());
+            ui::i18n::t(if white {
+                "puzzles.solve.find_best_white"
+            } else {
+                "puzzles.solve.find_best_black"
+            })
+            .into()
+        });
         let solved = self.phase == Phase::Done
             && self.current.as_ref().is_some_and(|current| !current.failed);
         let (outline, mark) = match self.phase {

@@ -221,6 +221,10 @@ impl PuzzlesScreen {
         let shown = self.viewing.unwrap_or(total);
         let skipped = game_moves.saturating_sub(SHOWN_GAME_PLIES);
         let base_ply = self.position_at(0).map_or(0, |(pos, _)| ply_of(&pos));
+        if self.viewing.is_none() {
+            // The live position is the last move: keep it in view.
+            self.moves_scroll.scroll_to_bottom();
+        }
         let mut moves = h_flex().flex_wrap().gap_y(px(2.));
         if skipped > 0 {
             moves = moves.child(mono("…").px(px(3.)).text_as(13., T.faint));
@@ -274,15 +278,26 @@ impl PuzzlesScreen {
         });
         Some(
             panel()
-                .flex_none()
+                .flex_1()
+                .min_h_0()
                 .child(panel_header("puzzles.game.title"))
                 .child(
                     v_flex()
+                        .flex_1()
+                        .min_h_0()
                         .px(px(16.))
                         .py(px(12.))
                         .gap(px(8.))
                         .children(players)
-                        .child(moves)
+                        .child(
+                            div()
+                                .id("puzzle-moves")
+                                .flex_1()
+                                .min_h_0()
+                                .overflow_y_scroll()
+                                .track_scroll(&self.moves_scroll)
+                                .child(moves),
+                        )
                         .child(
                             div()
                                 .text_as(12., T.muted)

@@ -116,6 +116,8 @@ pub struct PuzzlesScreen {
     start: Option<chess_core::Chess>,
     /// The moves played on the board since then, with their positions.
     played: Vec<moves::Entry>,
+    /// Scrolls the move list, kept at its end as moves are added.
+    moves_scroll: gpui::ScrollHandle,
     /// The earlier position shown on the board, counted in moves from the first one of
     /// the Moves panel; `None` shows the latest.
     viewing: Option<usize>,
@@ -207,6 +209,7 @@ impl PuzzlesScreen {
             final_moves: 0,
             start: None,
             played: Vec::new(),
+            moves_scroll: gpui::ScrollHandle::new(),
             viewing: None,
             game: None,
             _game_task: None,
@@ -297,7 +300,7 @@ impl PuzzlesScreen {
     fn render_center(
         &mut self,
         board_size: gpui::Pixels,
-        cx: &Context<Self>,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let heading = match (&self.current, self.phase) {
             (None, _) => ui::i18n::t(if self.fetching.is_some() || !self.loaded {
@@ -323,7 +326,6 @@ impl PuzzlesScreen {
             }
         };
         let done = self.phase == Phase::Done;
-        let this = cx.entity();
         let puzzle_rating = self
             .current
             .as_ref()
@@ -343,7 +345,7 @@ impl PuzzlesScreen {
         let has_puzzle = self.current.is_some();
         v_flex()
             .flex_none()
-            .w(board_size + px(NEXT_GAP + NEXT_WIDTH))
+            .w(board_size + px(BLOCK_GAP + BLOCK_WIDTH))
             .child(
                 h_flex()
                     .h(px(30.))
@@ -366,20 +368,16 @@ impl PuzzlesScreen {
             .when(has_puzzle, |column| {
                 column.child(
                     h_flex()
-                        .items_center()
-                        .gap(px(NEXT_GAP))
+                        .gap(px(BLOCK_GAP))
                         .child(div().size(board_size).flex_none().child(self.board.clone()))
                         .child(
-                            btn("puzzle-next", "puzzles.next")
-                                .kind(if done {
-                                    ui::widgets::BtnKind::Primary
-                                } else {
-                                    ui::widgets::BtnKind::Normal
-                                })
-                                .w(NEXT_WIDTH)
-                                .h(NEXT_HEIGHT)
-                                .text(16.)
-                                .on_click(this.listen(|screen, _, cx| screen.next(cx))),
+                            v_flex()
+                                .w(px(BLOCK_WIDTH))
+                                .h(board_size)
+                                .flex_none()
+                                .gap(px(8.))
+                                .children(self.render_moves(cx))
+                                .child(self.render_actions(cx)),
                         ),
                 )
             })
@@ -451,19 +449,19 @@ impl PuzzlesScreen {
     }
 }
 
-/// The Next button beside the board, halfway down it, and the space between them.
-const NEXT_WIDTH: f32 = 120.;
-const NEXT_HEIGHT: f32 = 48.;
-const NEXT_GAP: f32 = 14.;
+/// The moves and the puzzle's actions beside the board, as tall as it, and the space
+/// between them and the board.
+const BLOCK_WIDTH: f32 = 280.;
+const BLOCK_GAP: f32 = 8.;
 
 /// The puzzle board: as large as the window allows beside the two side columns.
 fn board_size(window: &Window) -> gpui::Pixels {
     let viewport = window.viewport_size();
     ui::board::snap_board_size(
         // Title and tab bars, the heading above the board and a margin below it, and the
-        // side columns with Next beside the board.
+        // side columns with the moves beside the board.
         (viewport.height - px(180.))
-            .min(viewport.width - px(760. + NEXT_GAP + NEXT_WIDTH))
+            .min(viewport.width - px(760. + BLOCK_GAP + BLOCK_WIDTH))
             .max(px(320.)),
         window.scale_factor(),
     )
@@ -490,9 +488,8 @@ impl Render for PuzzlesScreen {
         let center = self.render_center(board_size, cx);
         let side = v_flex()
             .gap(px(16.))
-            .child(self.render_puzzle_panel(cx))
             .children(self.render_analysis(cx))
-            .children(self.render_moves(cx))
+            .children(self.render_themes())
             .child(self.render_rating(cx));
         let dialog = self.render_make_dialog(cx);
         div()
