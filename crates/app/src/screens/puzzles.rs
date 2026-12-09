@@ -22,7 +22,9 @@ use crate::{
     shell::Workspace,
 };
 
+mod analysis;
 mod filters;
+mod game;
 mod library;
 mod make_dialog;
 mod rating;
@@ -104,6 +106,20 @@ pub struct PuzzlesScreen {
     games_database: Option<String>,
     /// The Make puzzles dialog, while it is open.
     make: Option<make_dialog::MakeDialog>,
+    /// The engine that analyses the board once a puzzle is over.
+    analysis: Entity<crate::kibitz::Kibitz>,
+    /// Counts the puzzles dealt, so the engine starts each one as a new game.
+    analysis_game: u64,
+    /// The position and last move at the end of the puzzle, to return to after exploring.
+    final_position: Option<(
+        chess_core::Chess,
+        Option<(chess_core::Square, chess_core::Square)>,
+    )>,
+    /// Moves have been played on the board since the puzzle ended.
+    explored: bool,
+    /// The game the puzzle on the board comes from, for puzzles from games.
+    game: Option<game::PuzzleGame>,
+    _game_task: Option<Task<()>>,
     /// Whether the collection has been read once, so the empty state is not shown early.
     loaded: bool,
     job: Option<Job>,
@@ -128,7 +144,12 @@ impl PuzzlesScreen {
             window,
             cx,
         );
+        let analysis = cx.new(|_| crate::kibitz::Kibitz::default());
         let subscriptions = vec![
+            cx.observe(&analysis, |this, _, cx| {
+                this.show_best_arrow(cx);
+                cx.notify();
+            }),
             cx.subscribe_in(&board, window, |this, _, event, _, cx| match event {
                 BoardEvent::Moved(mv) => this.user_move(*mv, cx),
                 BoardEvent::Square { .. } | BoardEvent::Premove(_) => {}
@@ -179,6 +200,12 @@ impl PuzzlesScreen {
             sets: Vec::new(),
             games_database: None,
             make: None,
+            analysis,
+            analysis_game: 0,
+            final_position: None,
+            explored: false,
+            game: None,
+            _game_task: None,
             loaded: false,
             job: None,
             _timer: None,
@@ -190,10 +217,14 @@ impl PuzzlesScreen {
     }
 
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
-        if visible && !self.visible {
-            self.refresh(cx);
-        }
+        let was_visible = self.visible;
         self.visible = visible;
+        if visible && !was_visible {
+            self.refresh(cx);
+            self.start_analysis(cx);
+        } else if !visible && was_visible {
+            self.stop_analysis(cx);
+        }
     }
 
     pub fn flip(&mut self, cx: &mut Context<Self>) {
@@ -402,8 +433,9 @@ impl PuzzlesScreen {
 fn board_size(window: &Window) -> gpui::Pixels {
     let viewport = window.viewport_size();
     ui::board::snap_board_size(
-        (viewport.height - px(140.))
-            .min(viewport.width - px(720.))
+        // Title and tab bars, the heading above the board and a margin below it.
+        (viewport.height - px(180.))
+            .min(viewport.width - px(760.))
             .max(px(320.)),
         window.scale_factor(),
     )
@@ -431,6 +463,8 @@ impl Render for PuzzlesScreen {
         let side = v_flex()
             .gap(px(16.))
             .child(self.render_puzzle_panel(cx))
+            .children(self.render_analysis(cx))
+            .children(self.render_game())
             .child(self.render_rating(cx));
         let dialog = self.render_make_dialog(cx);
         div()
@@ -445,11 +479,4 @@ impl Render for PuzzlesScreen {
             ))
             .children(dialog)
     }
-}
-
-/// A short "Next" button used in more than one panel.
-fn next_button(this: &Entity<PuzzlesScreen>, primary: bool) -> ui::widgets::Btn {
-    let next =
-        btn("puzzle-next", "puzzles.next").on_click(this.listen(|screen, _, cx| screen.next(cx)));
-    if primary { next.primary() } else { next }
 }

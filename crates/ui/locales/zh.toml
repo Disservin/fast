@@ -781,6 +781,15 @@ widen_filters = "请放宽等级分范围、减少主题或清空开局。"
 your_move_black = "轮到你走黑棋"
 your_move_white = "轮到你走白棋"
 
+[puzzles.analysis]
+game_over = "对局结束"
+no_engine = "在设置 › 引擎中添加引擎以查看分析。"
+reset = "重置"
+reset_tooltip = "回到谜题结束时的局面"
+title = "分析"
+try_moves = "为任意一方走棋，查看引擎的评估。"
+waiting = "—"
+
 [puzzles.filters]
 all_databases = "全部"
 any_theme = "任意主题"
@@ -796,6 +805,10 @@ puzzles = "谜题"
 rating_range = "等级分范围"
 show = "显示"
 themes = "主题"
+
+[puzzles.game]
+players = "{} 对 {}"
+title = "对局"
 
 [puzzles.library]
 cancelled = "已取消导入谜题，原有谜题保留。"

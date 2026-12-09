@@ -781,6 +781,15 @@ widen_filters = "Widen the rating range, choose fewer themes or clear the openin
 your_move_black = "Your move as Black"
 your_move_white = "Your move as White"
 
+[puzzles.analysis]
+game_over = "Game over"
+no_engine = "Add an engine in Settings › Engines to see the analysis."
+reset = "Reset"
+reset_tooltip = "Go back to the position at the end of the puzzle"
+title = "Analysis"
+try_moves = "Play moves for either side to see what the engine thinks."
+waiting = "—"
+
 [puzzles.filters]
 all_databases = "All"
 any_theme = "Any theme"
@@ -796,6 +805,10 @@ puzzles = "Puzzles"
 rating_range = "Rating range"
 show = "Show"
 themes = "Themes"
+
+[puzzles.game]
+players = "{} vs {}"
+title = "Game"
 
 [puzzles.library]
 cancelled = "Puzzle import cancelled. The previous puzzles are kept."

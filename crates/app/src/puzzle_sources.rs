@@ -116,12 +116,48 @@ pub fn make_game_set(
                 continue;
             };
             let white = puzzle.user_color().is_some_and(|color| color.is_white());
+            if !costs_the_game(&game.review_positions, finding.ply, white) {
+                continue;
+            }
             if (white && sides.0) || (!white && sides.1) {
                 puzzles.push(puzzle);
             }
         }
     }
     Ok(PuzzleStore::open(store_path)?.replace_game_set(set, &puzzles)?)
+}
+
+/// The least share of the expected score a move must give away to become a puzzle, the
+/// same as a mistake on Lichess.
+const PUZZLE_WIN_DROP: f64 = 0.2;
+
+/// White's expected score, from 0 to 1, for an evaluation in centipawns, by Lichess'
+/// formula. Mates are stored as a very large score, so they come out at 0 or 1.
+fn white_win_chance(eval_cp: i32) -> f64 {
+    1.0 / (1.0 + (-0.003_682_08 * f64::from(eval_cp)).exp())
+}
+
+/// Whether the move at `ply` changed the game's outcome enough to be worth a puzzle: not
+/// a lost position becoming a faster loss, nor a won one becoming a smaller win.
+fn costs_the_game(positions: &[db::ReviewPosition], ply: usize, white: bool) -> bool {
+    let eval_at = |ply: usize| {
+        positions
+            .iter()
+            .find(|position| position.ply as usize == ply)
+            .map(|position| position.eval_cp)
+    };
+    let (Some(before), Some(after)) = (eval_at(ply), eval_at(ply + 1)) else {
+        return false;
+    };
+    let chance = |cp: i32| {
+        let white_chance = white_win_chance(cp);
+        if white {
+            white_chance
+        } else {
+            1.0 - white_chance
+        }
+    };
+    chance(before) - chance(after) >= PUZZLE_WIN_DROP
 }
 
 /// Whether White's and Black's moves in a game count, or `None` to skip it. The user's
@@ -281,6 +317,33 @@ mod tests {
         assert_eq!(make(&set(Whose::Player, "someone")).removed, 1);
         assert_eq!(make(&set(Whose::Everyone, "")).added, 1);
         assert_eq!(make(&set(Whose::Player, "nobody")).removed, 1);
+    }
+
+    #[test]
+    fn only_moves_that_cost_the_game_count() {
+        let mate = chess_core::annotation::MATE_CP;
+        let costs = |before: i32, after: i32, white: bool| {
+            let positions: Vec<ReviewPosition> = [(0, before), (1, after)]
+                .into_iter()
+                .map(|(ply, eval_cp)| ReviewPosition {
+                    ply,
+                    fen: String::new(),
+                    eval_cp,
+                    mate_distance: None,
+                    depth: 18,
+                    pv: String::new(),
+                })
+                .collect();
+            costs_the_game(&positions, 0, white)
+        };
+        // Equal to lost, and winning to equal.
+        assert!(costs(0, -400, true));
+        assert!(costs(-300, 300, false));
+        // Already lost: being mated sooner changes nothing.
+        assert!(!costs(-1000, -mate, true));
+        // Still winning after the slip, or a small slip.
+        assert!(!costs(1000, 500, true));
+        assert!(!costs(0, -50, true));
     }
 
     #[test]

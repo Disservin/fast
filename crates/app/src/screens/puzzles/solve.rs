@@ -100,6 +100,10 @@ impl PuzzlesScreen {
     /// Puts the next queued puzzle on the board, fetching more when the queue runs low.
     pub(super) fn deal(&mut self, cx: &mut Context<Self>) {
         self.current = None;
+        self.stop_analysis(cx);
+        self.analysis_game += 1;
+        self.final_position = None;
+        self.explored = false;
         while let Some(puzzle) = self.queue.pop_front() {
             if let Some(solver) = Solver::new(&puzzle) {
                 self.current = Some(Current {
@@ -116,6 +120,7 @@ impl PuzzlesScreen {
         if self.queue.len() < BATCH / 2 {
             self.fetch(cx);
         }
+        self.load_game(cx);
         self.message = None;
         let Some(current) = &self.current else {
             self.board
@@ -194,6 +199,10 @@ impl PuzzlesScreen {
     }
 
     pub(super) fn user_move(&mut self, mv: Move, cx: &mut Context<Self>) {
+        if self.phase == Phase::Done {
+            self.explore_move(mv, cx);
+            return;
+        }
         if !matches!(self.phase, Phase::Asking | Phase::Wrong | Phase::Correct) {
             return;
         }
@@ -334,9 +343,16 @@ impl PuzzlesScreen {
             })
             .into(),
         );
-        self.board
-            .update(cx, |board, cx| board.set_interactive(false, cx));
+        // The board stays open for trying moves for either side, which the engine analyses.
+        let board = self.board.read(cx);
+        self.final_position = Some((board.position().clone(), board.last_move()));
+        self.explored = false;
+        self.board.update(cx, |board, cx| {
+            board.set_player(None, cx);
+            board.set_interactive(true, cx);
+        });
         self.record(cx);
+        self.start_analysis(cx);
         cx.notify();
     }
 
@@ -447,18 +463,25 @@ impl PuzzlesScreen {
         let open_this = this.clone();
         panel()
             .flex_none()
-            .child(
-                panel_header("puzzles.solve.title").child(
-                    next_button(&this, done)
-                        .compact()
-                        .disabled(self.current.is_none() && self.queue.is_empty()),
-                ),
-            )
+            .child(panel_header("puzzles.solve.title"))
             .child(
                 v_flex()
                     .px(px(16.))
                     .py(px(14.))
                     .gap(px(10.))
+                    .child(
+                        btn("puzzle-next", "puzzles.next")
+                            .kind(if done {
+                                ui::widgets::BtnKind::Primary
+                            } else {
+                                ui::widgets::BtnKind::Normal
+                            })
+                            .full()
+                            .h(48.)
+                            .text(16.)
+                            .disabled(self.current.is_none() && self.queue.is_empty())
+                            .on_click(this.listen(|screen, _, cx| screen.next(cx))),
+                    )
                     .children(self.render_message())
                     .when(solving, |column| {
                         column.child(

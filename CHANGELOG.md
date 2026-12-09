@@ -4,6 +4,8 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Puzzles: once a puzzle is over, the first analysis engine analyses the board and you can play moves for either side; puzzles from games show the moves that led to them, and Next is a large button beside the board.
+- Puzzles: a move in your games becomes a puzzle only when it gives away at least a fifth of the expected score, so being mated sooner in a lost position or winning less in a won one no longer counts.
 - Puzzles: Make puzzles turns the `?` and `??` moves in any database's reviewed games into a puzzle set, from your moves, both players' or one player's; Update makes the set again for new games or another engine's review, keeping your progress, and Games and Missed can deal from one database.
 - Puzzles: a new tab with the Lichess puzzle database (downloaded or imported from a file), filters for rating, theme and opening, and a puzzle rating.
 - Puzzles: your `?` and `??` moves in reviewed games of My games become puzzles, and missed ones come back the next day.

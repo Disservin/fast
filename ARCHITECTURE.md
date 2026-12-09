@@ -688,6 +688,16 @@ Lichess format: `moves[0]` is the opponent's setup move and the user plays every
   removed with their cards. `AppModel::make_puzzle_set` runs one set at a time on a background
   thread and queues the rest. A batch review updates its database's set when it ends, and
   My games gets a set of the user's moves even before one is made by hand.
+- **Which mistakes:** besides the `?` or `??` mark, a move must lower the mover's expected
+  score by at least 0.2 on Lichess' logistic curve (`1 / (1 + e^(-0.00368208 * cp))`). Mates
+  are stored as a very large score, so a lost position that gets mated sooner, or a won one
+  that wins by less, gives no puzzle.
+- **After a puzzle** the board takes moves for either side and a `kibitz::Kibitz` process
+  (the first analysis engine, with the kibitz threads and hash) searches whatever is on it,
+  with the best move as a `q_best` arrow. It stops when the next puzzle is dealt or the tab
+  is hidden. For a puzzle from a game, the Game panel reads the game in the background and
+  lists its moves up to the setup move, but only when replaying them reaches the puzzle's
+  position, since the game may have been edited or re-imported.
 - **Rating:** only Lichess puzzles are rated, and only on the first try. A wrong move, a hint
   or Show solution counts as a loss. Puzzles from the user's games use the Train scheduler's
   `Card` instead: a miss is due again the next day and appears under Missed.

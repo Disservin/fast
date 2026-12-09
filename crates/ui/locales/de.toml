@@ -781,6 +781,15 @@ widen_filters = "Erweitere den Wertungsbereich, wähle weniger Themen oder leere
 your_move_black = "Du bist am Zug mit Schwarz"
 your_move_white = "Du bist am Zug mit Weiß"
 
+[puzzles.analysis]
+game_over = "Partie beendet"
+no_engine = "Füge unter Einstellungen › Engines eine Engine hinzu, um die Analyse zu sehen."
+reset = "Zurücksetzen"
+reset_tooltip = "Zurück zur Stellung am Ende der Aufgabe"
+title = "Analyse"
+try_moves = "Spiele Züge für beide Seiten, um die Einschätzung der Engine zu sehen."
+waiting = "—"
+
 [puzzles.filters]
 all_databases = "Alle"
 any_theme = "Jedes Thema"
@@ -796,6 +805,10 @@ puzzles = "Aufgaben"
 rating_range = "Wertungsbereich"
 show = "Anzeigen"
 themes = "Themen"
+
+[puzzles.game]
+players = "{} gegen {}"
+title = "Partie"
 
 [puzzles.library]
 cancelled = "Aufgabenimport abgebrochen. Die bisherigen Aufgaben bleiben."
