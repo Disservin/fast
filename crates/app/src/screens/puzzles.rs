@@ -22,6 +22,7 @@ use crate::{
     shell::Workspace,
 };
 
+mod advice;
 mod analysis;
 mod filters;
 mod library;
@@ -305,10 +306,8 @@ impl PuzzlesScreen {
         let heading = match (&self.current, self.phase) {
             (None, _) => ui::i18n::t(if self.fetching.is_some() || !self.loaded {
                 "puzzles.finding_puzzle"
-            } else if self.collection_empty() {
-                "puzzles.no_puzzles_yet"
             } else {
-                "puzzles.no_puzzles_match"
+                self.empty_heading()
             })
             .to_owned(),
             (Some(_), Phase::Done) => ui::i18n::t("puzzles.puzzle_over").to_owned(),
@@ -387,23 +386,15 @@ impl PuzzlesScreen {
             .when(
                 !has_puzzle && self.loaded && self.fetching.is_none(),
                 |column| {
-                    column.child(div().mt(px(4.)).text_as(14., T.fg_2).child(ui::i18n::t(
-                        if self.collection_empty() {
-                            "puzzles.empty_explanation"
-                        } else {
-                            "puzzles.widen_filters"
-                        },
-                    )))
+                    column.child(
+                        v_flex().mt(px(4.)).gap(px(8.)).max_w(px(560.)).children(
+                            self.empty_advice(cx)
+                                .into_iter()
+                                .map(|line| div().text_as(14., T.fg_2).child(line)),
+                        ),
+                    )
                 },
             )
-    }
-
-    /// Whether the chosen source has no puzzles at all, as opposed to none matching.
-    fn collection_empty(&self) -> bool {
-        match self.source {
-            Source::Lichess => self.counts.lichess == 0,
-            Source::Games | Source::MissedAgain => self.counts.games == 0,
-        }
     }
 
     /// Opens the puzzle in Analyse: the game it came from, or its position.

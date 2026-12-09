@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Puzzles: with no puzzle to show, the board column says what to do next from what you already have: download the Lichess puzzles, switch source, make or update a puzzle set, or loosen the filters.
 - Settings: new Violet, Ice, Terracotta and Electric violet boards and a lighter Graphite, each with its own last-move, selected-square, move-dot and outline colours; Violet is the board for the Pure black palette, whose accent is now a softer violet.
 - Board: on the Graphite board the selected square and legal-move dots use a brighter green, so they stand out on the dark squares.
 - Puzzles: the puzzle rating shows only with Lichess puzzles, since puzzles from your games are not rated.
