@@ -42,7 +42,8 @@ enum Outcome {
     NoPlayerName,
     /// No engine is set up to check the positions.
     NoEngine,
-    Made(SetChanges),
+    /// The set was made, with what changed and how many puzzles it now holds.
+    Made(SetChanges, u64),
 }
 
 impl AppModel {
@@ -73,6 +74,16 @@ impl AppModel {
                 .waiting
                 .iter()
                 .any(|request| request.database == database)
+    }
+
+    /// The databases whose puzzle sets are being made or wait to be, in order.
+    pub fn puzzle_sets_in_progress(&self) -> Vec<String> {
+        let jobs = &self.puzzle_sets;
+        jobs.running
+            .iter()
+            .map(|(name, _)| name.clone())
+            .chain(jobs.waiting.iter().map(|request| request.database.clone()))
+            .collect()
     }
 
     /// How many positions of the set of `database` have been checked, of how many, while
@@ -189,7 +200,10 @@ impl AppModel {
                         progress: &|done, total| report(format!("{done}\t{total}")),
                     },
                 )?;
-                Ok(Outcome::Made(changes))
+                let total = db::PuzzleStore::open(&store)?
+                    .game_set(&set.database)?
+                    .map_or(0, |set| set.puzzles);
+                Ok(Outcome::Made(changes, total))
             },
             |model, message, cx| {
                 let mut parts = message.split('\t').map(|part| part.parse::<usize>().ok());
@@ -209,11 +223,17 @@ impl AppModel {
                     Ok(Outcome::NoEngine) => {
                         Some(ui::i18n::t("puzzles.library.needs_engine").to_owned())
                     }
-                    Ok(Outcome::Made(changes)) if changes == SetChanges::default() => (!request
+                    // After a review, only say so when the last puzzles went away.
+                    Ok(Outcome::Made(changes, 0))
+                        if !request.quiet || changes != SetChanges::default() =>
+                    {
+                        Some(ui::i18n::tf("puzzles.library.no_suitable", &[&name]))
+                    }
+                    Ok(Outcome::Made(changes, _)) if changes == SetChanges::default() => (!request
                         .quiet)
                         .then(|| ui::i18n::tf("puzzles.library.set_unchanged", &[&name])),
-                    Ok(Outcome::Made(changes)) if request.quiet && changes.added == 0 => None,
-                    Ok(Outcome::Made(changes)) => Some(ui::i18n::tf(
+                    Ok(Outcome::Made(changes, _)) if request.quiet && changes.added == 0 => None,
+                    Ok(Outcome::Made(changes, _)) => Some(ui::i18n::tf(
                         "puzzles.library.set_updated",
                         &[
                             &name,

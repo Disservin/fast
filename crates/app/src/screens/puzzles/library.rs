@@ -215,8 +215,18 @@ impl PuzzlesScreen {
     fn render_sets(&self, cx: &mut Context<Self>) -> gpui::Div {
         let this = cx.entity();
         let model = self.model.read(cx);
+        // A new set has no saved row yet, so it gets one while it is being made.
+        let new_sets: Vec<GameSet> = model
+            .puzzle_sets_in_progress()
+            .into_iter()
+            .filter(|database| !self.sets.iter().any(|set| &set.database == database))
+            .map(|database| GameSet {
+                database,
+                ..GameSet::default()
+            })
+            .collect();
         let mut list = v_flex();
-        for (index, set) in self.sets.iter().enumerate() {
+        for (index, set) in self.sets.iter().chain(&new_sets).enumerate() {
             let busy = model
                 .making_puzzle_set(&set.database)
                 .then(|| model.puzzle_set_progress(&set.database));
@@ -232,7 +242,7 @@ impl PuzzlesScreen {
             .gap(px(8.))
             .pt(px(6.))
             .child(section_label("puzzles.library.from_databases"))
-            .child(if self.sets.is_empty() {
+            .child(if self.sets.is_empty() && new_sets.is_empty() {
                 div()
                     .text_as(13., T.muted)
                     .child(ui::i18n::t("puzzles.library.no_sets"))
@@ -316,9 +326,14 @@ fn set_row(
                 .child(div().truncate().text_as(12., T.muted).child(detail)),
         )
         .child(
-            mono(format_count(set.puzzles))
-                .text_as(13., T.fg_2)
-                .whitespace_nowrap(),
+            // A set never made has no count yet.
+            mono(if set.updated_at == 0 && busy {
+                "—".to_owned()
+            } else {
+                format_count(set.puzzles)
+            })
+            .text_as(13., T.fg_2)
+            .whitespace_nowrap(),
         )
         .child(
             btn(("puzzle-set-update", index), "puzzles.library.update")
