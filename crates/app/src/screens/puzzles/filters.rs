@@ -44,6 +44,57 @@ impl PuzzlesScreen {
         }
     }
 
+    /// Deals Games and Missed puzzles from one database's set, or from all with `None`.
+    fn set_games_database(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
+        let database = index
+            .and_then(|index| self.sets.get(index))
+            .map(|set| set.database.clone());
+        if self.games_database != database {
+            self.games_database = database;
+            self.filters_changed(cx);
+        }
+    }
+
+    /// The choice of database for puzzles from games, when there is more than one set.
+    fn render_games_database(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        if self.source == Source::Lichess || self.sets.len() < 2 {
+            return None;
+        }
+        let model = self.model.read(cx);
+        let chosen = self
+            .games_database
+            .as_ref()
+            .and_then(|chosen| self.sets.iter().position(|set| &set.database == chosen));
+        let options: Vec<(Option<usize>, String)> = std::iter::once((
+            None,
+            ui::i18n::t("puzzles.filters.all_databases").to_owned(),
+        ))
+        .chain(
+            self.sets
+                .iter()
+                .enumerate()
+                .map(|(index, set)| (Some(index), model.database_name(&set.database))),
+        )
+        .collect();
+        let this = cx.entity();
+        Some(
+            v_flex()
+                .gap(px(8.))
+                .child(section_label("puzzles.filters.database"))
+                .child(
+                    segmented(
+                        "puzzle-games-database",
+                        options,
+                        chosen,
+                        move |index, _, cx| {
+                            this.update(cx, |screen, cx| screen.set_games_database(index, cx))
+                        },
+                    )
+                    .flex_wrap(),
+                ),
+        )
+    }
+
     fn toggle_theme(&mut self, theme: &'static str, cx: &mut Context<Self>) {
         if let Some(index) = self.themes.iter().position(|chosen| *chosen == theme) {
             self.themes.remove(index);
@@ -72,8 +123,8 @@ impl PuzzlesScreen {
                     ui::i18n::t("puzzles.filters.lichess").to_owned(),
                 ),
                 (
-                    Source::MyGames,
-                    ui::i18n::t("puzzles.filters.my_games").to_owned(),
+                    Source::Games,
+                    ui::i18n::t("puzzles.filters.games").to_owned(),
                 ),
                 (
                     Source::MissedAgain,
@@ -120,6 +171,7 @@ impl PuzzlesScreen {
             (max < HIGHEST).then(|| (min, max + RATING_STEP)),
         );
         let lichess = self.source == Source::Lichess;
+        let games_database = self.render_games_database(cx);
         let chosen = self.themes.len();
         let mut theme_list = v_flex().gap(px(6.)).pt(px(4.));
         if self.themes_open {
@@ -150,6 +202,7 @@ impl PuzzlesScreen {
                     .child(section_label("puzzles.filters.puzzles"))
                     .child(source),
             )
+            .children(games_database)
             .when(lichess, |column| {
                 column
                     .child(

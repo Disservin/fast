@@ -1,5 +1,5 @@
-//! The puzzle collection: Lichess puzzles, puzzles from the user's games, every attempt and
-//! the user's puzzle rating, in one SQLite file.
+//! The puzzle collection: Lichess puzzles, puzzle sets made from reviewed games in the
+//! user's databases, every attempt and the user's puzzle rating, in one SQLite file.
 
 use std::{io::BufRead, path::Path};
 
@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS cards (
     due_day INTEGER NOT NULL,
     card TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS game_sets (
+    database TEXT PRIMARY KEY,
+    whose INTEGER NOT NULL,
+    player TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
 "#;
 
 const LICHESS: i64 = 0;
@@ -63,10 +69,66 @@ pub enum PuzzleFilter {
         /// Part of an opening tag, such as `Sicilian`; empty for any opening.
         opening: String,
     },
-    /// Puzzles from the user's games that were never tried.
-    MyGames,
-    /// Puzzles from the user's games that were missed and are due again.
-    Due { today: i64 },
+    /// Puzzles from games that were never tried, from one database's set or from all.
+    Games { database: Option<String> },
+    /// Puzzles from games that are due again, from one database's set or from all.
+    Due {
+        today: i64,
+        database: Option<String>,
+    },
+}
+
+/// Whose mistakes a puzzle set is made from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Whose {
+    /// The user's, by the player names in Settings.
+    #[default]
+    Mine,
+    /// Both players' in every game.
+    Everyone,
+    /// One named player's.
+    Player,
+}
+
+impl Whose {
+    fn to_sql(self) -> i64 {
+        match self {
+            Self::Mine => 0,
+            Self::Everyone => 1,
+            Self::Player => 2,
+        }
+    }
+
+    fn from_sql(value: i64) -> Self {
+        match value {
+            1 => Self::Everyone,
+            2 => Self::Player,
+            _ => Self::Mine,
+        }
+    }
+}
+
+/// Puzzles made from the reviewed games of one database, which can be made again when
+/// the database or its reviews change.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GameSet {
+    /// File name of the database in the databases folder.
+    pub database: String,
+    pub whose: Whose,
+    /// The player's name when `whose` is `Player`.
+    pub player: String,
+    /// When the set was last made, in Unix seconds; 0 when never.
+    pub updated_at: i64,
+    pub puzzles: u64,
+}
+
+/// What making a set again changed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SetChanges {
+    pub added: usize,
+    /// Puzzles whose answer or position changed, such as after a review with another engine.
+    pub changed: usize,
+    pub removed: usize,
 }
 
 /// One attempt, for the rating history.
@@ -86,7 +148,8 @@ pub struct PuzzleAttempt {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PuzzleCounts {
     pub lichess: u64,
-    pub my_games: u64,
+    /// Puzzles from games, in every set.
+    pub games: u64,
     pub due: u64,
     pub attempts: u64,
 }
@@ -100,6 +163,12 @@ impl PuzzleStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let conn = crate::open_sqlite(path.as_ref())?;
         conn.execute_batch(SCHEMA)?;
+        // Puzzles from My games made before sets existed become a set of the user's moves.
+        conn.execute(
+            "INSERT OR IGNORE INTO game_sets (database, whose, player, updated_at) \
+             SELECT DISTINCT game_db, 0, '', 0 FROM puzzles WHERE source = ?1",
+            [MY_GAMES],
+        )?;
         Ok(Self { conn })
     }
 
@@ -157,19 +226,92 @@ impl PuzzleStore {
         Ok(get_meta(&self.conn, "lichess_imported_at")?.and_then(|text| text.parse().ok()))
     }
 
-    /// Adds puzzles from the user's games, leaving ones already there alone. Returns how
-    /// many were new.
-    pub fn add_my_games(&mut self, puzzles: &[Puzzle]) -> Result<usize> {
+    /// The puzzle sets made from databases, by database file name.
+    pub fn game_sets(&self) -> Result<Vec<GameSet>> {
+        let mut statement = self.conn.prepare(
+            "SELECT s.database, s.whose, s.player, s.updated_at, \
+             (SELECT count(*) FROM puzzles p WHERE p.source = ?1 AND p.game_db = s.database) \
+             FROM game_sets s ORDER BY s.database",
+        )?;
+        let rows = statement.query_map([MY_GAMES], |row| {
+            Ok(GameSet {
+                database: row.get(0)?,
+                whose: Whose::from_sql(row.get(1)?),
+                player: row.get(2)?,
+                updated_at: row.get(3)?,
+                puzzles: row.get::<_, i64>(4)?.max(0) as u64,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// The set made from `database`, if there is one.
+    pub fn game_set(&self, database: &str) -> Result<Option<GameSet>> {
+        Ok(self
+            .game_sets()?
+            .into_iter()
+            .find(|set| set.database == database))
+    }
+
+    /// Makes the set for `set.database` hold exactly `puzzles`: new ones are added, ones
+    /// whose position or answer changed are updated and keep their attempts and repetition,
+    /// and ones no longer found are removed.
+    pub fn replace_game_set(&mut self, set: &GameSet, puzzles: &[Puzzle]) -> Result<SetChanges> {
         let tx = self.conn.transaction()?;
-        let mut added = 0;
+        let mut changes = SetChanges::default();
+        let old: std::collections::HashMap<String, (String, String)> = {
+            let mut statement = tx
+                .prepare("SELECT id, fen, moves FROM puzzles WHERE source = ?1 AND game_db = ?2")?;
+            let rows = statement.query_map(params![MY_GAMES, set.database], |row| {
+                Ok((row.get(0)?, (row.get(1)?, row.get(2)?)))
+            })?;
+            rows.collect::<std::result::Result<_, _>>()?
+        };
         {
-            let mut insert = tx.prepare(&insert_sql("INSERT OR IGNORE"))?;
+            let mut insert = tx.prepare(&insert_sql("INSERT OR REPLACE"))?;
             for puzzle in puzzles {
-                added += insert_puzzle(&mut insert, puzzle)?;
+                match old.get(&puzzle.id) {
+                    None => changes.added += insert_puzzle(&mut insert, puzzle)?,
+                    Some((fen, moves))
+                        if *fen != puzzle.fen || *moves != puzzle.moves.join(" ") =>
+                    {
+                        changes.changed += insert_puzzle(&mut insert, puzzle)?;
+                    }
+                    Some(_) => {}
+                }
             }
         }
+        let kept: std::collections::HashSet<&str> =
+            puzzles.iter().map(|puzzle| puzzle.id.as_str()).collect();
+        for id in old.keys().filter(|id| !kept.contains(id.as_str())) {
+            tx.execute("DELETE FROM puzzles WHERE id = ?1", [id])?;
+            tx.execute("DELETE FROM cards WHERE puzzle_id = ?1", [id])?;
+            changes.removed += 1;
+        }
+        tx.execute(
+            "INSERT OR REPLACE INTO game_sets (database, whose, player, updated_at) \
+             VALUES (?1, ?2, ?3, ?4)",
+            params![set.database, set.whose.to_sql(), set.player, unix_now()],
+        )?;
         tx.commit()?;
-        Ok(added)
+        Ok(changes)
+    }
+
+    /// Removes the set made from `database` and its puzzles. Attempts stay in the history.
+    pub fn remove_game_set(&mut self, database: &str) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "DELETE FROM cards WHERE puzzle_id IN \
+             (SELECT id FROM puzzles WHERE source = ?1 AND game_db = ?2)",
+            params![MY_GAMES, database],
+        )?;
+        tx.execute(
+            "DELETE FROM puzzles WHERE source = ?1 AND game_db = ?2",
+            params![MY_GAMES, database],
+        )?;
+        tx.execute("DELETE FROM game_sets WHERE database = ?1", [database])?;
+        tx.commit()?;
+        Ok(())
     }
 
     /// Up to `limit` puzzles for `filter`, starting at `seed` in the shuffled order so each
@@ -207,20 +349,26 @@ impl PuzzleStore {
                 }
                 (sql, args)
             }
-            PuzzleFilter::MyGames => (
-                format!(
+            PuzzleFilter::Games { database } => {
+                let mut sql = format!(
                     "SELECT {COLUMNS} FROM puzzles INDEXED BY puzzles_by_shuffle \
                      WHERE source = {MY_GAMES} AND {untried}"
-                ),
-                Vec::new(),
-            ),
-            PuzzleFilter::Due { today } => {
+                );
+                let mut args = Vec::new();
+                if let Some(database) = database {
+                    args.push(database.clone().into());
+                    sql += " AND game_db = ?1";
+                }
+                (sql, args)
+            }
+            PuzzleFilter::Due { today, database } => {
                 let sql = format!(
                     "SELECT {COLUMNS} FROM puzzles JOIN cards ON cards.puzzle_id = puzzles.id \
-                     WHERE source = {MY_GAMES} AND cards.due_day <= ?1 ORDER BY cards.due_day, ply \
+                     WHERE source = {MY_GAMES} AND cards.due_day <= ?1 \
+                     AND (?2 IS NULL OR game_db = ?2) ORDER BY cards.due_day, ply \
                      LIMIT {limit}"
                 );
-                return self.query_puzzles(&sql, &[(*today).into()]);
+                return self.query_puzzles(&sql, &[(*today).into(), database.clone().into()]);
             }
         };
         args.push((seed as i64).into());
@@ -356,7 +504,7 @@ impl PuzzleStore {
         };
         Ok(PuzzleCounts {
             lichess: count("SELECT count(*) FROM puzzles WHERE source = ?1", &[LICHESS])?,
-            my_games: count(
+            games: count(
                 "SELECT count(*) FROM puzzles WHERE source = ?1",
                 &[MY_GAMES],
             )?,
@@ -622,55 +770,128 @@ broken line
         }
     }
 
-    #[test]
-    fn my_game_puzzles_are_added_once_and_come_back_when_due() {
-        let (_dir, mut store) = store();
-        let puzzle = Puzzle {
-            id: "g:my_games.sqlite:4:21".into(),
+    /// A puzzle from game `game` of `database`, built on a Lichess puzzle's position.
+    fn game_puzzle(store: &PuzzleStore, database: &str, game: i64) -> Puzzle {
+        Puzzle {
+            id: format!("g:{database}:{game}:21"),
             rating: None,
             source: PuzzleSource::MyGame {
-                database: "my_games.sqlite".into(),
-                game_id: 4,
+                database: database.into(),
+                game_id: game,
                 ply: 21,
             },
             ..store.puzzle("0000D").unwrap().unwrap()
-        };
+        }
+    }
+
+    fn set(database: &str) -> GameSet {
+        GameSet {
+            database: database.into(),
+            whose: Whose::Everyone,
+            ..GameSet::default()
+        }
+    }
+
+    #[test]
+    fn game_puzzles_come_back_when_due() {
+        let (_dir, mut store) = store();
+        let puzzle = game_puzzle(&store, "my_games.sqlite", 4);
+        let other = game_puzzle(&store, "masters.sqlite", 1);
+        store
+            .replace_game_set(&set("my_games.sqlite"), std::slice::from_ref(&puzzle))
+            .unwrap();
+        store
+            .replace_game_set(&set("masters.sqlite"), std::slice::from_ref(&other))
+            .unwrap();
+        let mine = Some("my_games.sqlite".to_owned());
         assert_eq!(
-            store.add_my_games(std::slice::from_ref(&puzzle)).unwrap(),
-            1
-        );
-        assert_eq!(
-            store.add_my_games(std::slice::from_ref(&puzzle)).unwrap(),
-            0
-        );
-        assert_eq!(
-            store.next(&PuzzleFilter::MyGames, 0, 10).unwrap(),
+            store
+                .next(
+                    &PuzzleFilter::Games {
+                        database: mine.clone()
+                    },
+                    0,
+                    10
+                )
+                .unwrap(),
             std::slice::from_ref(&puzzle)
         );
-        store.set_card(&puzzle.id, 5, "{}").unwrap();
-        assert!(
-            store
-                .next(&PuzzleFilter::Due { today: 4 }, 0, 10)
-                .unwrap()
-                .is_empty()
-        );
         assert_eq!(
             store
-                .next(&PuzzleFilter::Due { today: 5 }, 0, 10)
+                .next(&PuzzleFilter::Games { database: None }, 0, 10)
                 .unwrap()
                 .len(),
-            1
+            2
         );
-        assert_eq!(store.counts(5).unwrap().due, 1);
+        store.set_card(&puzzle.id, 5, "{}").unwrap();
+        let due = |today, database: &Option<String>| {
+            store
+                .next(
+                    &PuzzleFilter::Due {
+                        today,
+                        database: database.clone(),
+                    },
+                    0,
+                    10,
+                )
+                .unwrap()
+                .len()
+        };
+        assert_eq!(due(4, &None), 0);
+        assert_eq!(due(5, &None), 1);
+        assert_eq!(due(5, &Some("masters.sqlite".into())), 0);
         store.clear_lichess().unwrap();
         assert_eq!(
             store.counts(5).unwrap(),
             PuzzleCounts {
                 lichess: 0,
-                my_games: 1,
+                games: 2,
                 due: 1,
                 attempts: 0
             }
         );
+    }
+
+    #[test]
+    fn making_a_set_again_adds_updates_and_removes() {
+        let (_dir, mut store) = store();
+        let first = game_puzzle(&store, "db.sqlite", 1);
+        let second = game_puzzle(&store, "db.sqlite", 2);
+        let made = store
+            .replace_game_set(&set("db.sqlite"), &[first.clone(), second.clone()])
+            .unwrap();
+        assert_eq!(made.added, 2);
+        store.set_card(&first.id, 5, "{}").unwrap();
+        store.set_card(&second.id, 5, "{}").unwrap();
+        // Another engine finds a different answer to the first; the second game is gone
+        // and a third was added.
+        let changed = Puzzle {
+            moves: vec!["d3d6".into(), "f8e8".into()],
+            ..first.clone()
+        };
+        let third = game_puzzle(&store, "db.sqlite", 3);
+        let again = store
+            .replace_game_set(&set("db.sqlite"), &[changed.clone(), third])
+            .unwrap();
+        assert_eq!(
+            again,
+            SetChanges {
+                added: 1,
+                changed: 1,
+                removed: 1
+            }
+        );
+        assert_eq!(store.puzzle(&first.id).unwrap(), Some(changed));
+        assert!(store.card(&first.id).unwrap().is_some());
+        assert!(store.card(&second.id).unwrap().is_none());
+        let sets = store.game_sets().unwrap();
+        assert_eq!(sets.len(), 1);
+        assert_eq!(sets[0].puzzles, 2);
+        assert_eq!(sets[0].whose, Whose::Everyone);
+        assert!(sets[0].updated_at > 0);
+        store.remove_game_set("db.sqlite").unwrap();
+        assert!(store.game_sets().unwrap().is_empty());
+        assert_eq!(store.counts(5).unwrap().games, 0);
+        assert_eq!(store.counts(5).unwrap().due, 0);
     }
 }

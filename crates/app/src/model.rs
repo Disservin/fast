@@ -1,6 +1,9 @@
 //! Shared application state: configuration, databases, repertoire, notes, toasts.
 
 use crate::event_reader::spawn_job;
+
+mod puzzle_sets;
+pub use puzzle_sets::SetRequest;
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -105,8 +108,8 @@ pub struct AppModel {
     next_toast: u64,
     pub pending_path: Option<PendingPath>,
     leak_task: Option<Task<()>>,
-    /// The search of the user's reviewed games for new puzzles, while it runs.
-    puzzle_task: Option<Task<()>>,
+    /// Puzzle sets being made from databases, and the ones waiting their turn.
+    puzzle_sets: puzzle_sets::PuzzleSetJobs,
     config_save_task: Option<Task<()>>,
     database_scan: Option<Task<()>>,
     /// The position index update running in the background, if any.
@@ -344,7 +347,7 @@ impl AppModel {
             next_toast: 0,
             pending_path: None,
             leak_task: None,
-            puzzle_task: None,
+            puzzle_sets: Default::default(),
             config_save_task: None,
             database_scan: None,
             position_indexing: None,
@@ -788,50 +791,6 @@ impl AppModel {
                 cx.emit(ModelEvent::Databases);
             },
         ));
-    }
-
-    /// Turns the user's mistakes in reviewed games of My games into puzzles on a
-    /// background thread, then tells the Puzzles tab. With `quiet`, only new puzzles are
-    /// announced.
-    pub fn find_puzzles(&mut self, quiet: bool, cx: &mut Context<Self>) {
-        let names = self.config.my_names();
-        if names.is_empty() {
-            if !quiet {
-                self.toast(ui::i18n::t("puzzles.library.set_player_name"), cx);
-            }
-            return;
-        }
-        let games = self.my_games_path();
-        let store = self.paths.puzzles_file();
-        self.puzzle_task = Some(spawn_job(
-            cx,
-            move || crate::puzzle_sources::mine_my_games(&store, &games, &names),
-            move |model, result, cx| {
-                model.puzzle_task = None;
-                let text = match result {
-                    Ok(0) if quiet => None,
-                    Ok(0) => Some(ui::i18n::t("puzzles.library.no_new_mistakes").to_owned()),
-                    Ok(added) => Some(ui::i18n::tf(
-                        "puzzles.library.found_in_games",
-                        &[&added.to_string()],
-                    )),
-                    Err(err) => {
-                        log::error!("finding puzzles: {err:#}");
-                        Some(ui::i18n::tf("puzzles.library.failed", &[&err.to_string()]))
-                    }
-                };
-                if let Some(text) = text {
-                    model.toast(text, cx);
-                }
-                cx.emit(ModelEvent::Puzzles);
-            },
-        ));
-        cx.notify();
-    }
-
-    /// Whether the user's games are being searched for puzzles.
-    pub fn finding_puzzles(&self) -> bool {
-        self.puzzle_task.is_some()
     }
 
     pub fn engine(&self, id: EngineId) -> Option<&EngineConfig> {

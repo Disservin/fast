@@ -1,7 +1,8 @@
-//! The puzzle library: how many puzzles there are, and downloading, importing, finding
-//! puzzles in the user's games and removing the Lichess puzzles.
+//! The puzzle library: the Lichess puzzles, with downloading, importing and removing them,
+//! and the puzzle sets made from databases, with updating and removing each one.
 
-use ui::widgets::{Listen, progress_bar, section_label};
+use db::{GameSet, Whose};
+use ui::widgets::{Listen, icon_btn, progress_bar, section_label};
 
 use super::*;
 use crate::{database_sources::InstallProgress, format::format_count, puzzle_sources};
@@ -136,10 +137,6 @@ impl PuzzlesScreen {
                     .child(figure(
                         "puzzles.library.imported_on",
                         imported.unwrap_or_else(|| "—".to_owned()),
-                    ))
-                    .child(figure(
-                        "puzzles.library.from_my_games",
-                        format_count(self.counts.my_games),
                     )),
             )
             .children(self.job.as_ref().map(|job| {
@@ -199,17 +196,6 @@ impl PuzzlesScreen {
                             .tooltip(ui::i18n::t("puzzles.library.import_tooltip"))
                             .on_click(this.listen(|screen, _, cx| screen.import_file(cx))),
                     )
-                    .child(
-                        btn("puzzle-mine", "puzzles.library.find_in_my_games")
-                            .compact()
-                            .disabled(self.model.read(cx).finding_puzzles())
-                            .tooltip(ui::i18n::t("puzzles.library.find_tooltip"))
-                            .on_click(this.listen(|screen, _, cx| {
-                                screen
-                                    .model
-                                    .update(cx, |model, cx| model.find_puzzles(false, cx))
-                            })),
-                    )
                     .when(has_lichess, |row| {
                         row.child(
                             btn("puzzle-remove", "puzzles.library.remove")
@@ -222,5 +208,135 @@ impl PuzzlesScreen {
                         )
                     }),
             )
+            .child(self.render_sets(cx))
     }
+
+    /// The puzzle sets made from databases, each with Update and Remove, and Make puzzles.
+    fn render_sets(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let this = cx.entity();
+        let model = self.model.read(cx);
+        let mut list = v_flex();
+        for (index, set) in self.sets.iter().enumerate() {
+            let busy = model.making_puzzle_set(&set.database);
+            list = list.child(set_row(
+                &this,
+                index,
+                set,
+                model.database_name(&set.database),
+                busy,
+            ));
+        }
+        v_flex()
+            .gap(px(8.))
+            .pt(px(6.))
+            .child(section_label("puzzles.library.from_databases"))
+            .child(if self.sets.is_empty() {
+                div()
+                    .text_as(13., T.muted)
+                    .child(ui::i18n::t("puzzles.library.no_sets"))
+            } else {
+                list
+            })
+            .child(
+                h_flex().child(
+                    btn("puzzle-make", "puzzles.library.make_puzzles")
+                        .compact()
+                        .tooltip("puzzles.library.make_tooltip")
+                        .on_click(
+                            this.listen(|screen, window, cx| screen.open_make_dialog(window, cx)),
+                        ),
+                ),
+            )
+    }
+
+    /// Removes a database's puzzle set in the background.
+    fn remove_set(&mut self, database: String, cx: &mut Context<Self>) {
+        let path = self.store_path(cx);
+        cx.spawn(async move |this, cx| {
+            let removed = cx
+                .background_spawn(async move {
+                    db::PuzzleStore::open(&path)?.remove_game_set(&database)
+                })
+                .await;
+            let _ = this.update(cx, |screen, cx| {
+                if let Err(err) = removed {
+                    let text = ui::i18n::tf("puzzles.library.failed", &[&err.to_string()]);
+                    screen.model.update(cx, |model, cx| model.toast(text, cx));
+                }
+                screen.generation += 1;
+                screen.queue.clear();
+                screen.fetching = None;
+                screen.refresh(cx);
+            });
+        })
+        .detach();
+    }
+}
+
+/// One puzzle set: the database, whose moves and when it was made, its puzzle count, and
+/// Update and Remove.
+fn set_row(
+    this: &Entity<PuzzlesScreen>,
+    index: usize,
+    set: &GameSet,
+    name: String,
+    busy: bool,
+) -> gpui::Div {
+    let whose = match set.whose {
+        Whose::Mine => ui::i18n::t("puzzles.library.whose_mine").to_owned(),
+        Whose::Everyone => ui::i18n::t("puzzles.library.whose_everyone").to_owned(),
+        Whose::Player => set.player.clone(),
+    };
+    let updated = chrono::DateTime::from_timestamp(set.updated_at, 0)
+        .filter(|_| set.updated_at > 0)
+        .map(|at| at.format("%Y-%m-%d").to_string());
+    let detail = match updated {
+        Some(updated) => ui::i18n::tf("puzzles.library.set_detail", &[&whose, &updated]),
+        None => whose,
+    };
+    let database = set.database.clone();
+    h_flex()
+        .gap(px(6.))
+        .py(px(6.))
+        .border_b_as(T.divider)
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .child(div().truncate().text_as(13., T.fg).child(name))
+                .child(div().truncate().text_as(12., T.muted).child(detail)),
+        )
+        .child(
+            mono(format_count(set.puzzles))
+                .text_as(13., T.fg_2)
+                .whitespace_nowrap(),
+        )
+        .child(
+            btn(("puzzle-set-update", index), "puzzles.library.update")
+                .mini()
+                .disabled(busy)
+                .tooltip("puzzles.library.update_set_tooltip")
+                .on_click({
+                    let database = database.clone();
+                    this.listen(move |screen, _, cx| {
+                        let request = crate::model::SetRequest {
+                            database: database.clone(),
+                            whose: None,
+                            quiet: false,
+                        };
+                        screen
+                            .model
+                            .update(cx, |model, cx| model.make_puzzle_set(request, cx));
+                    })
+                }),
+        )
+        .child(
+            icon_btn(("puzzle-set-remove", index), "icons/trash.svg")
+                .mini()
+                .disabled(busy)
+                .tooltip("puzzles.library.remove_set_tooltip")
+                .on_click(
+                    this.listen(move |screen, _, cx| screen.remove_set(database.clone(), cx)),
+                ),
+        )
 }

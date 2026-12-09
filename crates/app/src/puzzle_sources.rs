@@ -1,9 +1,9 @@
 //! Fills the puzzle collection: the Lichess puzzle database, downloaded or from a file, and
-//! puzzles made from the user's own reviewed games.
+//! puzzle sets made from the reviewed games of the user's databases.
 
 use anyhow::{Result, bail, ensure};
 use chess_core::{GameTree, Position, shakmaty::san::San};
-use db::{Database, ImportControl, PuzzleStore};
+use db::{Database, GameSet, ImportControl, PuzzleStore, SetChanges, Whose};
 use std::{
     fs::File,
     io::{BufReader, Read, Seek},
@@ -79,62 +79,85 @@ pub fn import_file(
     Ok(count)
 }
 
-/// Turns the user's serious mistakes in reviewed games of `games_path` into puzzles in
-/// `store_path`. Returns how many puzzles were new.
-pub fn mine_my_games(store_path: &Path, games_path: &Path, my_names: &[String]) -> Result<usize> {
-    if my_names.is_empty() || !games_path.exists() {
-        return Ok(0);
-    }
-    let database = Database::open(games_path)?;
-    let file_name = games_path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let is_me = |name: &str| {
-        my_names
-            .iter()
-            .any(|me| me.eq_ignore_ascii_case(name.trim()))
+/// Makes the puzzle set for `set.database`, in `databases_dir`, again from the latest review
+/// of each game, and stores it in `store_path`. Each `?` or `??` move of the chosen players
+/// becomes a puzzle. A set of the user's moves needs `my_names`.
+pub fn make_game_set(
+    store_path: &Path,
+    databases_dir: &Path,
+    set: &GameSet,
+    my_names: &[String],
+) -> Result<SetChanges> {
+    let names: Vec<String> = match set.whose {
+        Whose::Mine => my_names.to_vec(),
+        Whose::Player => vec![set.player.trim().to_owned()],
+        Whose::Everyone => Vec::new(),
     };
+    let path = databases_dir.join(&set.database);
+    ensure!(
+        path.exists(),
+        ui::i18n::t("app.puzzle_sources.database_missing")
+    );
+    let database = Database::open(&path)?;
     let mut puzzles = Vec::new();
     for id in database.reviewed_game_ids()? {
         let Some(game) = database.game(id)? else {
             continue;
         };
-        let (white, black) = (is_me(&game.row.white), is_me(&game.row.black));
-        if white == black {
+        let Some(sides) = sides(&names, set.whose, &game.row.white, &game.row.black) else {
             continue;
-        }
+        };
         for finding in crate::review::review_findings(&game) {
             // Only ? and ?? moves: inaccuracies rarely have one clear answer.
             if finding.nag != 2 && finding.nag != 4 {
                 continue;
             }
-            if let Some(puzzle) = puzzle_from_mistake(&game, finding.ply, white, &file_name) {
+            let Some(puzzle) = puzzle_from_mistake(&game, finding.ply, &set.database) else {
+                continue;
+            };
+            let white = puzzle.user_color().is_some_and(|color| color.is_white());
+            if (white && sides.0) || (!white && sides.1) {
                 puzzles.push(puzzle);
             }
         }
     }
-    Ok(PuzzleStore::open(store_path)?.add_my_games(&puzzles)?)
+    Ok(PuzzleStore::open(store_path)?.replace_game_set(set, &puzzles)?)
 }
 
-/// The puzzle for the user's mistake at `ply`: it starts before the opponent's previous move
-/// and asks for the engine's best move instead of the one played.
-fn puzzle_from_mistake(
-    game: &db::GameDetails,
-    ply: usize,
-    user_white: bool,
-    database: &str,
-) -> Option<Puzzle> {
+/// Whether White's and Black's moves in a game count, or `None` to skip it. The user's
+/// names must match a player exactly, as in the games table; a typed player name may be
+/// part of the stored one, such as "Carlsen" in "Carlsen, Magnus". A game where the names
+/// match both players is skipped, since it is not clear which side is meant.
+fn sides(names: &[String], whose: Whose, white: &str, black: &str) -> Option<(bool, bool)> {
+    let matches = |name: &str| {
+        let name = name.trim().to_lowercase();
+        names.iter().any(|wanted| {
+            let wanted = wanted.to_lowercase();
+            match whose {
+                Whose::Player => !wanted.is_empty() && name.contains(&wanted),
+                _ => name == wanted,
+            }
+        })
+    };
+    match whose {
+        Whose::Everyone => Some((true, true)),
+        Whose::Mine | Whose::Player => match (matches(white), matches(black)) {
+            (true, false) => Some((true, false)),
+            (false, true) => Some((false, true)),
+            _ => None,
+        },
+    }
+}
+
+/// The puzzle for the mistake at `ply`: it starts before the opponent's previous move and
+/// asks for the engine's best move instead of the one played.
+fn puzzle_from_mistake(game: &db::GameDetails, ply: usize, database: &str) -> Option<Puzzle> {
     let setup_ply = ply.checked_sub(1)?;
     let position_at = |ply: usize| game.review_positions.iter().find(|p| p.ply as usize == ply);
     let start = position_at(setup_ply)?;
     let before = position_at(ply)?;
     let tree = GameTree::from_fen(&start.fen).ok()?;
     let pos = tree.node(GameTree::ROOT).pos.clone();
-    // The mover at `ply` must be the user, so the setup move is the opponent's.
-    if pos.turn().is_white() == user_white {
-        return None;
-    }
     let setup = game
         .sans
         .get(setup_ply)?
@@ -228,28 +251,52 @@ mod tests {
         path
     }
 
+    fn set(whose: Whose, player: &str) -> GameSet {
+        GameSet {
+            database: "my_games.sqlite".into(),
+            whose,
+            player: player.into(),
+            ..GameSet::default()
+        }
+    }
+
     #[test]
-    fn a_blunder_in_my_game_becomes_a_puzzle_once() {
+    fn a_blunder_becomes_a_puzzle_once() {
         let dir = tempfile::tempdir().unwrap();
-        let games = reviewed_game(dir.path());
+        reviewed_game(dir.path());
         let store_path = dir.path().join("puzzles.sqlite");
         let names = vec!["Me".to_owned()];
-        assert_eq!(mine_my_games(&store_path, &games, &names).unwrap(), 1);
-        assert_eq!(mine_my_games(&store_path, &games, &names).unwrap(), 0);
+        let make = |set: &GameSet| make_game_set(&store_path, dir.path(), set, &names).unwrap();
+        assert_eq!(make(&set(Whose::Mine, "")).added, 1);
+        assert_eq!(make(&set(Whose::Mine, "")), SetChanges::default());
         let store = PuzzleStore::open(&store_path).unwrap();
         let puzzle = store
-            .next(&db::PuzzleFilter::MyGames, 0, 10)
+            .next(&db::PuzzleFilter::Games { database: None }, 0, 10)
             .unwrap()
             .remove(0);
         assert_eq!(puzzle.moves, ["f1c4", "g7g6"]);
         assert_eq!(puzzle.user_color(), Some(chess_core::Color::Black));
         assert!(trainer::Solver::new(&puzzle).is_some());
-        // Someone else's games give nothing.
-        let other = dir.path().join("other.sqlite");
+        // White made no mistake, so White's moves alone give nothing and remove the puzzle.
+        assert_eq!(make(&set(Whose::Player, "someone")).removed, 1);
+        assert_eq!(make(&set(Whose::Everyone, "")).added, 1);
+        assert_eq!(make(&set(Whose::Player, "nobody")).removed, 1);
+    }
+
+    #[test]
+    fn player_names_pick_the_sides() {
+        let me = ["Carlsen".to_owned()];
         assert_eq!(
-            mine_my_games(&other, &games, &["Nobody".to_owned()]).unwrap(),
-            0
+            sides(&me, Whose::Player, "Carlsen, Magnus", "Nepo"),
+            Some((true, false))
         );
+        assert_eq!(sides(&me, Whose::Mine, "Carlsen, Magnus", "Nepo"), None);
+        assert_eq!(
+            sides(&me, Whose::Mine, "Nepo", " carlsen "),
+            Some((false, true))
+        );
+        assert_eq!(sides(&me, Whose::Player, "Carlsen", "Carlsen"), None);
+        assert_eq!(sides(&[], Whose::Everyone, "a", "b"), Some((true, true)));
     }
 
     #[test]

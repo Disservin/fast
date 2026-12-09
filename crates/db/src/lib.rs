@@ -15,7 +15,9 @@ pub use edit::GameInfo;
 pub use import::{ImportControl, ImportOptions, ImportProgress, ImportSummary, import_games};
 pub use management::DatabaseStats;
 pub use notes::NoteStore;
-pub use puzzles::{PuzzleAttempt, PuzzleCounts, PuzzleFilter, PuzzleStore};
+pub use puzzles::{
+    GameSet, PuzzleAttempt, PuzzleCounts, PuzzleFilter, PuzzleStore, SetChanges, Whose,
+};
 pub use queries::{
     Filter, FilterStats, GameDetails, GameRow, MoveStat, PlayerLine, ResultFilter, ReviewPosition,
     ReviewSummary, SideFilter, Sort, SortKey, TimeClass, date_bound,

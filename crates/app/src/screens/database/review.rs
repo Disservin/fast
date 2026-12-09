@@ -649,11 +649,9 @@ impl DatabaseScreen {
                     Some(failure) => this.jobs.fail(job, failure, engine_name),
                     None => this.jobs.finish(job),
                 }
-                // Mistakes in the user's own games become puzzles.
-                if this.model.read(cx).my_games_path() == path {
-                    this.model
-                        .update(cx, |model, cx| model.find_puzzles(true, cx));
-                }
+                // The database's puzzle set picks up the new reviews.
+                this.model
+                    .update(cx, |model, cx| model.update_puzzle_set_quietly(&path, cx));
                 this.apply_filter(cx);
             });
         })

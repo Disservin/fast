@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Puzzles: Make puzzles turns the `?` and `??` moves in any database's reviewed games into a puzzle set, from your moves, both players' or one player's; Update makes the set again for new games or another engine's review, keeping your progress, and Games and Missed can deal from one database.
 - Puzzles: a new tab with the Lichess puzzle database (downloaded or imported from a file), filters for rating, theme and opening, and a puzzle rating.
 - Puzzles: your `?` and `??` moves in reviewed games of My games become puzzles, and missed ones come back the next day.
 

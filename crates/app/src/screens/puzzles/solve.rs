@@ -28,9 +28,12 @@ impl PuzzlesScreen {
                 themes: self.themes.iter().map(|theme| theme.to_string()).collect(),
                 opening: self.opening.read(cx).value().to_string(),
             },
-            Source::MyGames => PuzzleFilter::MyGames,
+            Source::Games => PuzzleFilter::Games {
+                database: self.games_database.clone(),
+            },
             Source::MissedAgain => PuzzleFilter::Due {
                 today: crate::model::today(),
+                database: self.games_database.clone(),
             },
         }
     }

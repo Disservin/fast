@@ -1,10 +1,10 @@
-//! Puzzles: tactics from the Lichess puzzle database and from the user's own games, with
-//! a puzzle rating.
+//! Puzzles: tactics from the Lichess puzzle database and from reviewed games in the user's
+//! databases, with a puzzle rating.
 
 use std::{collections::VecDeque, path::PathBuf, time::Instant};
 
 use chess_core::Move;
-use db::{ImportControl, PuzzleAttempt, PuzzleCounts};
+use db::{GameSet, ImportControl, PuzzleAttempt, PuzzleCounts};
 use gpui::{
     AppContext as _, Context, Entity, FontWeight, IntoElement, Render, SharedString, Subscription,
     Task, WeakEntity, Window, div, prelude::*, px, rgb,
@@ -24,6 +24,7 @@ use crate::{
 
 mod filters;
 mod library;
+mod make_dialog;
 mod rating;
 mod solve;
 
@@ -31,8 +32,9 @@ mod solve;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     Lichess,
-    MyGames,
-    /// Puzzles from the user's games that were missed and are due again.
+    /// Untried puzzles made from games in the user's databases.
+    Games,
+    /// Puzzles from games that are due again.
     MissedAgain,
 }
 
@@ -62,7 +64,7 @@ pub struct Current {
     pub started: Instant,
 }
 
-/// A running import, download or search of the user's games.
+/// A running Lichess download, import or removal.
 pub struct Job {
     pub text: SharedString,
     pub fraction: Option<f32>,
@@ -96,6 +98,12 @@ pub struct PuzzlesScreen {
     history: Vec<PuzzleAttempt>,
     counts: PuzzleCounts,
     imported_at: Option<i64>,
+    /// The puzzle sets made from databases.
+    sets: Vec<GameSet>,
+    /// The set Games and Missed deal from, by database file name; `None` for all.
+    games_database: Option<String>,
+    /// The Make puzzles dialog, while it is open.
+    make: Option<make_dialog::MakeDialog>,
     /// Whether the collection has been read once, so the empty state is not shown early.
     loaded: bool,
     job: Option<Job>,
@@ -168,6 +176,9 @@ impl PuzzlesScreen {
             history: Vec::new(),
             counts: PuzzleCounts::default(),
             imported_at: None,
+            sets: Vec::new(),
+            games_database: None,
+            make: None,
             loaded: false,
             job: None,
             _timer: None,
@@ -201,43 +212,58 @@ impl PuzzlesScreen {
     pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
         let path = self.store_path(cx);
         let today = crate::model::today();
-        self._stats = Some(crate::event_reader::spawn_job(
-            cx,
-            move || -> anyhow::Result<_> {
-                let store = db::PuzzleStore::open(&path)?;
-                Ok((
-                    store.counts(today)?,
-                    store.rating()?,
-                    store.history(rating::HISTORY)?,
-                    store.lichess_imported_at()?,
-                ))
-            },
-            |this, result, cx| {
-                match result {
-                    Ok((counts, rating, history, imported_at)) => {
-                        this.counts = counts;
-                        this.rating = rating;
-                        this.history = history;
-                        this.imported_at = imported_at;
-                        if !this.range_set {
-                            // Bounds on the stepper's 50-point grid.
-                            let centre = ((rating.rating / 50.).round() * 50.).max(500.) as u32;
-                            this.min_rating = centre.saturating_sub(100);
-                            this.max_rating = centre + 200;
+        self._stats =
+            Some(crate::event_reader::spawn_job(
+                cx,
+                move || -> anyhow::Result<_> {
+                    let store = db::PuzzleStore::open(&path)?;
+                    Ok((
+                        store.counts(today)?,
+                        store.rating()?,
+                        store.history(rating::HISTORY)?,
+                        store.lichess_imported_at()?,
+                        store.game_sets()?,
+                    ))
+                },
+                |this, result, cx| {
+                    match result {
+                        Ok((counts, rating, history, imported_at, sets)) => {
+                            this.counts = counts;
+                            if this.games_database.as_ref().is_some_and(|chosen| {
+                                !sets.iter().any(|set| &set.database == chosen)
+                            }) {
+                                this.games_database = None;
+                                this.generation += 1;
+                                this.queue.clear();
+                                this.fetching = None;
+                            }
+                            this.sets = sets;
+                            this.rating = rating;
+                            this.history = history;
+                            this.imported_at = imported_at;
+                            if !this.range_set {
+                                // Bounds on the stepper's 50-point grid.
+                                let centre = ((rating.rating / 50.).round() * 50.).max(500.) as u32;
+                                this.min_rating = centre.saturating_sub(100);
+                                this.max_rating = centre + 200;
+                            }
                         }
+                        Err(err) => log::error!("reading puzzles: {err}"),
                     }
-                    Err(err) => log::error!("reading puzzles: {err}"),
-                }
-                this.loaded = true;
-                if this.current.is_none() {
-                    this.deal(cx);
-                }
-            },
-        ));
+                    this.loaded = true;
+                    if this.current.is_none() {
+                        this.deal(cx);
+                    }
+                },
+            ));
     }
 
     /// The board column: what to do, the puzzle's facts once it is over, and the board.
-    fn render_center(&mut self, board_size: gpui::Pixels) -> impl IntoElement + use<> {
+    fn render_center(
+        &mut self,
+        board_size: gpui::Pixels,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
         let heading = match (&self.current, self.phase) {
             (None, _) => ui::i18n::t(if self.fetching.is_some() || !self.loaded {
                 "puzzles.finding_puzzle"
@@ -268,9 +294,16 @@ impl PuzzlesScreen {
             .and_then(|current| current.puzzle.rating)
             .filter(|_| done)
             .map(|rating| rating.to_string());
-        let from_game = self.current.as_ref().is_some_and(|current| {
-            matches!(current.puzzle.source, trainer::PuzzleSource::MyGame { .. })
-        });
+        let from_game = self
+            .current
+            .as_ref()
+            .and_then(|current| match &current.puzzle.source {
+                trainer::PuzzleSource::MyGame { database, .. } => Some(ui::i18n::tf(
+                    "puzzles.from_database",
+                    &[&self.model.read(cx).database_name(database)],
+                )),
+                trainer::PuzzleSource::Lichess { .. } => None,
+            });
         let has_puzzle = self.current.is_some();
         v_flex()
             .flex_none()
@@ -288,9 +321,7 @@ impl PuzzlesScreen {
                             .whitespace_nowrap()
                             .child(heading),
                     )
-                    .when(from_game, |row| {
-                        row.child(badge(ui::i18n::t("puzzles.from_my_games")))
-                    })
+                    .children(from_game.map(badge))
                     .children(
                         puzzle_rating
                             .map(|rating| badge(ui::i18n::tf("puzzles.rated", &[&rating]))),
@@ -317,7 +348,7 @@ impl PuzzlesScreen {
     fn collection_empty(&self) -> bool {
         match self.source {
             Source::Lichess => self.counts.lichess == 0,
-            Source::MyGames | Source::MissedAgain => self.counts.my_games == 0,
+            Source::Games | Source::MissedAgain => self.counts.games == 0,
         }
     }
 
@@ -396,12 +427,23 @@ impl Render for PuzzlesScreen {
                     .child(self.render_filters(cx)),
             )
             .child(self.render_library(cx));
-        let center = self.render_center(board_size);
+        let center = self.render_center(board_size, cx);
         let side = v_flex()
             .gap(px(16.))
             .child(self.render_puzzle_panel(cx))
             .child(self.render_rating(cx));
-        super::three_columns(left, "puzzle-center", center, "puzzle-side", side)
+        let dialog = self.render_make_dialog(cx);
+        div()
+            .relative()
+            .size_full()
+            .child(super::three_columns(
+                left,
+                "puzzle-center",
+                center,
+                "puzzle-side",
+                side,
+            ))
+            .children(dialog)
     }
 }
 

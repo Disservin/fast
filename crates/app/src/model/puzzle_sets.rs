@@ -1,0 +1,172 @@
+//! Making puzzle sets from databases on a background thread, one at a time, with the
+//! requests that arrive meanwhile waiting their turn.
+
+use std::collections::VecDeque;
+
+use db::{GameSet, SetChanges, Whose};
+use gpui::{Context, Task};
+
+use super::{AppModel, ModelEvent};
+use crate::event_reader::spawn_job;
+
+/// A request to make the puzzle set of one database.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SetRequest {
+    /// File name of the database in the databases folder.
+    pub database: String,
+    /// Whose mistakes to use, and the player's name for `Whose::Player`. `None` updates
+    /// the saved set, and does nothing when the database has none, except that My games
+    /// gets a set of the user's moves.
+    pub whose: Option<(Whose, String)>,
+    /// Announce only new puzzles, as after a batch review.
+    pub quiet: bool,
+}
+
+/// The set being made and the requests waiting.
+#[derive(Default)]
+pub(super) struct PuzzleSetJobs {
+    running: Option<(String, Task<()>)>,
+    waiting: VecDeque<SetRequest>,
+}
+
+/// How making a set ended.
+enum Outcome {
+    /// There was no saved set to update.
+    NoSet,
+    /// The set is of the user's moves but no player name is set.
+    NoPlayerName,
+    Made(SetChanges),
+}
+
+impl AppModel {
+    /// Makes or updates the puzzle set of a database in the background, then tells the
+    /// Puzzles tab. A request for a database already waiting replaces that one.
+    pub fn make_puzzle_set(&mut self, request: SetRequest, cx: &mut Context<Self>) {
+        let jobs = &mut self.puzzle_sets;
+        if let Some(waiting) = jobs
+            .waiting
+            .iter_mut()
+            .find(|waiting| waiting.database == request.database)
+        {
+            *waiting = request;
+            return;
+        }
+        jobs.waiting.push_back(request);
+        self.next_puzzle_set(cx);
+        cx.notify();
+    }
+
+    /// Whether the puzzle set of `database` is being made or waits to be.
+    pub fn making_puzzle_set(&self, database: &str) -> bool {
+        let jobs = &self.puzzle_sets;
+        jobs.running
+            .as_ref()
+            .is_some_and(|(name, _)| name == database)
+            || jobs
+                .waiting
+                .iter()
+                .any(|request| request.database == database)
+    }
+
+    /// Updates the puzzle set of the database at `path`, if it has one, after its games
+    /// were reviewed.
+    pub fn update_puzzle_set_quietly(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        if let Some(database) = path.file_name() {
+            self.make_puzzle_set(
+                SetRequest {
+                    database: database.to_string_lossy().into_owned(),
+                    whose: None,
+                    quiet: true,
+                },
+                cx,
+            );
+        }
+    }
+
+    /// The name the user gave the database with this file name.
+    pub fn database_name(&self, file_name: &str) -> String {
+        self.databases
+            .iter()
+            .find(|entry| entry.path.file_name().is_some_and(|name| name == file_name))
+            .map(|entry| entry.name.to_string())
+            .unwrap_or_else(|| file_name.to_owned())
+    }
+
+    /// Starts the next waiting request when none is running.
+    fn next_puzzle_set(&mut self, cx: &mut Context<Self>) {
+        if self.puzzle_sets.running.is_some() {
+            return;
+        }
+        let Some(request) = self.puzzle_sets.waiting.pop_front() else {
+            return;
+        };
+        let names = self.config.my_names();
+        let store = self.paths.puzzles_file();
+        let databases = self.paths.databases_dir();
+        let my_games = self
+            .my_games_path()
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned());
+        let database = request.database.clone();
+        let job_request = request.clone();
+        let task = spawn_job(
+            cx,
+            move || -> anyhow::Result<Outcome> {
+                let request = job_request;
+                let saved = db::PuzzleStore::open(&store)?.game_set(&request.database)?;
+                let set = match (request.whose, saved) {
+                    (Some((whose, player)), _) => GameSet {
+                        database: request.database,
+                        whose,
+                        player,
+                        ..GameSet::default()
+                    },
+                    (None, Some(saved)) => saved,
+                    (None, None) if Some(&request.database) == my_games.as_ref() => GameSet {
+                        database: request.database,
+                        ..GameSet::default()
+                    },
+                    (None, None) => return Ok(Outcome::NoSet),
+                };
+                if set.whose == Whose::Mine && names.is_empty() {
+                    return Ok(Outcome::NoPlayerName);
+                }
+                let changes =
+                    crate::puzzle_sources::make_game_set(&store, &databases, &set, &names)?;
+                Ok(Outcome::Made(changes))
+            },
+            move |model, result, cx| {
+                model.puzzle_sets.running = None;
+                let name = model.database_name(&request.database);
+                let text = match result {
+                    Ok(Outcome::NoSet) => None,
+                    Ok(Outcome::NoPlayerName) => (!request.quiet)
+                        .then(|| ui::i18n::t("puzzles.library.set_player_name").to_owned()),
+                    Ok(Outcome::Made(changes)) if changes == SetChanges::default() => (!request
+                        .quiet)
+                        .then(|| ui::i18n::tf("puzzles.library.set_unchanged", &[&name])),
+                    Ok(Outcome::Made(changes)) if request.quiet && changes.added == 0 => None,
+                    Ok(Outcome::Made(changes)) => Some(ui::i18n::tf(
+                        "puzzles.library.set_updated",
+                        &[
+                            &name,
+                            &changes.added.to_string(),
+                            &changes.changed.to_string(),
+                            &changes.removed.to_string(),
+                        ],
+                    )),
+                    Err(err) => {
+                        log::error!("making puzzles from {name}: {err:#}");
+                        Some(ui::i18n::tf("puzzles.library.failed", &[&err.to_string()]))
+                    }
+                };
+                if let Some(text) = text {
+                    model.toast(text, cx);
+                }
+                cx.emit(ModelEvent::Puzzles);
+                model.next_puzzle_set(cx);
+            },
+        );
+        self.puzzle_sets.running = Some((database, task));
+    }
+}

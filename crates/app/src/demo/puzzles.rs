@@ -42,7 +42,11 @@ pub fn write(path: &Path) {
     let result = (|| -> db::Result<()> {
         let mut store = PuzzleStore::open(path)?;
         store.import_lichess(LICHESS.as_bytes(), &ImportControl::default(), |_| {})?;
-        store.add_my_games(&[my_game_puzzle()])?;
+        let set = db::GameSet {
+            database: "my_games.sqlite".to_owned(),
+            ..db::GameSet::default()
+        };
+        store.replace_game_set(&set, &[my_game_puzzle()])?;
         let mut rating = PuzzleRating::default();
         for (id, puzzle_rating, solved, seconds) in [
             ("00008", 1913., false, 74),

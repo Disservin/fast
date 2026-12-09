@@ -91,8 +91,8 @@ Code shared across screens lives outside them:
 - `format.rs`: counts, byte sizes, durations and the current time.
 - `review.rs`: engine review of stored games (accuracy and findings), used by Database,
   Analyse and Puzzles. It has no GPUI code.
-- `puzzle_sources.rs`: downloads or imports the Lichess puzzle file and turns the user's
-  mistakes in reviewed games into puzzles. It has no GPUI code.
+- `puzzle_sources.rs`: downloads or imports the Lichess puzzle file and makes puzzle sets
+  from the mistakes in a database's reviewed games. It has no GPUI code.
 
 ## Copying games between databases
 
@@ -665,7 +665,7 @@ tournament graphs keep their explicit heights.
 ## Puzzles
 
 `puzzles.sqlite` (`db::PuzzleStore`) holds every puzzle, the attempts, repetition cards for
-puzzles from the user's games, and the user's Glicko-2 rating in `meta`. Puzzles follow the
+puzzles from games, the puzzle sets made from databases, and the user's Glicko-2 rating in `meta`. Puzzles follow the
 Lichess format: `moves[0]` is the opponent's setup move and the user plays every other move.
 `trainer::Solver` checks each move and accepts any checkmate, as Lichess does.
 
@@ -677,11 +677,17 @@ Lichess format: `moves[0]` is the opponent's setup move and the user plays every
   and opening filters. That takes under a millisecond at 5 million puzzles; sorting a rating
   band took over a second. Themes are stored with spaces around them and matched with
   `instr`. Importing 5 million puzzles takes about a minute and about 1 GB.
-- **Puzzles from my games** come from `puzzle_sources::mine_my_games`. For each game in My
-  games with a finished review, it takes the user's `?` and `??` moves from
-  `review::review_findings`. Each puzzle starts before the opponent's previous move and asks
-  for the first move of the engine's line. The id `g:<file>:<game>:<ply>` makes a second pass
-  add nothing. A pass runs after every batch review of My games and from Find in my games.
+- **Puzzles from games** come in sets, one per database, saved in the `game_sets` table with
+  whose moves count (the user's names from Settings, both players, or one typed name, matched
+  as part of the stored name). `puzzle_sources::make_game_set` reads the latest review of each
+  game and takes the chosen players' `?` and `??` moves from `review::review_findings`. Each
+  puzzle starts before the opponent's previous move and asks for the first move of the
+  engine's line. `PuzzleStore::replace_game_set` then makes the set hold exactly those
+  puzzles: the id `g:<file>:<game>:<ply>` finds the old ones, a changed position or answer
+  is updated in place and keeps its attempts and card, and puzzles no longer found are
+  removed with their cards. `AppModel::make_puzzle_set` runs one set at a time on a background
+  thread and queues the rest. A batch review updates its database's set when it ends, and
+  My games gets a set of the user's moves even before one is made by hand.
 - **Rating:** only Lichess puzzles are rated, and only on the first try. A wrong move, a hint
   or Show solution counts as a loss. Puzzles from the user's games use the Train scheduler's
   `Card` instead: a miss is due again the next day and appears under Missed.
