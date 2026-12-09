@@ -177,7 +177,6 @@ impl AnalyseScreen {
         }
         let this = cx.entity();
         let white = self.analysed_pos().turn().is_white();
-        let pieces = self.analysed_pos().board().occupied().count();
         let cloud = match &self.online.cloud {
             Lookup::Ready(CloudReply::Moves(moves)) => match moves.first() {
                 Some(best) => {
@@ -195,15 +194,13 @@ impl AnalyseScreen {
             Lookup::Ready(CloudReply::Over(reason)) => h_flex().child(note(reason.clone())),
             other => h_flex().child(status(other)),
         };
+        let tb_skipped = matches!(self.online.tablebase, Lookup::Skipped(_));
         let tablebase = match &self.online.tablebase {
             Lookup::Ready(Some(probe)) => {
                 let (text, colour) = tb_verdict(probe, white);
                 div().text_color(rgb(colour)).child(text)
             }
             Lookup::Ready(None) => note("analyse.online.not_tablebase"),
-            Lookup::Skipped(_) => {
-                note(ui::i18n::t("analyse.online.pieces").replace("{}", &pieces.to_string()))
-            }
             other => status(other),
         };
         let cloud_moves = match &self.online.cloud {
@@ -227,20 +224,23 @@ impl AnalyseScreen {
                         .child(div().text_color(rgb(T.muted)).child("ChessDB"))
                         .child(cloud),
                 )
-                .child(
-                    h_flex()
-                        .id("tablebase-status")
-                        .gap(px(6.))
-                        .tooltip(move |window, cx| {
-                            gpui_component::tooltip::Tooltip::new(tb_tip.clone()).build(window, cx)
-                        })
-                        .child(
-                            div()
-                                .text_color(rgb(T.muted))
-                                .child(ui::i18n::t("analyse.online.tablebase")),
-                        )
-                        .child(tablebase),
-                )
+                .when(!tb_skipped, |row| {
+                    row.child(
+                        h_flex()
+                            .id("tablebase-status")
+                            .gap(px(6.))
+                            .tooltip(move |window, cx| {
+                                gpui_component::tooltip::Tooltip::new(tb_tip.clone())
+                                    .build(window, cx)
+                            })
+                            .child(
+                                div()
+                                    .text_color(rgb(T.muted))
+                                    .child(ui::i18n::t("analyse.online.tablebase")),
+                            )
+                            .child(tablebase),
+                    )
+                })
                 .child(div().flex_1())
                 .when(!cloud_moves.is_empty(), |row| {
                     row.child(

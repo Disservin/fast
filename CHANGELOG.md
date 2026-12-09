@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## 0.2.2
 
+- Analyse: the Online panel no longer shows a tablebase entry for positions with too many pieces.
 - Play: queue several premoves, as on Chess.com; the board shows where they leave the pieces, and an illegal one drops the rest.
 - Analyse: Engine › Engine plays White or Black lets the engine answer for that side on the Analyse board, searching the nodes per move set in Settings › Analysis; its lines, arrows and evaluations stay hidden while it plays, and you can queue several premoves during its turn.
 - Analyse: when backwards analysis finishes, each inaccuracy, mistake and blunder gets its symbol, a comment such as "Mistake. dxc5 was best." and the engine's best line as a variation, as on Lichess.
