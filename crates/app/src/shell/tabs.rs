@@ -196,6 +196,21 @@ impl Workspace {
             .update(cx, |screen, cx| screen.load_tree(tree, window, cx));
     }
 
+    /// Opens `tree` in a new Analyse tab with `node` on the board.
+    pub fn open_analysis_at(
+        &mut self,
+        tree: chess_core::GameTree,
+        node: chess_core::NodeId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.new_tab(Mode::Analyse, window, cx);
+        self.analyse.update(cx, |screen, cx| {
+            screen.load_tree(tree, window, cx);
+            screen.jump(node, window, cx);
+        });
+    }
+
     pub fn open_pgn(&mut self, pgn: &str, ply: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.new_tab(Mode::Analyse, window, cx);
         self.analyse

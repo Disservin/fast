@@ -787,7 +787,7 @@ no_engine = "在设置 › 引擎中添加引擎以查看分析。"
 reset = "重置"
 reset_tooltip = "回到谜题结束时的局面"
 title = "分析"
-try_moves = "为任意一方走棋，查看引擎的评估。"
+try_moves = "为任意一方走棋，或点击变化中的着法在分析中打开。"
 waiting = "—"
 
 [puzzles.filters]
@@ -808,7 +808,8 @@ themes = "主题"
 
 [puzzles.game]
 players = "{} 对 {}"
-title = "对局"
+step_hint = "点击着法或使用 ← 和 → 查看之前的局面。"
+title = "着法"
 
 [puzzles.library]
 cancelled = "已取消导入谜题，原有谜题保留。"
@@ -827,6 +828,7 @@ make_tooltip = "把数据库中已复盘对局里的失误变成谜题"
 making = "正在生成谜题…"
 needs_engine = "请在设置 › 引擎中添加引擎。它会检查每道谜题都有一个明显最佳的着法。"
 no_sets = "还没有来自对局的谜题。"
+no_suitable = "{}：未找到合适的局面。谜题需要已复盘对局中的 ? 或 ?? 着法，且该局面只有一个明显最佳的着法。请在数据库中复盘更多对局。"
 remove = "移除"
 remove_set_tooltip = "移除这些谜题。你的尝试记录会保留在历史中。"
 remove_tooltip = "移除 Lichess 谜题并释放空间。你的尝试记录和等级分会保留。"

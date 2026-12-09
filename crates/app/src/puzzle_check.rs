@@ -1,6 +1,6 @@
 //! Checks that a puzzle has one clearly best move: an engine searches the two best moves
-//! of the puzzle's position, and the first must be far better than the second. It has no
-//! GPUI code.
+//! of the puzzle's position, and the first must be far better than the second. The
+//! solution goes on while each next position also has one. It has no GPUI code.
 
 use std::collections::HashMap;
 
@@ -18,6 +18,7 @@ pub struct OnlyMoveCheck {
     handle: EngineHandle,
     events: smol::channel::Receiver<EngineEvent>,
     search_id: u64,
+    game: u64,
 }
 
 impl Drop for OnlyMoveCheck {
@@ -26,9 +27,15 @@ impl Drop for OnlyMoveCheck {
     }
 }
 
+/// The most moves the solver plays in one puzzle.
+const MAX_SOLUTION_MOVES: usize = 3;
+
 /// Names the engine and search behind a verdict, so another engine checks again.
 pub fn signature(engine: &EngineConfig) -> String {
-    format!("{} {} {CHECK_NODES} nodes", engine.name, engine.version)
+    format!(
+        "{} {} {CHECK_NODES} nodes, up to {MAX_SOLUTION_MOVES} moves",
+        engine.name, engine.version
+    )
 }
 
 /// The side to move's expected score, from 0 to 1.
@@ -59,23 +66,59 @@ impl OnlyMoveCheck {
             handle,
             events,
             search_id: 0,
+            game: 0,
         }
     }
 
-    /// The only good move, in UCI, in the position after `setup` from `fen`, or `None`
-    /// when there is no single clearly best move.
-    pub fn only_move(&mut self, fen: &str, setup: &str) -> anyhow::Result<Option<String>> {
+    /// The solution after `setup` from `fen`, in UCI, or `None` when the position has no
+    /// single clearly best move. While the side to move keeps having one clearly best
+    /// move, the line goes on with the opponent's best reply and that move, so a
+    /// combination is played to its end, up to `MAX_SOLUTION_MOVES` moves of the solver.
+    pub fn only_line(&mut self, fen: &str, setup: &str) -> anyhow::Result<Option<Vec<String>>> {
+        // One game per puzzle, so the engine keeps its hash between the steps.
+        self.game += 1;
+        let first = self.search(fen, &[setup.to_owned()])?;
+        let Some(best) = clear_best(first.get(&1), first.get(&2)) else {
+            return Ok(None);
+        };
+        let mut line = vec![best];
+        while line.len() < MAX_SOLUTION_MOVES * 2 - 1 {
+            let mut moves: Vec<String> = std::iter::once(setup.to_owned())
+                .chain(line.iter().cloned())
+                .collect();
+            // No reply means the last move ended the game.
+            let Some((_, reply)) = self.search(fen, &moves)?.remove(&1) else {
+                break;
+            };
+            moves.push(reply.clone());
+            let next = self.search(fen, &moves)?;
+            let Some(again) = clear_best(next.get(&1), next.get(&2)) else {
+                break;
+            };
+            line.push(reply);
+            line.push(again);
+        }
+        Ok(Some(line))
+    }
+
+    /// Searches the position after `moves` from `fen` and returns each line's score, for
+    /// the side to move, and first move, by line number.
+    fn search(
+        &mut self,
+        fen: &str,
+        moves: &[String],
+    ) -> anyhow::Result<HashMap<u32, (Score, String)>> {
         self.search_id += 1;
         self.handle.search(SearchRequest {
             fen: fen.to_owned(),
-            moves: vec![setup.to_owned()],
+            moves: moves.to_vec(),
             search_moves: Vec::new(),
             limits: Some(Limits {
                 nodes: Some(CHECK_NODES),
                 ..Default::default()
             }),
             search_id: self.search_id,
-            game: self.search_id,
+            game: self.game,
             chess960: false,
         });
         let mut lines: HashMap<u32, (Score, String)> = HashMap::new();
@@ -89,7 +132,7 @@ impl OnlyMoveCheck {
                     }
                 }
                 Ok(EngineEvent::BestMove { search_id, .. }) if search_id == self.search_id => {
-                    return Ok(clear_best(lines.get(&1), lines.get(&2)));
+                    return Ok(lines);
                 }
                 Ok(EngineEvent::Crashed(reason)) => anyhow::bail!(reason),
                 Ok(_) => {}
@@ -135,12 +178,22 @@ mod tests {
         let mut check = OnlyMoveCheck::start(&engine, 1, 16);
         // After 3.Bc4 Black can defend f7 with g6, Qe7 or Qf6: no puzzle.
         let scholar = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3";
-        assert_eq!(check.only_move(scholar, "f1c4").unwrap(), None);
-        // After Qxd8+ only Kxd8 keeps the material.
+        assert_eq!(check.only_line(scholar, "f1c4").unwrap(), None);
+        // After Qxd8+ only Kxd8 keeps the material, and then any move draws.
         let queens = "3qk3/8/8/8/8/8/8/3QK3 w - - 0 1";
         assert_eq!(
-            check.only_move(queens, "d1d8").unwrap(),
-            Some("e8d8".to_owned())
+            check.only_line(queens, "d1d8").unwrap(),
+            Some(vec!["e8d8".to_owned()])
+        );
+        // After ...Kh8 the knight forks king and queen: Nf7+ Kg8 Nxd8, three moves long.
+        let fork = "3q2k1/6pp/8/4N3/8/8/6PP/6K1 b - - 0 1";
+        assert_eq!(
+            check.only_line(fork, "g8h8").unwrap(),
+            Some(vec![
+                "e5f7".to_owned(),
+                "h8g8".to_owned(),
+                "f7d8".to_owned()
+            ])
         );
     }
 }

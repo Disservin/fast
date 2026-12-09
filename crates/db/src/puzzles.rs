@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS only_moves (
     fen TEXT NOT NULL,
     setup TEXT NOT NULL,
     engine TEXT NOT NULL,
+    -- The solution in UCI, separated by spaces; empty when there is none.
     best TEXT NOT NULL,
     PRIMARY KEY (fen, setup, engine)
 ) WITHOUT ROWID;
@@ -306,7 +307,8 @@ impl PuzzleStore {
 
     /// A saved verdict of whether the position after `setup` from `fen` has one clearly
     /// best move, by the engine `engine`: `None` when never checked, `Some(None)` when it has
-    /// no single best move, and `Some(Some(uci))` with the move when it has.
+    /// no single best move, and `Some(Some(solution))` with the solution's UCI moves,
+    /// separated by spaces, when it has.
     pub fn only_move(
         &self,
         fen: &str,

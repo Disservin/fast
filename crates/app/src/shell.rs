@@ -813,7 +813,9 @@ impl Workspace {
     /// Moving through the game, flipping the board and the engine switch, for Analyse, Play and Train.
     fn bind_move_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(|this, _: &PrevMove, window, cx| {
-            if this.mode == Mode::Play {
+            if this.mode == Mode::Puzzles {
+                this.puzzles.update(cx, |screen, cx| screen.step(-1, cx));
+            } else if this.mode == Mode::Play {
                 this.play.update(cx, |screen, cx| screen.step(-1, cx));
             } else {
                 this.analyse
@@ -821,7 +823,9 @@ impl Workspace {
             }
         }))
         .on_action(cx.listener(|this, _: &NextMove, window, cx| {
-            if this.mode == Mode::Play {
+            if this.mode == Mode::Puzzles {
+                this.puzzles.update(cx, |screen, cx| screen.step(1, cx));
+            } else if this.mode == Mode::Play {
                 this.play.update(cx, |screen, cx| screen.step(1, cx));
             } else {
                 this.analyse
@@ -829,7 +833,9 @@ impl Workspace {
             }
         }))
         .on_action(cx.listener(|this, _: &FirstMove, window, cx| {
-            if this.mode == Mode::Play {
+            if this.mode == Mode::Puzzles {
+                this.puzzles.update(cx, |screen, cx| screen.go_first(cx));
+            } else if this.mode == Mode::Play {
                 this.play.update(cx, |screen, cx| screen.go_first(cx));
             } else {
                 this.analyse
@@ -837,7 +843,9 @@ impl Workspace {
             }
         }))
         .on_action(cx.listener(|this, _: &LastMove, window, cx| {
-            if this.mode == Mode::Play {
+            if this.mode == Mode::Puzzles {
+                this.puzzles.update(cx, |screen, cx| screen.go_last(cx));
+            } else if this.mode == Mode::Play {
                 this.play.update(cx, |screen, cx| screen.go_last(cx));
             } else {
                 this.analyse

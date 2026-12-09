@@ -787,7 +787,7 @@ no_engine = "Add an engine in Settings › Engines to see the analysis."
 reset = "Reset"
 reset_tooltip = "Go back to the position at the end of the puzzle"
 title = "Analysis"
-try_moves = "Play moves for either side to see what the engine thinks."
+try_moves = "Play moves for either side, or click a move in the line to open it in Analyse."
 waiting = "—"
 
 [puzzles.filters]
@@ -808,7 +808,8 @@ themes = "Themes"
 
 [puzzles.game]
 players = "{} vs {}"
-title = "Game"
+step_hint = "Click a move or use ← and → to see earlier positions."
+title = "Moves"
 
 [puzzles.library]
 cancelled = "Puzzle import cancelled. The previous puzzles are kept."
@@ -827,6 +828,7 @@ make_tooltip = "Turn the mistakes in a database's reviewed games into puzzles"
 making = "Making puzzles…"
 needs_engine = "Add an engine in Settings › Engines. It checks that each puzzle has one clearly best move."
 no_sets = "No puzzles from games yet."
+no_suitable = "{}: no suitable positions found. A puzzle needs a ? or ?? move in a reviewed game where the position had one clearly best move. Review more games in Database."
 remove = "Remove"
 remove_set_tooltip = "Remove these puzzles. Your attempts stay in the history."
 remove_tooltip = "Remove the Lichess puzzles and free the space. Your attempts and rating stay."

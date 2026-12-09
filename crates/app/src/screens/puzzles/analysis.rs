@@ -47,6 +47,7 @@ impl PuzzlesScreen {
         if !after.is_legal(mv) {
             return;
         }
+        self.record_move(mv);
         after.play_unchecked(mv);
         self.model
             .read(cx)
@@ -58,23 +59,50 @@ impl PuzzlesScreen {
             board.set_arrows(Vec::new(), cx);
             board.set_position(after, last, false, cx);
         });
-        self.explored = true;
         self.start_analysis(cx);
         cx.notify();
     }
 
     /// Puts the position at the end of the puzzle back on the board.
     fn reset_exploration(&mut self, cx: &mut Context<Self>) {
-        let Some((position, last)) = self.final_position.clone() else {
+        self.played.truncate(self.final_moves);
+        self.viewing = None;
+        let Some(position) = self.live_position() else {
             return;
         };
+        let last = self.played.last().and_then(|entry| entry.last);
         self.board.update(cx, |board, cx| {
             board.set_arrows(Vec::new(), cx);
             board.set_position(position, last, false, cx);
+            board.set_interactive(true, cx);
         });
-        self.explored = false;
         self.start_analysis(cx);
         cx.notify();
+    }
+
+    /// Opens the engine's line in a new Analyse tab, played up to its move at `index`.
+    fn open_line(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(line) = self.analysis.read(cx).line.clone() else {
+            return;
+        };
+        let fen = Fen::from_position(self.board.read(cx).position(), EnPassantMode::Legal);
+        let Ok(mut tree) = GameTree::from_fen(&fen.to_string()) else {
+            return;
+        };
+        let mut node = GameTree::ROOT;
+        for uci in line.update.pv.iter().take(index + 1) {
+            let pos = tree.node(node).pos.clone();
+            let Some(mv) = UciMove::from_ascii(uci.as_bytes())
+                .ok()
+                .and_then(|uci| uci.to_move(&pos).ok())
+            else {
+                break;
+            };
+            node = tree.add_move(node, mv);
+        }
+        let _ = self.workspace.update(cx, |workspace, cx| {
+            workspace.open_analysis_at(tree, node, window, cx)
+        });
     }
 
     /// Shows the engine's best move as an arrow once the puzzle is over.
@@ -119,19 +147,18 @@ impl PuzzlesScreen {
             .and_then(|line| line.score)
             .map_or_else(|| "—".to_owned(), engine::Score::display);
         let depth = line.map_or_else(|| "—".to_owned(), |line| line.update.depth.to_string());
-        let best = line
-            .filter(|line| !line.sans.is_empty())
-            .map(|line| chess_core::format_pv(ply, &line.sans))
-            .unwrap_or_else(|| {
-                ui::i18n::t(if analysis.running {
-                    "common.searching"
-                } else if position.is_game_over() {
-                    "puzzles.analysis.game_over"
-                } else {
-                    "puzzles.analysis.waiting"
-                })
-                .to_owned()
-            });
+        let best = match line.filter(|line| !line.sans.is_empty()) {
+            Some(line) => line_moves(&this, ply, &line.sans).into_any_element(),
+            None => mono(ui::i18n::t(if analysis.running {
+                "common.searching"
+            } else if position.is_game_over() {
+                "puzzles.analysis.game_over"
+            } else {
+                "puzzles.analysis.waiting"
+            }))
+            .text_as(13., T.fg_2)
+            .into_any_element(),
+        };
         let header = panel_header("puzzles.analysis.title")
             .child(
                 div()
@@ -139,7 +166,7 @@ impl PuzzlesScreen {
                     .whitespace_nowrap()
                     .child(analysis.name.clone()),
             )
-            .when(self.explored, |header| {
+            .when(self.played.len() > self.final_moves, |header| {
                 header.child(
                     btn("puzzle-explore-reset", "puzzles.analysis.reset")
                         .mini()
@@ -158,7 +185,7 @@ impl PuzzlesScreen {
                         .child(figure("common.eval", score))
                         .child(figure("common.depth", depth)),
                 )
-                .child(mono(best).text_as(13., T.fg_2))
+                .child(best)
                 .child(
                     div()
                         .text_as(12., T.muted)
@@ -169,4 +196,36 @@ impl PuzzlesScreen {
         };
         Some(panel().flex_none().child(header).child(body))
     }
+}
+
+/// The engine's line as moves that highlight under the pointer; a click opens the line in
+/// Analyse up to that move. `ply` is the ply of the position the line starts from.
+fn line_moves(this: &Entity<PuzzlesScreen>, ply: u32, sans: &[String]) -> gpui::Div {
+    let mut moves = h_flex().flex_wrap().gap_y(px(2.));
+    for (index, san) in sans.iter().enumerate() {
+        let at = ply + index as u32;
+        let number = if at.is_multiple_of(2) {
+            Some(format!("{}.", at / 2 + 1))
+        } else if index == 0 {
+            Some(format!("{}...", at / 2 + 1))
+        } else {
+            None
+        };
+        moves = moves.child(
+            h_flex()
+                .id(("puzzle-line-move", index))
+                .px(px(3.))
+                .rounded(px(3.))
+                .cursor_pointer()
+                .hover(|style| style.bg(rgb(T.hover)))
+                .children(number.map(|number| mono(number).text_as(13., T.faint)))
+                .child(mono(san.clone()).text_as(13., T.fg_2))
+                .on_click(
+                    this.listen_event(move |screen, _: &gpui::ClickEvent, window, cx| {
+                        screen.open_line(index, window, cx)
+                    }),
+                ),
+        );
+    }
+    moves
 }

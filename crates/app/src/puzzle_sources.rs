@@ -79,12 +79,17 @@ pub fn import_file(
     Ok(count)
 }
 
+/// Finds the solution in UCI after the setup move from the FEN, or `None` when the
+/// position has no single clearly best move.
+pub type SolutionCheck<'a> = dyn FnMut(&str, &str) -> Result<Option<Vec<String>>> + 'a;
+
 /// How a puzzle set is checked for one clearly best move.
 pub struct OnlyMoveSearch<'a> {
     /// Names the engine and search, so verdicts are reused only from the same ones.
     pub signature: String,
-    /// The only good move in UCI after the setup move from the FEN, or `None`.
-    pub check: &'a mut dyn FnMut(&str, &str) -> Result<Option<String>>,
+    /// The solution in UCI after the setup move from the FEN, or `None` when the position
+    /// has no single clearly best move.
+    pub check: &'a mut SolutionCheck<'a>,
     /// Reports how many positions are checked, of how many.
     pub progress: &'a dyn Fn(usize, usize),
 }
@@ -144,17 +149,19 @@ pub fn make_game_set(
     for (done, (mut puzzle, played)) in candidates.into_iter().enumerate() {
         (search.progress)(done, total);
         let setup = puzzle.moves[0].clone();
-        let verdict = match store.only_move(&puzzle.fen, &setup, &search.signature)? {
-            Some(verdict) => verdict,
+        let solution = match store.only_move(&puzzle.fen, &setup, &search.signature)? {
+            Some(saved) => saved.map(|line| line.split(' ').map(str::to_owned).collect()),
             None => {
-                let verdict = (search.check)(&puzzle.fen, &setup)?;
-                store.set_only_move(&puzzle.fen, &setup, &search.signature, verdict.as_deref())?;
-                verdict
+                let solution = (search.check)(&puzzle.fen, &setup)?;
+                let saved = solution.as_ref().map(|line| line.join(" "));
+                store.set_only_move(&puzzle.fen, &setup, &search.signature, saved.as_deref())?;
+                solution
             }
         };
         // The deeper search may find that the move played was best after all.
-        if let Some(best) = verdict.filter(|best| *best != played) {
-            puzzle.moves[1] = best;
+        if let Some(solution) = solution.filter(|line| line.first() != Some(&played)) {
+            puzzle.moves.truncate(1);
+            puzzle.moves.extend(solution);
             puzzles.push(puzzle);
         }
     }
@@ -351,7 +358,7 @@ mod tests {
                     signature: "test".into(),
                     check: &mut |_, _| {
                         searched.set(searched.get() + 1);
-                        Ok(Some("g7g6".into()))
+                        Ok(Some(vec!["g7g6".into()]))
                     },
                     progress: &|_, _| {},
                 },

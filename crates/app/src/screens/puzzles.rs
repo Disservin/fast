@@ -24,9 +24,9 @@ use crate::{
 
 mod analysis;
 mod filters;
-mod game;
 mod library;
 mod make_dialog;
+mod moves;
 mod rating;
 mod solve;
 
@@ -110,15 +110,17 @@ pub struct PuzzlesScreen {
     analysis: Entity<crate::kibitz::Kibitz>,
     /// Counts the puzzles dealt, so the engine starts each one as a new game.
     analysis_game: u64,
-    /// The position and last move at the end of the puzzle, to return to after exploring.
-    final_position: Option<(
-        chess_core::Chess,
-        Option<(chess_core::Square, chess_core::Square)>,
-    )>,
-    /// Moves have been played on the board since the puzzle ended.
-    explored: bool,
+    /// How many moves were played when the puzzle ended, to return to after exploring.
+    final_moves: usize,
+    /// The position the puzzle starts in, before the setup move.
+    start: Option<chess_core::Chess>,
+    /// The moves played on the board since then, with their positions.
+    played: Vec<moves::Entry>,
+    /// The earlier position shown on the board, counted in moves from the first one of
+    /// the Moves panel; `None` shows the latest.
+    viewing: Option<usize>,
     /// The game the puzzle on the board comes from, for puzzles from games.
-    game: Option<game::PuzzleGame>,
+    game: Option<moves::PuzzleGame>,
     _game_task: Option<Task<()>>,
     /// Whether the collection has been read once, so the empty state is not shown early.
     loaded: bool,
@@ -202,8 +204,10 @@ impl PuzzlesScreen {
             make: None,
             analysis,
             analysis_game: 0,
-            final_position: None,
-            explored: false,
+            final_moves: 0,
+            start: None,
+            played: Vec::new(),
+            viewing: None,
             game: None,
             _game_task: None,
             loaded: false,
@@ -319,6 +323,7 @@ impl PuzzlesScreen {
             }
         };
         let done = self.phase == Phase::Done;
+        let this = cx.entity();
         let puzzle_rating = self
             .current
             .as_ref()
@@ -359,7 +364,22 @@ impl PuzzlesScreen {
                     ),
             )
             .when(has_puzzle, |column| {
-                column.child(div().size(board_size).flex_none().child(self.board.clone()))
+                column
+                    .child(div().size(board_size).flex_none().child(self.board.clone()))
+                    .child(
+                        h_flex().justify_center().mt(px(NEXT_GAP)).child(
+                            btn("puzzle-next", "puzzles.next")
+                                .kind(if done {
+                                    ui::widgets::BtnKind::Primary
+                                } else {
+                                    ui::widgets::BtnKind::Normal
+                                })
+                                .w(240.)
+                                .h(NEXT_HEIGHT)
+                                .text(16.)
+                                .on_click(this.listen(|screen, _, cx| screen.next(cx))),
+                        ),
+                    )
             })
             .when(
                 !has_puzzle && self.loaded && self.fetching.is_none(),
@@ -429,12 +449,16 @@ impl PuzzlesScreen {
     }
 }
 
+/// The Next button under the board, and the space above it.
+const NEXT_HEIGHT: f32 = 48.;
+const NEXT_GAP: f32 = 14.;
+
 /// The puzzle board: as large as the window allows beside the two side columns.
 fn board_size(window: &Window) -> gpui::Pixels {
     let viewport = window.viewport_size();
     ui::board::snap_board_size(
-        // Title and tab bars, the heading above the board and a margin below it.
-        (viewport.height - px(180.))
+        // Title and tab bars, the heading above the board, Next below it and a margin.
+        (viewport.height - px(180. + NEXT_GAP + NEXT_HEIGHT))
             .min(viewport.width - px(760.))
             .max(px(320.)),
         window.scale_factor(),
@@ -464,7 +488,7 @@ impl Render for PuzzlesScreen {
             .gap(px(16.))
             .child(self.render_puzzle_panel(cx))
             .children(self.render_analysis(cx))
-            .children(self.render_game())
+            .children(self.render_moves(cx))
             .child(self.render_rating(cx));
         let dialog = self.render_make_dialog(cx);
         div()

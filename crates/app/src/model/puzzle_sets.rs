@@ -187,7 +187,7 @@ impl AppModel {
                 let mut check = |fen: &str, setup: &str| {
                     checker
                         .get_or_insert_with(|| OnlyMoveCheck::start(&engine, threads, hash_mb))
-                        .only_move(fen, setup)
+                        .only_line(fen, setup)
                 };
                 let changes = make_game_set(
                     &store,

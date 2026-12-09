@@ -787,7 +787,7 @@ no_engine = "Füge unter Einstellungen › Engines eine Engine hinzu, um die Ana
 reset = "Zurücksetzen"
 reset_tooltip = "Zurück zur Stellung am Ende der Aufgabe"
 title = "Analyse"
-try_moves = "Spiele Züge für beide Seiten, um die Einschätzung der Engine zu sehen."
+try_moves = "Spiele Züge für beide Seiten oder klicke auf einen Zug der Variante, um sie in Analyse zu öffnen."
 waiting = "—"
 
 [puzzles.filters]
@@ -808,7 +808,8 @@ themes = "Themen"
 
 [puzzles.game]
 players = "{} gegen {}"
-title = "Partie"
+step_hint = "Klicke auf einen Zug oder nutze ← und →, um frühere Stellungen zu sehen."
+title = "Züge"
 
 [puzzles.library]
 cancelled = "Aufgabenimport abgebrochen. Die bisherigen Aufgaben bleiben."
@@ -827,6 +828,7 @@ make_tooltip = "Die Fehler in den analysierten Partien einer Datenbank zu Aufgab
 making = "Erstelle Aufgaben…"
 needs_engine = "Füge unter Einstellungen › Engines eine Engine hinzu. Sie prüft, dass jede Aufgabe einen klar besten Zug hat."
 no_sets = "Noch keine Aufgaben aus Partien."
+no_suitable = "{}: keine geeigneten Stellungen gefunden. Eine Aufgabe braucht einen ?- oder ??-Zug in einer analysierten Partie, wo die Stellung einen klar besten Zug hatte. Analysiere mehr Partien in Datenbank."
 remove = "Entfernen"
 remove_set_tooltip = "Diese Aufgaben entfernen. Deine Versuche bleiben im Verlauf."
 remove_tooltip = "Die Lichess-Aufgaben entfernen und den Platz freigeben. Deine Versuche und Wertung bleiben."

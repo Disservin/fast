@@ -102,8 +102,9 @@ impl PuzzlesScreen {
         self.current = None;
         self.stop_analysis(cx);
         self.analysis_game += 1;
-        self.final_position = None;
-        self.explored = false;
+        self.final_moves = 0;
+        self.played.clear();
+        self.viewing = None;
         while let Some(puzzle) = self.queue.pop_front() {
             if let Some(solver) = Solver::new(&puzzle) {
                 self.current = Some(Current {
@@ -120,6 +121,10 @@ impl PuzzlesScreen {
         if self.queue.len() < BATCH / 2 {
             self.fetch(cx);
         }
+        self.start = self
+            .current
+            .as_ref()
+            .map(|current| current.solver.position().clone());
         self.load_game(cx);
         self.message = None;
         let Some(current) = &self.current else {
@@ -186,6 +191,8 @@ impl PuzzlesScreen {
 
     /// Shows a move on the board with its sound.
     fn show_move(&mut self, mv: Move, after: chess_core::Chess, cx: &mut Context<Self>) {
+        self.record_move(mv);
+        self.viewing = None;
         if self.visible {
             self.model
                 .read(cx)
@@ -246,6 +253,8 @@ impl PuzzlesScreen {
 
     /// The user's own move, already dropped on the board: only the position and sound.
     fn show_user_move(&mut self, mv: Move, after: chess_core::Chess, cx: &mut Context<Self>) {
+        self.record_move(mv);
+        self.viewing = None;
         self.model
             .read(cx)
             .config
@@ -344,9 +353,7 @@ impl PuzzlesScreen {
             .into(),
         );
         // The board stays open for trying moves for either side, which the engine analyses.
-        let board = self.board.read(cx);
-        self.final_position = Some((board.position().clone(), board.last_move()));
-        self.explored = false;
+        self.final_moves = self.played.len();
         self.board.update(cx, |board, cx| {
             board.set_player(None, cx);
             board.set_interactive(true, cx);
@@ -435,7 +442,7 @@ impl PuzzlesScreen {
     }
 
     /// The Puzzle panel beside the board: the message, Hint and Show solution while
-    /// solving, then Next, Retry, Open in Analyse and the themes.
+    /// solving, then Retry, Open in Analyse and the themes.
     pub(super) fn render_puzzle_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let this = cx.entity();
         let solving = self.current.is_some() && self.phase != Phase::Done;
@@ -469,19 +476,6 @@ impl PuzzlesScreen {
                     .px(px(16.))
                     .py(px(14.))
                     .gap(px(10.))
-                    .child(
-                        btn("puzzle-next", "puzzles.next")
-                            .kind(if done {
-                                ui::widgets::BtnKind::Primary
-                            } else {
-                                ui::widgets::BtnKind::Normal
-                            })
-                            .full()
-                            .h(48.)
-                            .text(16.)
-                            .disabled(self.current.is_none() && self.queue.is_empty())
-                            .on_click(this.listen(|screen, _, cx| screen.next(cx))),
-                    )
                     .children(self.render_message())
                     .when(solving, |column| {
                         column.child(

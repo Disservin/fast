@@ -698,7 +698,10 @@ Lichess format: `moves[0]` is the opponent's setup move and the user plays every
   position (after the setup move) with MultiPV 2 for 1,000,000 nodes, using the batch
   review's engine, threads and hash, or else the first analysis engine. The best move's
   expected score must beat the second's by 0.3, so positions with several wins, several
-  mates or several fine moves are dropped, and the move it finds becomes the answer. Verdicts
+  mates or several fine moves are dropped, and the move it finds becomes the answer. While
+  the next position after the opponent's best reply also has one clearly best move, the
+  solution goes on, up to three of the solver's moves, so a fork is played to the piece it
+  wins. Verdicts
   are kept in the `only_moves` table by position, setup move and engine, so an update
   searches only new positions. The engine starts only when one is needed, and the library
   row shows how many positions are checked.
@@ -708,6 +711,10 @@ Lichess format: `moves[0]` is the opponent's setup move and the user plays every
   is hidden. For a puzzle from a game, the Game panel reads the game in the background and
   lists its moves up to the setup move, but only when replaying them reaches the puzzle's
   position, since the game may have been edited or re-imported.
+- **Moves panel:** the game's moves before the puzzle and every move played on the board are
+  one list of positions. Clicking a move or Prev / Next / First / Last move (← → by
+  default) shows that position read-only; the board takes moves again at the latest one.
+  After the puzzle the engine analyses whichever position is shown.
 - **Rating:** only Lichess puzzles are rated, and only on the first try. A wrong move, a hint
   or Show solution counts as a loss. Puzzles from the user's games use the Train scheduler's
   `Card` instead: a miss is due again the next day and appears under Missed.
