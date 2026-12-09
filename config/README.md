@@ -32,10 +32,14 @@ Configuration and existing engines are not replaced if an installation fails.
    path *inside the extracted archive*, or the desired filename for a bare
    binary. Keep all networks, books and other supporting files in their original
    relative paths; the engine layer uses the executable's directory as its cwd.
-6. Optional `defaults` map UCI option names to string values. Defaults are applied
+6. Optional `files` lists further pinned files, such as networks, each with an
+   HTTPS `url`, its `sha256` and a safe relative `path` inside the installation.
+   They are fetched as is, verified and saved beside the extracted engine on every
+   platform. Maia uses this to add its networks to the Lc0 build.
+7. Optional `defaults` map UCI option names to string values. Defaults are applied
    only to options the engine actually advertises. No shell commands, install
    scripts or arbitrary command-line snippets are run from the catalog.
-7. Run `cargo test -p fast engine_catalog` and `cargo clippy -p fast -- -D warnings`.
+8. Run `cargo test -p fast engine_catalog` and `cargo clippy -p fast -- -D warnings`.
    Rebuild Fast to bundle the updated catalog. No UI or installer code edits are
    required for additional engines using these package formats.
 
@@ -46,8 +50,8 @@ duplicate platform entries, invalid checksums, unsafe paths and non-HTTPS URLs.
 ZIP/tar extraction rejects traversal, links and special files, and limits file
 count and total sizes. Downloads are bounded to 256 MiB; extracted payloads to
 512 MiB. Change these limits in the installer only when a reviewed engine needs it.
-DMG installers and engines requiring an additional runtime or separately fetched
-network are not supported by this schema; do not add misleading download entries.
+DMG installers and engines requiring an additional runtime are not supported by
+this schema; do not add misleading download entries.
 
 Release archive verification is explicit so the normal test suite stays offline:
 
@@ -58,7 +62,8 @@ FAST_ENGINE_ARCHIVES=/path/to/official/archives cargo test -p fast verify_downlo
 The archive test checks matching files present in that directory using the exact
 asset basenames from the URLs.
 
-Release assets and license URLs were checked on 2026-11-07 (Lc0 on 2026-12-09). Stockfish, Lc0 and
-Berserk checksums come from official GitHub release metadata. Source and license
+Release assets and license URLs were checked on 2026-11-07 (Lc0 and Maia on 2026-12-09). Stockfish, Lc0 and
+Berserk checksums come from official GitHub release metadata; the Maia v1.0
+networks have no published digest and were hashed from the official release assets. Source and license
 references are retained in each installed version for redistribution compliance;
 engine binaries are not bundled with Fast itself.

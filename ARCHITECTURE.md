@@ -502,7 +502,7 @@ large restores can pause the window. Restart after restoring engine and shortcut
 by a JSON schema in `config/`. Settings lists compatible builds and can download,
 verify, install and register them. `engine_catalog.rs` uses blocking HTTPS on a
 background task, streams bounded downloads, checks pinned SHA-256, extracts only
-safe ordinary files, and atomically publishes a staged version directory. License
+safe ordinary files, adds any further pinned files such as networks, and atomically publishes a staged version directory. License
 and corresponding-source references remain with every installation. Cancellation
 and failures preserve existing engines; UCI handshake success is required before
 registration. Installed engines need no network connection. Catalog entries carry

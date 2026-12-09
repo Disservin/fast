@@ -37,6 +37,17 @@ pub struct Entry {
     #[serde(default)]
     pub defaults: BTreeMap<String, String>,
     pub downloads: Vec<Download>,
+    /// Further files, such as networks, placed beside the engine on every platform.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<ExtraFile>,
+}
+/// A pinned file fetched as is, such as a network, saved at `path` inside the installation.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct ExtraFile {
+    pub url: String,
+    pub sha256: String,
+    pub path: String,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -78,6 +89,19 @@ impl Catalog {
             for url in [&engine.homepage, &engine.source_url, &engine.license_url] {
                 ensure!(url.starts_with("https://"), "Engine URLs must use HTTPS");
             }
+            let mut paths = HashSet::new();
+            for file in &engine.files {
+                ensure!(
+                    file.url.starts_with("https://"),
+                    "Download URLs must use HTTPS"
+                );
+                ensure!(sha256(&file.sha256), "Invalid SHA-256 for {}", engine.name);
+                ensure!(
+                    paths.insert(safe_relative(&file.path)?),
+                    "Duplicate file for {}",
+                    engine.name
+                );
+            }
             let mut platforms = HashSet::new();
             for asset in &engine.downloads {
                 ensure!(
@@ -89,11 +113,7 @@ impl Catalog {
                     asset.url.starts_with("https://"),
                     "Download URLs must use HTTPS"
                 );
-                ensure!(
-                    asset.sha256.len() == 64 && asset.sha256.bytes().all(|b| b.is_ascii_hexdigit()),
-                    "Invalid SHA-256 for {}",
-                    engine.name
-                );
+                ensure!(sha256(&asset.sha256), "Invalid SHA-256 for {}", engine.name);
                 safe_relative(&asset.executable)?;
                 ensure!(
                     matches!(asset.os.as_str(), "linux" | "macos" | "windows"),
@@ -131,6 +151,9 @@ fn token(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
         && text != "."
         && text != ".."
+}
+fn sha256(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 fn safe_relative(text: &str) -> Result<PathBuf> {
     ensure!(
@@ -320,6 +343,7 @@ pub fn install_into(
             installed
                 .native_download()
                 .is_some_and(|d| d.sha256 == asset.sha256)
+                && installed.files == entry.files
                 && executable.is_file(),
             "Installed files do not match this catalog version"
         );
@@ -368,6 +392,20 @@ pub fn install_into(
         staged_executable.is_file(),
         "The catalog executable was not found in the archive"
     );
+    for (index, file) in entry.files.iter().enumerate() {
+        let name = file.path.rsplit('/').next().unwrap_or(&file.path);
+        progress(format!(
+            "Downloading {name} ({} of {})…",
+            index + 1,
+            entry.files.len()
+        ));
+        let staged = stage.path().join("file");
+        download(&agent, &file.url, &staged, MAX_DOWNLOAD, &cancel, |_| {})?;
+        verify(&staged, &file.sha256)?;
+        let path = payload.join(safe_relative(&file.path)?);
+        fs::create_dir_all(path.parent().context("file directory")?)?;
+        fs::rename(&staged, &path)?;
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -435,6 +473,13 @@ mod tests {
         assert!(Catalog::parse(&serde_json::to_string(&bad).unwrap()).is_err());
         let mut bad = catalog.clone();
         bad.engines[0].downloads[0].sha256 = "unknown".into();
+        assert!(Catalog::parse(&serde_json::to_string(&bad).unwrap()).is_err());
+        let mut bad = catalog.clone();
+        bad.engines[0].files.push(ExtraFile {
+            url: "https://example.com/net".into(),
+            sha256: "0".repeat(64),
+            path: "../net".into(),
+        });
         assert!(Catalog::parse(&serde_json::to_string(&bad).unwrap()).is_err());
         let mut bad = catalog.clone();
         bad.engines.push(catalog.engines[0].clone());
@@ -542,6 +587,12 @@ mod tests {
         let archives =
             PathBuf::from(std::env::var("FAST_ENGINE_ARCHIVES").expect("archive directory"));
         for engine in &catalog.engines {
+            for file in &engine.files {
+                let path = archives.join(file.url.rsplit('/').next().unwrap());
+                if path.exists() {
+                    verify(&path, &file.sha256).unwrap();
+                }
+            }
             for asset in &engine.downloads {
                 let filename = asset.url.rsplit('/').next().unwrap();
                 let path = archives.join(filename);

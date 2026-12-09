@@ -84,6 +84,13 @@
           "items": {
             "$ref": "#/$defs/download"
           }
+        },
+        "files": {
+          "type": "array",
+          "description": "Further pinned files, such as networks, saved beside the engine on every platform.",
+          "items": {
+            "$ref": "#/$defs/file"
+          }
         }
       }
     },
@@ -131,6 +138,30 @@
           "type": "string",
           "minLength": 1,
           "description": "Exact safe relative path within archive, or filename for a bare binary."
+        }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "sha256",
+        "path"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Safe relative path inside the installation."
         }
       }
     }

@@ -34,6 +34,7 @@ pub fn release() -> Entry {
         ),
         protocol: "tool".into(),
         defaults: BTreeMap::new(),
+        files: Vec::new(),
         downloads: vec![
             asset(
                 "linux",
