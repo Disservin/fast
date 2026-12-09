@@ -2,25 +2,18 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
-## Dev
+## 0.3.0
 
-- Puzzles: with no puzzles to deal, the screen no longer stays on Finding a puzzle… and shows what to do next, without an empty Nothing to solve box.
-- Puzzles: with no puzzle to show, the board column says what to do next from what you already have: download the Lichess puzzles, switch source, make or update a puzzle set, or loosen the filters.
-- Settings: new Violet, Ice, Terracotta and Electric violet boards and a lighter Graphite, each with its own last-move, selected-square, move-dot and outline colours; Violet is the board for the Pure black palette, whose accent is now a softer violet.
-- Board: on the Graphite board the selected square and legal-move dots use a brighter green, so they stand out on the dark squares.
-- Puzzles: the puzzle rating shows only with Lichess puzzles, since puzzles from your games are not rated.
-- Puzzles: the side column holds the rating, analysis, moves and, level with the bottom of the board, a fixed box with Hint, Show solution and, once solved, a large Next, so nothing moves when a puzzle ends; themes show beside the heading.
-- Puzzles: a combination that sacrifices material goes on until it wins the material back, such as Rxf7 Rxf7 Qxc8+, and Next sits to the right of the board, halfway down.
-- Puzzles: checking positions while a set is made is several times faster: it runs as many engines at once as a batch review and searches less per position.
-- Puzzles: a puzzle from your games goes on for up to three of your moves while each one is the only good move, so a combination such as a fork is played out to the piece it wins.
-- Puzzles: the Moves panel lists the moves before and during the puzzle; click one or use the arrow keys to see earlier positions.
-- Puzzles: Next sits centred under the board, and clicking a move in the engine's line after a puzzle opens the line in Analyse up to that move.
-- Puzzles: a mistake in your games becomes a puzzle only when the position had one clearly best move, which an engine checks while the set is made, with its progress in the library; positions are checked once and the result kept for later updates, and a notification says so when no suitable positions are found.
-- Puzzles: once a puzzle is over, the first analysis engine analyses the board and you can play moves for either side; puzzles from games show the moves that led to them, and Next is a large button beside the board.
-- Puzzles: a move in your games becomes a puzzle only when it gives away at least a fifth of the expected score, so being mated sooner in a lost position or winning less in a won one no longer counts.
-- Puzzles: Make puzzles turns the `?` and `??` moves in any database's reviewed games into a puzzle set, from your moves, both players' or one player's; Update makes the set again for new games or another engine's review, keeping your progress, and Games and Missed can deal from one database.
-- Puzzles: a new tab with the Lichess puzzle database (downloaded or imported from a file), filters for rating, theme and opening, and a puzzle rating.
-- Puzzles: your `?` and `??` moves in reviewed games of My games become puzzles, and missed ones come back the next day.
+- Puzzles: a new tab with the Lichess puzzle database (downloaded or imported from a file), filters for rating, theme and opening, and a Glicko-2 puzzle rating, as on Lichess.
+- Puzzles: Make puzzles turns `?` and `??` moves in any database's reviewed games into a puzzle set, from your moves, both players' or one player's; Update makes the set again for new games or another engine, keeping your progress.
+- Puzzles: a mistake becomes a puzzle only when it gives away real winning chances and the position had one clearly best move, which engines check side by side while the set is made, with progress in the library; checked positions are remembered for later updates.
+- Puzzles: a puzzle from your games goes on while each move is the only good one, so a fork or a sacrifice is played out until the material is won.
+- Puzzles: missed puzzles from your games come back the next day in Missed, and solved ones after a growing gap.
+- Puzzles: the Moves panel shows the game moves that led to the puzzle; click one or use the arrow keys to look back.
+- Puzzles: once a puzzle is over, an engine analyses the position, you can play on for either side, and clicking a move in the engine's line opens it in Analyse.
+- Puzzles: Hint, Show solution and Next sit in a fixed box level with the bottom of the board, so nothing moves when a puzzle ends.
+- Puzzles: with no puzzle to show, the screen says what to do next: download the Lichess puzzles, switch source, make or update a puzzle set, or loosen the filters.
+- Settings: new Violet, Ice, Terracotta and Electric violet boards and a lighter Graphite, each with its own highlight, move-dot and outline colours; Violet goes with the Pure black palette, whose accent is now a softer violet.
 
 ## 0.2.2
 
