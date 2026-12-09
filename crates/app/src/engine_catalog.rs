@@ -400,16 +400,15 @@ pub fn install_into(
     verify(&archive, &asset.sha256)?;
     progress(format!("Extracting {what} and supporting files…"));
     unpack(asset, &archive, &payload, &cancel)?;
-    let mut staged_executable = payload.join(&asset.executable);
+    let extracted = payload.join(&asset.executable);
     ensure!(
-        staged_executable.is_file(),
+        extracted.is_file(),
         "The catalog executable was not found in the archive"
     );
-    if let Some(path) = &asset.install_as {
-        let renamed = payload.join(safe_relative(path)?);
-        fs::create_dir_all(renamed.parent().context("executable directory")?)?;
-        fs::rename(&staged_executable, &renamed)?;
-        staged_executable = renamed;
+    let staged_executable = payload.join(safe_relative(asset.installed_executable())?);
+    if staged_executable != extracted {
+        fs::create_dir_all(staged_executable.parent().context("executable directory")?)?;
+        fs::rename(&extracted, &staged_executable)?;
     }
     for (index, file) in entry.files.iter().enumerate() {
         let name = file.path.rsplit('/').next().unwrap_or(&file.path);
