@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Board: on the Graphite board the selected square and legal-move dots use a brighter green, so they stand out on the dark squares.
 - Puzzles: the puzzle rating shows only with Lichess puzzles, since puzzles from your games are not rated.
 - Puzzles: the side column holds the rating, analysis, moves and, level with the bottom of the board, a fixed box with Hint, Show solution and, once solved, a large Next, so nothing moves when a puzzle ends; themes show beside the heading.
 - Puzzles: a combination that sacrifices material goes on until it wins the material back, such as Rxf7 Rxf7 Qxc8+, and Next sits to the right of the board, halfway down.

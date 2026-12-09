@@ -98,7 +98,7 @@ impl BoardView {
                 let coordinate_color = if is_light { dark } else { light };
                 let mut sq = div().relative().flex_1().bg(rgb(color));
                 if self.selected == Some(square) && self.interactive && !editing {
-                    sq = sq.child(div().absolute().inset_0().bg(dest_green()));
+                    sq = sq.child(div().absolute().inset_0().bg(dest_green(self.prefs.theme)));
                 }
                 if self
                     .premove
@@ -219,9 +219,9 @@ impl BoardView {
                         .size_full()
                         .rounded_full()
                         .border(cell * 0.09)
-                        .border_color(dest_green())
+                        .border_color(dest_green(self.prefs.theme))
                 } else {
-                    div().size(relative(0.3)).rounded_full().bg(dest_green())
+                    div().size(relative(0.3)).rounded_full().bg(dest_green(self.prefs.theme))
                 });
             hints.push(hint);
         }

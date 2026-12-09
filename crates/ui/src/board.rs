@@ -251,8 +251,16 @@ pub fn blend(base: u32, top: u32, alpha: f32) -> u32 {
     channel(16) | channel(8) | channel(0)
 }
 
-fn dest_green() -> gpui::Rgba {
-    let (r, g, b, a) = DEST_GREEN;
+/// A brighter green for boards whose dark squares are too dark for Lichess' one, so the
+/// selected square and the legal-move dots stand out: rgba(155, 199, 0, 0.6).
+const DEST_BRIGHT: (f32, f32, f32, f32) = (155., 199., 0., 0.6);
+
+/// The selected-square and move-destination colour on `theme`.
+fn dest_green(theme: BoardTheme) -> gpui::Rgba {
+    let (r, g, b, a) = match theme {
+        BoardTheme::Graphite => DEST_BRIGHT,
+        _ => DEST_GREEN,
+    };
     gpui::Rgba {
         r: r / 255.,
         g: g / 255.,
