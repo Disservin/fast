@@ -8,6 +8,37 @@ pub fn accuracy_from_loss(average_loss: f64) -> f64 {
     (103.1668 * (-0.04354 * average_loss).exp() - 3.1669).clamp(0.0, 100.0)
 }
 
+/// The engine's options for a search of stored games: its own, except that Threads, Hash
+/// and MultiPV are given here rather than taken from its analysis settings.
+pub(crate) fn search_options(
+    engine: &engine::EngineConfig,
+    threads: u32,
+    hash_mb: u32,
+    multipv: u32,
+) -> Vec<(String, String)> {
+    const OWN: [&str; 3] = ["Threads", "Hash", "MultiPV"];
+    // Without a saved option list, send them anyway and let the engine ignore them.
+    let knows = |option: &str| {
+        engine.info.options.is_empty() || engine.info.options.iter().any(|o| o.name == option)
+    };
+    let mut options: Vec<(String, String)> = engine
+        .options
+        .iter()
+        .filter(|(name, _)| !OWN.contains(&name.as_str()))
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    for (name, value) in [
+        ("Threads", threads),
+        ("Hash", hash_mb),
+        ("MultiPV", multipv),
+    ] {
+        if knows(name) {
+            options.push((name.to_owned(), value.to_string()));
+        }
+    }
+    options
+}
+
 /// Win percentage from a White-relative centipawn score.
 pub(crate) fn win_percent(cp: i32) -> f64 {
     50.0 + 50.0 * (2.0 / (1.0 + (-0.00368208 * f64::from(cp)).exp()) - 1.0)

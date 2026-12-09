@@ -217,7 +217,9 @@ impl PuzzlesScreen {
         let model = self.model.read(cx);
         let mut list = v_flex();
         for (index, set) in self.sets.iter().enumerate() {
-            let busy = model.making_puzzle_set(&set.database);
+            let busy = model
+                .making_puzzle_set(&set.database)
+                .then(|| model.puzzle_set_progress(&set.database));
             list = list.child(set_row(
                 &this,
                 index,
@@ -274,14 +276,16 @@ impl PuzzlesScreen {
 }
 
 /// One puzzle set: the database, whose moves and when it was made, its puzzle count, and
-/// Update and Remove.
+/// Update and Remove. `busy` is set while it is being made, with how many positions have
+/// been checked of how many once that is known.
 fn set_row(
     this: &Entity<PuzzlesScreen>,
     index: usize,
     set: &GameSet,
     name: String,
-    busy: bool,
+    busy: Option<Option<(usize, usize)>>,
 ) -> gpui::Div {
+    let progress = busy.flatten();
     let whose = match set.whose {
         Whose::Mine => ui::i18n::t("puzzles.library.whose_mine").to_owned(),
         Whose::Everyone => ui::i18n::t("puzzles.library.whose_everyone").to_owned(),
@@ -290,15 +294,20 @@ fn set_row(
     let updated = chrono::DateTime::from_timestamp(set.updated_at, 0)
         .filter(|_| set.updated_at > 0)
         .map(|at| at.format("%Y-%m-%d").to_string());
-    let detail = match updated {
-        Some(updated) => ui::i18n::tf("puzzles.library.set_detail", &[&whose, &updated]),
-        None => whose,
+    let detail = match (busy, updated) {
+        (Some(Some((done, total))), _) => ui::i18n::tf(
+            "puzzles.library.checking",
+            &[&format_count(done as u64), &format_count(total as u64)],
+        ),
+        (Some(None), _) => ui::i18n::t("puzzles.library.making").to_owned(),
+        (None, Some(updated)) => ui::i18n::tf("puzzles.library.set_detail", &[&whose, &updated]),
+        (None, None) => whose,
     };
+    let busy = busy.is_some();
     let database = set.database.clone();
-    h_flex()
+    let row = h_flex()
         .gap(px(6.))
         .py(px(6.))
-        .border_b_as(T.divider)
         .child(
             v_flex()
                 .flex_1()
@@ -338,5 +347,13 @@ fn set_row(
                 .on_click(
                     this.listen(move |screen, _, cx| screen.remove_set(database.clone(), cx)),
                 ),
-        )
+        );
+    // Progress runs along the bottom of the row, in place of its rule.
+    let rule = match progress {
+        Some((done, total)) if total > 0 => {
+            progress_bar(done as f32 / total as f32).into_any_element()
+        }
+        _ => div().h(px(1.)).bg(rgb(T.divider)).into_any_element(),
+    };
+    v_flex().child(row).child(rule)
 }

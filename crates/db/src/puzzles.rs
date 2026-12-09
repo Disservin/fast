@@ -44,6 +44,13 @@ CREATE TABLE IF NOT EXISTS cards (
     due_day INTEGER NOT NULL,
     card TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS only_moves (
+    fen TEXT NOT NULL,
+    setup TEXT NOT NULL,
+    engine TEXT NOT NULL,
+    best TEXT NOT NULL,
+    PRIMARY KEY (fen, setup, engine)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS game_sets (
     database TEXT PRIMARY KEY,
     whose INTEGER NOT NULL,
@@ -295,6 +302,41 @@ impl PuzzleStore {
         )?;
         tx.commit()?;
         Ok(changes)
+    }
+
+    /// A saved verdict of whether the position after `setup` from `fen` has one clearly
+    /// best move, by the engine `engine`: `None` when never checked, `Some(None)` when it has
+    /// no single best move, and `Some(Some(uci))` with the move when it has.
+    pub fn only_move(
+        &self,
+        fen: &str,
+        setup: &str,
+        engine: &str,
+    ) -> Result<Option<Option<String>>> {
+        let best: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT best FROM only_moves WHERE fen = ?1 AND setup = ?2 AND engine = ?3",
+                params![fen, setup, engine],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(best.map(|best| (!best.is_empty()).then_some(best)))
+    }
+
+    /// Saves the verdict of `only_move`, so making a set again does not search it again.
+    pub fn set_only_move(
+        &self,
+        fen: &str,
+        setup: &str,
+        engine: &str,
+        best: Option<&str>,
+    ) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR REPLACE INTO only_moves (fen, setup, engine, best) VALUES (?1, ?2, ?3, ?4)",
+            params![fen, setup, engine, best.unwrap_or("")],
+        )?;
+        Ok(())
     }
 
     /// Removes the set made from `database` and its puzzles. Attempts stay in the history.

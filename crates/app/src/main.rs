@@ -39,6 +39,7 @@ mod persistence;
 mod position_index;
 mod process_guard;
 mod public_databases;
+mod puzzle_check;
 mod puzzle_sources;
 mod recovery;
 mod review;

@@ -87,8 +87,10 @@ pub enum ModelEvent {
     Engines,
     /// Saved position notes changed outside the note being edited.
     Notes,
-    /// New puzzles were found in the user's games.
+    /// Puzzles were added, changed or removed.
     Puzzles,
+    /// A puzzle set being made checked more positions.
+    PuzzleSetProgress,
 }
 
 pub struct AppModel {

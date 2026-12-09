@@ -170,7 +170,7 @@ impl PuzzlesScreen {
                         .update(cx, |board, cx| board.set_prefs(prefs, cx));
                 }
                 ModelEvent::Puzzles | ModelEvent::Restored => this.refresh(cx),
-                ModelEvent::Databases => cx.notify(),
+                ModelEvent::Databases | ModelEvent::PuzzleSetProgress => cx.notify(),
                 _ => {}
             }),
         ];

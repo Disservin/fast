@@ -79,14 +79,27 @@ pub fn import_file(
     Ok(count)
 }
 
+/// How a puzzle set is checked for one clearly best move.
+pub struct OnlyMoveSearch<'a> {
+    /// Names the engine and search, so verdicts are reused only from the same ones.
+    pub signature: String,
+    /// The only good move in UCI after the setup move from the FEN, or `None`.
+    pub check: &'a mut dyn FnMut(&str, &str) -> Result<Option<String>>,
+    /// Reports how many positions are checked, of how many.
+    pub progress: &'a dyn Fn(usize, usize),
+}
+
 /// Makes the puzzle set for `set.database`, in `databases_dir`, again from the latest review
-/// of each game, and stores it in `store_path`. Each `?` or `??` move of the chosen players
-/// becomes a puzzle. A set of the user's moves needs `my_names`.
+/// of each game, and stores it in `store_path`. A move of the chosen players becomes a
+/// puzzle when it is marked `?` or `??`, gives away real winning chances, and the position
+/// had one clearly best move, which becomes the answer. Verdicts are saved, so positions
+/// are searched once. A set of the user's moves needs `my_names`.
 pub fn make_game_set(
     store_path: &Path,
     databases_dir: &Path,
     set: &GameSet,
     my_names: &[String],
+    search: OnlyMoveSearch<'_>,
 ) -> Result<SetChanges> {
     let names: Vec<String> = match set.whose {
         Whose::Mine => my_names.to_vec(),
@@ -99,7 +112,7 @@ pub fn make_game_set(
         ui::i18n::t("app.puzzle_sources.database_missing")
     );
     let database = Database::open(&path)?;
-    let mut puzzles = Vec::new();
+    let mut candidates = Vec::new();
     for id in database.reviewed_game_ids()? {
         let Some(game) = database.game(id)? else {
             continue;
@@ -112,7 +125,8 @@ pub fn make_game_set(
             if finding.nag != 2 && finding.nag != 4 {
                 continue;
             }
-            let Some(puzzle) = puzzle_from_mistake(&game, finding.ply, &set.database) else {
+            let Some((puzzle, played)) = puzzle_from_mistake(&game, finding.ply, &set.database)
+            else {
                 continue;
             };
             let white = puzzle.user_color().is_some_and(|color| color.is_white());
@@ -120,22 +134,37 @@ pub fn make_game_set(
                 continue;
             }
             if (white && sides.0) || (!white && sides.1) {
-                puzzles.push(puzzle);
+                candidates.push((puzzle, played));
             }
         }
     }
-    Ok(PuzzleStore::open(store_path)?.replace_game_set(set, &puzzles)?)
+    let mut store = PuzzleStore::open(store_path)?;
+    let total = candidates.len();
+    let mut puzzles = Vec::new();
+    for (done, (mut puzzle, played)) in candidates.into_iter().enumerate() {
+        (search.progress)(done, total);
+        let setup = puzzle.moves[0].clone();
+        let verdict = match store.only_move(&puzzle.fen, &setup, &search.signature)? {
+            Some(verdict) => verdict,
+            None => {
+                let verdict = (search.check)(&puzzle.fen, &setup)?;
+                store.set_only_move(&puzzle.fen, &setup, &search.signature, verdict.as_deref())?;
+                verdict
+            }
+        };
+        // The deeper search may find that the move played was best after all.
+        if let Some(best) = verdict.filter(|best| *best != played) {
+            puzzle.moves[1] = best;
+            puzzles.push(puzzle);
+        }
+    }
+    (search.progress)(total, total);
+    Ok(store.replace_game_set(set, &puzzles)?)
 }
 
 /// The least share of the expected score a move must give away to become a puzzle, the
 /// same as a mistake on Lichess.
 const PUZZLE_WIN_DROP: f64 = 0.2;
-
-/// White's expected score, from 0 to 1, for an evaluation in centipawns, by Lichess'
-/// formula. Mates are stored as a very large score, so they come out at 0 or 1.
-fn white_win_chance(eval_cp: i32) -> f64 {
-    1.0 / (1.0 + (-0.003_682_08 * f64::from(eval_cp)).exp())
-}
 
 /// Whether the move at `ply` changed the game's outcome enough to be worth a puzzle: not
 /// a lost position becoming a faster loss, nor a won one becoming a smaller win.
@@ -149,8 +178,9 @@ fn costs_the_game(positions: &[db::ReviewPosition], ply: usize, white: bool) -> 
     let (Some(before), Some(after)) = (eval_at(ply), eval_at(ply + 1)) else {
         return false;
     };
+    // Mates are stored as a very large score, so they come out at 0 or 1.
     let chance = |cp: i32| {
-        let white_chance = white_win_chance(cp);
+        let white_chance = crate::review::win_percent(cp) / 100.0;
         if white {
             white_chance
         } else {
@@ -187,7 +217,12 @@ fn sides(names: &[String], whose: Whose, white: &str, black: &str) -> Option<(bo
 
 /// The puzzle for the mistake at `ply`: it starts before the opponent's previous move and
 /// asks for the engine's best move instead of the one played.
-fn puzzle_from_mistake(game: &db::GameDetails, ply: usize, database: &str) -> Option<Puzzle> {
+/// Also returns the move played, in UCI.
+fn puzzle_from_mistake(
+    game: &db::GameDetails,
+    ply: usize,
+    database: &str,
+) -> Option<(Puzzle, String)> {
     let setup_ply = ply.checked_sub(1)?;
     let position_at = |ply: usize| game.review_positions.iter().find(|p| p.ply as usize == ply);
     let start = position_at(setup_ply)?;
@@ -211,10 +246,11 @@ fn puzzle_from_mistake(game: &db::GameDetails, ply: usize, database: &str) -> Op
         .ok()?
         .to_move(&after)
         .ok()?;
-    if trainer::puzzle::uci(played) == best {
+    let played = trainer::puzzle::uci(played);
+    if played == best {
         return None;
     }
-    Some(Puzzle {
+    let puzzle = Puzzle {
         id: format!("g:{database}:{}:{ply}", game.row.id),
         fen: start.fen.clone(),
         moves: vec![trainer::puzzle::uci(setup), best],
@@ -229,7 +265,8 @@ fn puzzle_from_mistake(game: &db::GameDetails, ply: usize, database: &str) -> Op
             game_id: game.row.id,
             ply: ply as u32,
         },
-    })
+    };
+    Some((puzzle, played))
 }
 
 #[cfg(test)]
@@ -302,7 +339,25 @@ mod tests {
         reviewed_game(dir.path());
         let store_path = dir.path().join("puzzles.sqlite");
         let names = vec!["Me".to_owned()];
-        let make = |set: &GameSet| make_game_set(&store_path, dir.path(), set, &names).unwrap();
+        // An engine that finds 3...g6 the only move.
+        let searched = std::cell::Cell::new(0);
+        let make = |set: &GameSet| {
+            make_game_set(
+                &store_path,
+                dir.path(),
+                set,
+                &names,
+                OnlyMoveSearch {
+                    signature: "test".into(),
+                    check: &mut |_, _| {
+                        searched.set(searched.get() + 1);
+                        Ok(Some("g7g6".into()))
+                    },
+                    progress: &|_, _| {},
+                },
+            )
+            .unwrap()
+        };
         assert_eq!(make(&set(Whose::Mine, "")).added, 1);
         assert_eq!(make(&set(Whose::Mine, "")), SetChanges::default());
         let store = PuzzleStore::open(&store_path).unwrap();
@@ -317,6 +372,28 @@ mod tests {
         assert_eq!(make(&set(Whose::Player, "someone")).removed, 1);
         assert_eq!(make(&set(Whose::Everyone, "")).added, 1);
         assert_eq!(make(&set(Whose::Player, "nobody")).removed, 1);
+        // The position was searched once and its verdict reused.
+        assert_eq!(searched.get(), 1);
+    }
+
+    #[test]
+    fn a_position_with_several_good_moves_is_no_puzzle() {
+        let dir = tempfile::tempdir().unwrap();
+        reviewed_game(dir.path());
+        let store_path = dir.path().join("puzzles.sqlite");
+        let changes = make_game_set(
+            &store_path,
+            dir.path(),
+            &set(Whose::Everyone, ""),
+            &[],
+            OnlyMoveSearch {
+                signature: "test".into(),
+                check: &mut |_, _| Ok(None),
+                progress: &|_, _| {},
+            },
+        )
+        .unwrap();
+        assert_eq!(changes, SetChanges::default());
     }
 
     #[test]

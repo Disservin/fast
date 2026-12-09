@@ -7,7 +7,10 @@ use db::{GameSet, SetChanges, Whose};
 use gpui::{Context, Task};
 
 use super::{AppModel, ModelEvent};
-use crate::event_reader::spawn_job;
+use crate::{
+    puzzle_check::OnlyMoveCheck,
+    puzzle_sources::{OnlyMoveSearch, make_game_set},
+};
 
 /// A request to make the puzzle set of one database.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +29,8 @@ pub struct SetRequest {
 #[derive(Default)]
 pub(super) struct PuzzleSetJobs {
     running: Option<(String, Task<()>)>,
+    /// How many positions of the running set have been checked, of how many.
+    progress: Option<(usize, usize)>,
     waiting: VecDeque<SetRequest>,
 }
 
@@ -35,6 +40,8 @@ enum Outcome {
     NoSet,
     /// The set is of the user's moves but no player name is set.
     NoPlayerName,
+    /// No engine is set up to check the positions.
+    NoEngine,
     Made(SetChanges),
 }
 
@@ -66,6 +73,16 @@ impl AppModel {
                 .waiting
                 .iter()
                 .any(|request| request.database == database)
+    }
+
+    /// How many positions of the set of `database` have been checked, of how many, while
+    /// it is being made.
+    pub fn puzzle_set_progress(&self, database: &str) -> Option<(usize, usize)> {
+        let jobs = &self.puzzle_sets;
+        jobs.running
+            .as_ref()
+            .filter(|(name, _)| name == database)
+            .and(jobs.progress)
     }
 
     /// Updates the puzzle set of the database at `path`, if it has one, after its games
@@ -107,11 +124,31 @@ impl AppModel {
             .my_games_path()
             .file_name()
             .map(|name| name.to_string_lossy().into_owned());
+        // The batch review's engine checks the positions, or else the first analysis engine.
+        let engine = (!self.demo)
+            .then(|| {
+                let engines = &self.config.engines;
+                engines
+                    .iter()
+                    .find(|engine| engine.enabled && engine.use_review)
+                    .or_else(|| {
+                        engines
+                            .iter()
+                            .find(|engine| engine.enabled && engine.use_analysis)
+                    })
+                    .cloned()
+            })
+            .flatten();
+        let (threads, hash_mb) = (
+            self.config.review_threads.max(1),
+            self.config.review_hash_mb.max(1),
+        );
         let database = request.database.clone();
         let job_request = request.clone();
-        let task = spawn_job(
+        self.puzzle_sets.progress = None;
+        let task = crate::event_reader::spawn_with_progress(
             cx,
-            move || -> anyhow::Result<Outcome> {
+            move |report| -> anyhow::Result<Outcome> {
                 let request = job_request;
                 let saved = db::PuzzleStore::open(&store)?.game_set(&request.database)?;
                 let set = match (request.whose, saved) {
@@ -131,17 +168,47 @@ impl AppModel {
                 if set.whose == Whose::Mine && names.is_empty() {
                     return Ok(Outcome::NoPlayerName);
                 }
-                let changes =
-                    crate::puzzle_sources::make_game_set(&store, &databases, &set, &names)?;
+                let Some(engine) = engine else {
+                    return Ok(Outcome::NoEngine);
+                };
+                // The engine starts only when a position has not been checked before.
+                let mut checker: Option<OnlyMoveCheck> = None;
+                let mut check = |fen: &str, setup: &str| {
+                    checker
+                        .get_or_insert_with(|| OnlyMoveCheck::start(&engine, threads, hash_mb))
+                        .only_move(fen, setup)
+                };
+                let changes = make_game_set(
+                    &store,
+                    &databases,
+                    &set,
+                    &names,
+                    OnlyMoveSearch {
+                        signature: crate::puzzle_check::signature(&engine),
+                        check: &mut check,
+                        progress: &|done, total| report(format!("{done}\t{total}")),
+                    },
+                )?;
                 Ok(Outcome::Made(changes))
+            },
+            |model, message, cx| {
+                let mut parts = message.split('\t').map(|part| part.parse::<usize>().ok());
+                if let (Some(Some(done)), Some(Some(total))) = (parts.next(), parts.next()) {
+                    model.puzzle_sets.progress = Some((done, total));
+                    cx.emit(ModelEvent::PuzzleSetProgress);
+                }
             },
             move |model, result, cx| {
                 model.puzzle_sets.running = None;
+                model.puzzle_sets.progress = None;
                 let name = model.database_name(&request.database);
                 let text = match result {
                     Ok(Outcome::NoSet) => None,
                     Ok(Outcome::NoPlayerName) => (!request.quiet)
                         .then(|| ui::i18n::t("puzzles.library.set_player_name").to_owned()),
+                    Ok(Outcome::NoEngine) => {
+                        Some(ui::i18n::t("puzzles.library.needs_engine").to_owned())
+                    }
                     Ok(Outcome::Made(changes)) if changes == SetChanges::default() => (!request
                         .quiet)
                         .then(|| ui::i18n::tf("puzzles.library.set_unchanged", &[&name])),

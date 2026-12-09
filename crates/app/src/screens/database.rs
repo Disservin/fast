@@ -193,7 +193,8 @@ impl DatabaseScreen {
                 ModelEvent::Engines
                 | ModelEvent::Restored
                 | ModelEvent::Notes
-                | ModelEvent::Puzzles => {}
+                | ModelEvent::Puzzles
+                | ModelEvent::PuzzleSetProgress => {}
             },
         ));
         self._subscriptions = subscriptions;

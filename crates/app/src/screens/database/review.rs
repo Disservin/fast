@@ -70,35 +70,6 @@ struct ReviewSettings {
     hash_mb: u32,
 }
 
-/// The engine's options for a batch review: its own, except that Threads, Hash and
-/// MultiPV come from the review settings rather than from its analysis settings.
-fn review_options(
-    engine: &engine::EngineConfig,
-    settings: ReviewSettings,
-) -> Vec<(String, String)> {
-    const OWN: [&str; 3] = ["Threads", "Hash", "MultiPV"];
-    // Without a saved option list, send them anyway and let the engine ignore them.
-    let knows = |option: &str| {
-        engine.info.options.is_empty() || engine.info.options.iter().any(|o| o.name == option)
-    };
-    let mut options: Vec<(String, String)> = engine
-        .options
-        .iter()
-        .filter(|(name, _)| !OWN.contains(&name.as_str()))
-        .map(|(name, value)| (name.clone(), value.clone()))
-        .collect();
-    for (name, value) in [
-        ("Threads", settings.threads),
-        ("Hash", settings.hash_mb),
-        ("MultiPV", 1),
-    ] {
-        if knows(name) {
-            options.push((name.to_owned(), value.to_string()));
-        }
-    }
-    options
-}
-
 /// The position one review engine has reached in its current game.
 #[derive(Clone, Copy, Default)]
 struct ReviewProgress {
@@ -307,7 +278,7 @@ fn review_games(
         error: error.into(),
         log: None,
     })?;
-    let options = review_options(engine, settings);
+    let options = crate::review::search_options(engine, settings.threads, settings.hash_mb, 1);
     let handle = EngineHandle::spawn(engine.path.clone(), Vec::new(), options);
     struct QuitGuard(EngineHandle);
     impl Drop for QuitGuard {

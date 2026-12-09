@@ -93,6 +93,8 @@ Code shared across screens lives outside them:
   Analyse and Puzzles. It has no GPUI code.
 - `puzzle_sources.rs`: downloads or imports the Lichess puzzle file and makes puzzle sets
   from the mistakes in a database's reviewed games. It has no GPUI code.
+- `puzzle_check.rs`: checks with an engine that a puzzle position has one clearly best
+  move. It has no GPUI code.
 
 ## Copying games between databases
 
@@ -692,6 +694,14 @@ Lichess format: `moves[0]` is the opponent's setup move and the user plays every
   score by at least 0.2 on Lichess' logistic curve (`1 / (1 + e^(-0.00368208 * cp))`). Mates
   are stored as a very large score, so a lost position that gets mated sooner, or a won one
   that wins by less, gives no puzzle.
+- **One clear answer:** `puzzle_check::OnlyMoveCheck` then searches each candidate's
+  position (after the setup move) with MultiPV 2 for 1,000,000 nodes, using the batch
+  review's engine, threads and hash, or else the first analysis engine. The best move's
+  expected score must beat the second's by 0.3, so positions with several wins, several
+  mates or several fine moves are dropped, and the move it finds becomes the answer. Verdicts
+  are kept in the `only_moves` table by position, setup move and engine, so an update
+  searches only new positions. The engine starts only when one is needed, and the library
+  row shows how many positions are checked.
 - **After a puzzle** the board takes moves for either side and a `kibitz::Kibitz` process
   (the first analysis engine, with the kibitz threads and hash) searches whatever is on it,
   with the best move as a `q_best` arrow. It stops when the next puzzle is dealt or the tab
