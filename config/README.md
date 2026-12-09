@@ -58,7 +58,7 @@ FAST_ENGINE_ARCHIVES=/path/to/official/archives cargo test -p fast verify_downlo
 The archive test checks matching files present in that directory using the exact
 asset basenames from the URLs.
 
-Release assets and license URLs were checked on 2026-11-07. Stockfish and
+Release assets and license URLs were checked on 2026-11-07 (Lc0 on 2026-12-09). Stockfish, Lc0 and
 Berserk checksums come from official GitHub release metadata. Source and license
 references are retained in each installed version for redistribution compliance;
 engine binaries are not bundled with Fast itself.

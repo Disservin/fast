@@ -2,6 +2,10 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
+## Dev
+
+- Settings: Lc0 is in the engine download list, as a Windows CPU build with its network.
+
 ## 0.3.0
 
 - Puzzles: a new tab with the Lichess puzzle database (downloaded or imported from a file), filters for rating, theme and opening, and a Glicko-2 puzzle rating, as on Lichess.
