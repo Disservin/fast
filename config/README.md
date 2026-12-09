@@ -32,6 +32,9 @@ Configuration and existing engines are not replaced if an installation fails.
    path *inside the extracted archive*, or the desired filename for a bare
    binary. Keep all networks, books and other supporting files in their original
    relative paths; the engine layer uses the executable's directory as its cwd.
+   Optional `install_as` saves the executable under another relative path. Lc0
+   picks its search from its file name, so Maia installs it as
+   `maia-policyhead.exe`, which plays the network's move at one node.
 6. Optional `files` lists further pinned files, such as networks, each with an
    HTTPS `url`, its `sha256` and a safe relative `path` inside the installation.
    They are fetched as is, verified and saved beside the extracted engine on every

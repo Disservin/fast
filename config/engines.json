@@ -119,15 +119,14 @@
       "id": "maia",
       "name": "Maia",
       "version": "1.0",
-      "description": "Plays like a human of a set rating, from 1100 to 1900, with Lc0 and the Maia networks. Pick the rating with WeightsFile (maia-1500.pb.gz by default).",
+      "description": "Plays like a human of a set rating, from 1100 to 1900, with Lc0 and the Maia networks, one node per move as its authors intend. Pick the rating with WeightsFile (maia-1500.pb.gz by default).",
       "homepage": "https://www.maiachess.com/",
       "source_url": "https://github.com/CSSLab/maia-chess/tree/v1.0",
       "license": "GPL-3.0",
       "license_url": "https://raw.githubusercontent.com/CSSLab/maia-chess/v1.0/LICENSE",
       "protocol": "uci",
       "defaults": {
-        "WeightsFile": "maia-1500.pb.gz",
-        "MultiPV": "3"
+        "WeightsFile": "maia-1500.pb.gz"
       },
       "downloads": [
         {
@@ -136,7 +135,8 @@
           "url": "https://github.com/LeelaChessZero/lc0/releases/download/v0.32.1/lc0-v0.32.1-windows-cpu-openblas.zip",
           "sha256": "b2caa8443f0e0cb15cf76c335c53985f2973cd6438e77d3e2366cd21d2effa38",
           "format": "zip",
-          "executable": "lc0.exe"
+          "executable": "lc0.exe",
+          "install_as": "maia-policyhead.exe"
         }
       ],
       "files": [

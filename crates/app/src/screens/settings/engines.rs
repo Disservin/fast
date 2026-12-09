@@ -444,7 +444,7 @@ impl SettingsScreen {
                     let installed = entry.native_download().is_some_and(|asset| {
                         let path = entry
                             .install_dir(&self.model.read(cx).paths.data_dir, asset)
-                            .join(&asset.executable);
+                            .join(asset.installed_executable());
                         self.model
                             .read(cx)
                             .config
@@ -455,7 +455,7 @@ impl SettingsScreen {
                     let downloaded = entry.native_download().is_some_and(|asset| {
                         entry
                             .install_dir(&self.model.read(cx).paths.data_dir, asset)
-                            .join(&asset.executable)
+                            .join(asset.installed_executable())
                             .is_file()
                     });
                     let homepage = entry.homepage.clone();

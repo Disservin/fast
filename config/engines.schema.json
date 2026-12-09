@@ -138,6 +138,11 @@
           "type": "string",
           "minLength": 1,
           "description": "Exact safe relative path within archive, or filename for a bare binary."
+        },
+        "install_as": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional safe relative path to save the executable under, for engines that read their mode from their file name."
         }
       }
     },

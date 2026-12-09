@@ -58,6 +58,16 @@ pub struct Download {
     pub sha256: String,
     pub format: Format,
     pub executable: String,
+    /// Saves the executable under this path instead, for engines such as Lc0 that pick
+    /// their search from their own file name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install_as: Option<String>,
+}
+impl Download {
+    /// The executable's path inside the installed version directory.
+    pub fn installed_executable(&self) -> &str {
+        self.install_as.as_deref().unwrap_or(&self.executable)
+    }
 }
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -115,6 +125,9 @@ impl Catalog {
                 );
                 ensure!(sha256(&asset.sha256), "Invalid SHA-256 for {}", engine.name);
                 safe_relative(&asset.executable)?;
+                if let Some(path) = &asset.install_as {
+                    safe_relative(path)?;
+                }
                 ensure!(
                     matches!(asset.os.as_str(), "linux" | "macos" | "windows"),
                     "Unknown OS"
@@ -334,7 +347,7 @@ pub fn install_into(
         .native_download()
         .context("No build is available for this operating system and CPU")?;
     let target = entry.install_dir_in(root, asset);
-    let executable = target.join(safe_relative(&asset.executable)?);
+    let executable = target.join(safe_relative(asset.installed_executable())?);
     if target.exists() {
         let receipt = fs::read(target.join("fast-install.json"))
             .context("Incomplete previous installation; remove its version directory and retry")?;
@@ -387,11 +400,17 @@ pub fn install_into(
     verify(&archive, &asset.sha256)?;
     progress(format!("Extracting {what} and supporting files…"));
     unpack(asset, &archive, &payload, &cancel)?;
-    let staged_executable = payload.join(&asset.executable);
+    let mut staged_executable = payload.join(&asset.executable);
     ensure!(
         staged_executable.is_file(),
         "The catalog executable was not found in the archive"
     );
+    if let Some(path) = &asset.install_as {
+        let renamed = payload.join(safe_relative(path)?);
+        fs::create_dir_all(renamed.parent().context("executable directory")?)?;
+        fs::rename(&staged_executable, &renamed)?;
+        staged_executable = renamed;
+    }
     for (index, file) in entry.files.iter().enumerate() {
         let name = file.path.rsplit('/').next().unwrap_or(&file.path);
         progress(format!(
@@ -480,6 +499,9 @@ mod tests {
             sha256: "0".repeat(64),
             path: "../net".into(),
         });
+        assert!(Catalog::parse(&serde_json::to_string(&bad).unwrap()).is_err());
+        let mut bad = catalog.clone();
+        bad.engines[0].downloads[0].install_as = Some("../engine".into());
         assert!(Catalog::parse(&serde_json::to_string(&bad).unwrap()).is_err());
         let mut bad = catalog.clone();
         bad.engines.push(catalog.engines[0].clone());

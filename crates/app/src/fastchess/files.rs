@@ -19,6 +19,7 @@ pub fn release() -> Entry {
                 "fastchess-{name}/fastchess{}",
                 if windows { ".exe" } else { "" }
             ),
+            install_as: None,
         }
     };
     Entry {
@@ -85,7 +86,7 @@ pub fn installed(data: &Path) -> Option<PathBuf> {
     let entry = release();
     let asset = entry.native_download()?;
     let dir = entry.install_dir_in(&tools_dir(data), asset);
-    let executable = dir.join(&asset.executable);
+    let executable = dir.join(asset.installed_executable());
     (dir.join("fast-install.json").is_file() && executable.is_file()).then_some(executable)
 }
 

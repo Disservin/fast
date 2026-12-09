@@ -4,7 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
-- Settings: Maia is in the engine download list: Lc0 with the Maia networks from 1100 to 1900, playing at 1500 until you change WeightsFile.
+- Settings: Maia is in the engine download list: Lc0 with the Maia networks from 1100 to 1900, playing one node per move like a human at 1500 until you change WeightsFile.
 - Settings: Lc0 is in the engine download list, as a Windows CPU build with its network.
 
 ## 0.3.0
