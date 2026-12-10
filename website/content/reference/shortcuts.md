@@ -47,7 +47,7 @@
 | Key               | Action                                                         |
 | ----------------- | -------------------------------------------------------------- |
 | `Ctrl+K`          | Search (a FEN opens in Analyse, anything else filters players) |
-| `Ctrl+1`…`Ctrl+4` | Analyse, Database, Train, Play                                 |
+| `Ctrl+1`…`Ctrl+5` | Analyse, Database, Train, Play, Puzzles                        |
 | `Ctrl+,`          | Settings                                                       |
 | `Ctrl+Q`          | Quit                                                           |
 

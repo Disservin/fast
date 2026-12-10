@@ -2,15 +2,15 @@
 
 ## Open tabs
 
-Click **+** in the tab bar to choose a view: Analyse, Play, Database, Tournament or Test positions. Each tab is
-independent and keeps its own position and game.
+Click **+** in the tab bar to choose a view: Analyse, Play, Database, Train, Puzzles,
+Tournament or Test positions. Each tab is independent and keeps its own position and game.
 
 New Analyse tabs also open when you:
 
 - open a database game, or
 - analyse an engine game.
 
-Train and Settings each have a single shared tab.
+Train, Puzzles and Settings each have a single shared tab.
 
 ## What runs in the background
 
@@ -25,7 +25,7 @@ Train and Settings each have a single shared tab.
 
 | Key                                            | Action                                                       |
 | ---------------------------------------------- | ------------------------------------------------------------ |
-| `Ctrl+T`                                       | New tab of the current type (Analyse from Train or Settings) |
+| `Ctrl+T`                                       | New tab of the current type (Analyse from Train, Puzzles or Settings) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab`                  | Next / previous tab                                          |
 | `Ctrl+W`                                       | Close tab                                                    |
 | `Ctrl+Shift+T` or **Reopen**                   | Restore the last closed tab (up to ten are kept)             |

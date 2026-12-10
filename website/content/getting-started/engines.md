@@ -8,6 +8,20 @@ Open **Settings › Engines**, then:
   installed engines run offline.
 - **Add from file** adds a local UCI executable.
 
+The catalog offers:
+
+| Engine        | Platforms               | Notes                                                       |
+| ------------- | ----------------------- | ----------------------------------------------------------- |
+| **Stockfish** | Windows, macOS, Linux   | Strong analysis and play. Picks the build for your CPU.     |
+| **Lc0**       | Windows                 | Leela Chess Zero, a neural-network engine, with its network |
+| **Maia**      | Windows                 | Plays like a human of a set rating, from 1100 to 1900       |
+| **Berserk**   | Windows                 | A strong NNUE engine, with its network                      |
+
+Maia is Lc0 with the Maia networks. It plays one node per move, as its authors intend, so it
+shows only its chosen move, not a long line. Choose its rating with the **WeightsFile**
+option: `maia-1500.pb.gz` is the default, and `maia-1100.pb.gz` to `maia-1900.pb.gz` are
+installed with it.
+
 ## Run several engines
 
 Several engines can run side by side. To run one binary with two setups (for example Lc0 with
