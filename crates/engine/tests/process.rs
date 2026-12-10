@@ -489,3 +489,27 @@ fn wait_for_probe_exit(engine: &EngineHandle) {
         || "probe did not stop".to_owned(),
     );
 }
+
+#[test]
+fn a_search_without_moves_reports_the_best_move_as_its_line() {
+    let engine = fake();
+    engine.search(request(
+        1,
+        Some(Limits {
+            nodes: Some(1),
+            ..Default::default()
+        }),
+    ));
+    let events = engine.events();
+    let line = loop {
+        match next(&events) {
+            EngineEvent::Analysis { update, .. } if !update.pv.is_empty() => break update,
+            EngineEvent::BestMove { .. } => panic!("bestmove came before a line with moves"),
+            _ => {}
+        }
+    };
+    assert_eq!(line.pv, vec!["e2e4".to_owned()]);
+    assert_eq!(line.score, Some(Score::Cp(5)));
+    assert!(matches!(next(&events), EngineEvent::BestMove { .. }));
+    engine.quit();
+}

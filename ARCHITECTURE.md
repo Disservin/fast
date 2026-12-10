@@ -182,7 +182,9 @@ is skipped without blocking the UI.
   cannot be read is dropped instead of the line. A line without a PV that still carries
   nodes, speed, time, hash use or tablebase hits is search progress: it arrives with an
   empty `pv`, and Analyse merges its numbers into the last line of that `multipv`. Only a
-  line with neither is ignored.
+  line with neither is ignored. If a search ends without any line that has a PV (Maia
+  at one node reports only a score), the supervisor sends its last first-line report
+  again with the `bestmove` move as the PV, just before `BestMove`.
 
 ## Engine tournaments
 

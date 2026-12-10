@@ -24,6 +24,11 @@ while IFS= read -r line; do
       echo "fake engine warning" >&2
       searching=1
       ;;
+    "go nodes 1")
+      # Like Maia: one node, a score but no moves until `bestmove`.
+      echo "info depth 1 seldepth 1 nodes 1 score cp 5 wdl 500 40 460"
+      echo "bestmove e2e4"
+      ;;
     "go "*)
       echo "info depth 1 score cp ${marker:-0} pv d2d4"
       echo "bestmove d2d4 ponder d7d5"

@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Analyse: Maia's move shows in the Engines panel and as an arrow on the board, though it reports only a score while searching.
 - Settings: Maia is in the engine download list: Lc0 with the Maia networks from 1100 to 1900, playing one node per move like a human at 1500 until you change WeightsFile.
 - Settings: Lc0 is in the engine download list, as a Windows CPU build with its network.
 

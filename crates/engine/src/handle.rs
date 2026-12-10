@@ -386,6 +386,11 @@ struct Session {
     chess960: Option<bool>,
     /// Whether the engine advertised support during its handshake.
     supports_chess960: bool,
+    /// The search in flight has reported a line with moves.
+    pv_seen: bool,
+    /// The last first-line report without moves, such as Maia's single-node
+    /// search gives, to pair with the move `bestmove` names.
+    last_progress: Option<AnalysisUpdate>,
 }
 
 impl Session {
@@ -426,6 +431,8 @@ impl Session {
         process.send(&request.go_command())?;
         self.running = Some(request.search_id);
         self.current = Some(request);
+        self.pv_seen = false;
+        self.last_progress = None;
         Ok(())
     }
 
@@ -612,18 +619,34 @@ fn supervise(
                     // Output after `stop` belongs to a cancelled search: drop it so a
                     // stale line can never overwrite the new position's analysis.
                     if let Some(search_id) = session.running.filter(|_| !session.stop_sent) {
+                        if !update.pv.is_empty() {
+                            session.pv_seen = true;
+                        } else if update.multipv == 1 {
+                            session.last_progress = Some(update.clone());
+                        }
                         emit(EngineEvent::Analysis { search_id, update });
                     }
                     Ok(())
                 }
-                UciLine::BestMove { best, .. } => match session.best_move(&mut process) {
-                    Ok(Some(search_id)) => {
-                        emit(EngineEvent::BestMove { search_id, best });
-                        Ok(())
+                UciLine::BestMove { best, .. } => {
+                    let unnamed = (!session.pv_seen)
+                        .then(|| session.last_progress.take())
+                        .flatten();
+                    match session.best_move(&mut process) {
+                        Ok(Some(search_id)) => {
+                            // An engine that never sent a line with moves still names its
+                            // choice in `bestmove`: report it as the line, so it shows.
+                            if let (Some(mut update), Some(best)) = (unnamed, best.clone()) {
+                                update.pv = vec![best];
+                                emit(EngineEvent::Analysis { search_id, update });
+                            }
+                            emit(EngineEvent::BestMove { search_id, best });
+                            Ok(())
+                        }
+                        Ok(None) => Ok(()),
+                        Err(err) => Err(err),
                     }
-                    Ok(None) => Ok(()),
-                    Err(err) => Err(err),
-                },
+                }
                 UciLine::ReadyOk => session.ready_ok(&mut process),
                 UciLine::Other => Ok(()),
             },
