@@ -1,4 +1,7 @@
 import "./style.css";
+import { setUpThemePicker } from "./theme.js";
+
+setUpThemePicker();
 
 const input = document.querySelector("#docs-search");
 const items = [...document.querySelectorAll("[data-search-item]")].map(

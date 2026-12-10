@@ -7,7 +7,16 @@
       name="description"
       content="Fast documentation: installation, engines, analysis, databases, repertoire training and keyboard shortcuts."
     />
-    <meta name="theme-color" content="#121614" />
+    <meta name="theme-color" content="#0b1311" />
+    <script>
+      // Pick the saved palette before the first paint so the page never flashes another one.
+      try {
+        const saved = localStorage.getItem("fast-theme");
+        const light = matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.dataset.theme =
+          saved || (light ? "paper" : "forest");
+      } catch {}
+    </script>
     <title>Documentation — Fast</title>
   </head>
   <body class="docs-shell">
@@ -23,6 +32,10 @@
           >GitHub <span class="ext" aria-hidden="true"></span
         ></a>
       </nav>
+      <label class="theme-picker" hidden
+        ><span class="sr-only">Theme</span
+        ><select id="theme-select"></select
+      ></label>
       <div class="docs-search">
         <label class="sr-only" for="docs-search">Search documentation</label
         ><input

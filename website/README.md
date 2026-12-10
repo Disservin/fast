@@ -9,9 +9,18 @@ npm run dev
 ```
 
 `npm run build` produces `website/dist`. `npm run preview` serves the production build.
-The site imports the existing images from `docs/screenshots`; replace those files to refresh
-screenshots. Use the Forest interface palette (`ui_theme = "forest"`) and green Moss
-board (`[board]` with `theme = "moss"`) in an isolated demo profile, at 1600×1000.
+The site imports the images in `docs/screenshots`: Forest, the default palette, at the top
+level and every other palette in its own folder (`docs/screenshots/plum/analyse.png`).
+Readers pick a palette in the top bar; the site's colours and the gallery's screenshots follow
+it, and the choice is saved in the browser. Palette colours are copied from
+`crates/ui/src/theme.rs` into `src/style.css`; keep them in step when a palette changes.
+
+To refresh the screenshots, run `cargo build -p fast` and then
+`scripts/website_screenshots.sh [palette...]` from the repository root on Linux with X11
+(`xwininfo` and ImageMagick's `import`). It runs the demo at 1600×1000 in a throwaway
+profile per palette, with the board theme the app pairs with that palette. The demo has
+no scripted tournament, so `tournament.png` is captured by hand from a real fastchess run
+(Stockfish-1T against Stockfish-2T, six games at once) in each palette.
 Gallery content and behavior live in `src/main.js`, the home page in
 `index.html`, the docs layout in `docs.html`, and shared styles in `src/style.css`.
 

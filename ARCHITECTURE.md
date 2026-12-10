@@ -602,8 +602,13 @@ keeps the FEN-opening and database player-filter behavior.
 ## Documentation website
 
 `website/` is a standalone static Vite site with no dependency on the Rust build or app
-runtime. It imports the six demo screenshots from `docs/screenshots/`. Vite builds two
-HTML entry points: the screenshot gallery (`index.html`) and documentation (`docs.html`).
+runtime. It imports the six demo screenshots from `docs/screenshots/` (Forest) and
+`docs/screenshots/<palette>/` (the other palettes), which `scripts/website_screenshots.sh`
+captures. Vite builds two HTML entry points: the screenshot gallery (`index.html`) and
+documentation (`docs.html`). Both pages offer the app's seven palettes: `src/style.css`
+holds them as CSS variables under `data-theme`, an inline script in each page head applies
+the saved choice before the first paint, and `src/theme.js` fills the top-bar menu and
+swaps the gallery's screenshots to match.
 
 Guides are Markdown files under `website/content/`, organized by category.
 `content/navigation.json` defines category names and page order. The Vite plugin in

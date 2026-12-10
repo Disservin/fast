@@ -527,6 +527,24 @@ impl TournamentScreen {
             _prefs: prefs,
         };
         screen.measure_folder(cx);
+        // TEMP screenshot hook, not to be committed.
+        if let Ok(text) = std::env::var("FAST_SHOT_TOURNAMENT")
+            && let (Ok(pasted), Ok(dir)) = (
+                fastchess::parse_paste(&text),
+                fastchess::new_run_dir(&screen.data_dir(cx)),
+            )
+            && let Ok((args, config)) = pasted.launch(&dir, &dir)
+        {
+            screen.launch(
+                Launch {
+                    cwd: dir.clone(),
+                    dir,
+                    config,
+                    args,
+                },
+                cx,
+            );
+        }
         screen
     }
 

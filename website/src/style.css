@@ -1,20 +1,130 @@
 @import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap");
 
+/* The seven interface palettes of the app (crates/ui/src/theme.rs), chosen in the top bar. */
+:root,
+:root[data-theme="forest"] {
+  color-scheme: dark;
+  --bg: #0b1311;
+  --surface: #111c19;
+  --surface-2: #0e1815;
+  --hover: #1c2b26;
+  --selected: #1f3329;
+  --line: #22332c;
+  --line-strong: #34493f;
+  --fg: #dde6de;
+  --fg-2: #bccabe;
+  --muted: #93a598;
+  --accent: #8fbf74;
+  --accent-hover: #a5d18a;
+  --accent-fg: #0f1a0b;
+}
+:root[data-theme="obsidian"] {
+  color-scheme: dark;
+  --bg: #08090b;
+  --surface: #101114;
+  --surface-2: #0c0d10;
+  --hover: #202226;
+  --selected: #222c3a;
+  --line: #26282d;
+  --line-strong: #3a3d44;
+  --fg: #f1f2f4;
+  --fg-2: #ced1d7;
+  --muted: #a2a7b1;
+  --accent: #91b7ff;
+  --accent-hover: #b0ccff;
+  --accent-fg: #0a1426;
+}
+:root[data-theme="oled"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #0a0a0a;
+  --hover: #1a1a1a;
+  --selected: #1e1a2e;
+  --line: #242424;
+  --line-strong: #3a3a3a;
+  --fg: #ededed;
+  --fg-2: #c8c8c8;
+  --muted: #9c9c9c;
+  --accent: #a78bfa;
+  --accent-hover: #c4b0fc;
+  --accent-fg: #150c2b;
+}
+:root[data-theme="slate"] {
+  color-scheme: dark;
+  --bg: #14171d;
+  --surface: #1c2028;
+  --surface-2: #181c23;
+  --hover: #252b35;
+  --selected: #1f3047;
+  --line: #2a303a;
+  --line-strong: #353d49;
+  --fg: #edf0f4;
+  --fg-2: #c9d0d9;
+  --muted: #9da7b4;
+  --accent: #5aa2ff;
+  --accent-hover: #7ab5ff;
+  --accent-fg: #0b1626;
+}
+:root[data-theme="plum"] {
+  color-scheme: dark;
+  --bg: #211627;
+  --surface: #302037;
+  --surface-2: #281b2e;
+  --hover: #47304f;
+  --selected: #55345d;
+  --line: #503757;
+  --line-strong: #6b4b73;
+  --fg: #f7ecf6;
+  --fg-2: #e3cde3;
+  --muted: #c3a4c5;
+  --accent: #e4a1cd;
+  --accent-hover: #f3bcdf;
+  --accent-fg: #30172b;
+}
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-2: #eaf0f5;
+  --hover: #e1e8f1;
+  --selected: #dce8fc;
+  --line: #d3dbe6;
+  --line-strong: #a6b4c7;
+  --fg: #172339;
+  --fg-2: #34455f;
+  --muted: #53657e;
+  --accent: #245dc1;
+  --accent-hover: #184a9f;
+  --accent-fg: #ffffff;
+}
+:root[data-theme="sand"] {
+  color-scheme: light;
+  --bg: #f3ebdd;
+  --surface: #fffaef;
+  --surface-2: #ede2cf;
+  --hover: #e7d8bf;
+  --selected: #ead5bd;
+  --line: #d6c5a9;
+  --line-strong: #b09a7c;
+  --fg: #382b22;
+  --fg-2: #594537;
+  --muted: #74604d;
+  --accent: #994a2c;
+  --accent-hover: #7d3821;
+  --accent-fg: #ffffff;
+}
 :root {
   font-family: "Geist", sans-serif;
-  color: #e8ede9;
-  background: #121614;
+  color: var(--fg);
+  background: var(--bg);
   font-synthesis: none;
-  --muted: #a3afa7;
-  --line: #323b35;
-  --accent: #b6e798;
   --mono: "Geist Mono", monospace;
 }
 * {
   box-sizing: border-box;
 }
 html {
-  color-scheme: dark;
   scrollbar-color: var(--line) transparent;
 }
 .docs-sidebar {
@@ -35,7 +145,7 @@ html {
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #4a564e;
+  background-color: var(--line-strong);
 }
 .docs-sidebar::-webkit-scrollbar {
   width: 8px;
@@ -152,7 +262,7 @@ p {
   justify-content: space-between;
   gap: 44px;
   background: var(--accent);
-  color: #192216;
+  color: var(--accent-fg);
   text-decoration: none;
   font-size: 14px;
   font-weight: 600;
@@ -161,7 +271,7 @@ p {
   flex-shrink: 0;
 }
 .button:hover {
-  background: #cbf3b3;
+  background: var(--accent-hover);
 }
 .section-line {
   display: flex;
@@ -205,7 +315,7 @@ h2 {
   display: block;
   margin-top: 20px;
   border: 1px solid var(--line);
-  background: #1b201d;
+  background: var(--surface);
   border-radius: 5px;
   overflow: hidden;
 }
@@ -260,11 +370,11 @@ h3 {
   font-size: 13px;
 }
 strong {
-  color: #d5ded7;
+  color: var(--fg-2);
   font-weight: 500;
 }
 pre {
-  background: #1c231e;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 4px;
   padding: 12px;
@@ -273,7 +383,7 @@ pre {
 }
 code {
   font: 11px var(--mono);
-  color: #d2e6c8;
+  color: var(--fg-2);
 }
 .small {
   font-size: 12px !important;
@@ -334,10 +444,10 @@ dd {
 kbd {
   font: 11px var(--mono);
   padding: 3px 6px;
-  background: #202822;
-  border: 1px solid #46534a;
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
   border-radius: 4px;
-  color: #dce5de;
+  color: var(--fg-2);
 }
 .source-links {
   display: flex;
@@ -376,7 +486,7 @@ footer > a:last-child {
   top: -80px;
   left: 16px;
   background: var(--accent);
-  color: #121614;
+  color: var(--accent-fg);
   padding: 12px;
   z-index: 1;
 }
@@ -512,7 +622,7 @@ nav a[aria-current="page"] {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: #121614;
+  background: var(--bg);
   gap: 36px;
 }
 .docs-topbar nav {
@@ -530,7 +640,7 @@ nav a[aria-current="page"] {
   font: inherit;
   font-size: 13px;
   color: inherit;
-  background: #1c231e;
+  background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
@@ -584,10 +694,10 @@ nav a[aria-current="page"] {
   line-height: 1.5;
 }
 .sidebar-group a:hover {
-  background: #1c231e;
+  background: var(--hover);
 }
 .sidebar-group a[aria-current="page"] {
-  background: #232e25;
+  background: var(--selected);
 }
 .sidebar-source {
   font-size: 12px;
@@ -725,7 +835,7 @@ nav a[aria-current="page"] {
   font-size: 14px;
 }
 .docs-table th {
-  background: #1c231e;
+  background: var(--surface-2);
   font-weight: 500;
 }
 .docs-table th,
@@ -780,4 +890,57 @@ nav a[aria-current="page"] {
   -webkit-mask: var(--ext-arrow) center / contain no-repeat;
   mask: var(--ext-arrow) center / contain no-repeat;
   --ext-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10M7 17 17 7'/%3E%3C/svg%3E");
+}
+/* Palette menu in the top bar, styled like the app's select fields. */
+.topbar:not(.docs-topbar) {
+  gap: 32px;
+}
+.topbar nav {
+  margin-left: auto;
+}
+.theme-picker {
+  position: relative;
+  flex-shrink: 0;
+}
+.theme-picker::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.theme-picker select {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 32px 8px 12px;
+  cursor: pointer;
+}
+.theme-picker select:hover {
+  border-color: var(--line-strong);
+}
+.theme-picker select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.theme-picker option {
+  color: var(--fg);
+  background: var(--surface);
+}
+@media (max-width: 560px) {
+  .topbar:not(.docs-topbar) {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: 16px;
+    gap: 16px;
+  }
 }
