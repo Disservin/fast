@@ -93,6 +93,7 @@ pub(super) fn match_move_values(comment: &str) -> (String, String) {
     (eval, time)
 }
 
+/// Names each configured engine with its version for the opponent picker.
 pub(super) fn opponent_names(engines: &[EngineConfig]) -> Vec<SharedString> {
     if engines.is_empty() {
         return vec![ui::i18n::t("No engine configured").into()];
@@ -100,16 +101,12 @@ pub(super) fn opponent_names(engines: &[EngineConfig]) -> Vec<SharedString> {
     engines
         .iter()
         .map(|engine| {
-            let limited = engine.info.options.iter().any(|option| {
-                option.name == "UCI_Elo" && matches!(option.kind, OptionKind::Spin { .. })
-            }) || engine.name.eq_ignore_ascii_case("stockfish");
             let version = if engine.version.is_empty() {
                 String::new()
             } else {
                 format!(" {}", engine.version)
             };
-            let suffix = if limited { ", limited strength" } else { "" };
-            format!("{}{version}{suffix}", engine.name).into()
+            format!("{}{version}", engine.name).into()
         })
         .collect()
 }
