@@ -2,13 +2,12 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
-## Dev
+## 0.3.1
 
-- Play: a game started from a FEN or Chess960 position names it instead of showing "Starting position" or an opening.
-- Play: the engine list no longer says "limited strength" when the engine plays at full strength.
-- Analyse: Maia's move shows in the Engines panel and as an arrow on the board, though it reports only a score while searching.
-- Settings: Maia is in the engine download list: Lc0 with the Maia networks from 1100 to 1900, playing one node per move like a human at 1500 until you change WeightsFile.
-- Settings: Lc0 is in the engine download list, as a Windows CPU build with its network.
+- Settings: Lc0 and Maia are in the engine download list; Lc0 is a Windows CPU build with its network, and Maia plays like a human from 1100 to 1900, at 1500 until you change WeightsFile.
+- Analyse: Maia's move shows in the Engines panel and as an arrow on the board, with only a score while it searches.
+- Play: a game started from a FEN or Chess960 position is named that way instead of "Starting position" or an opening.
+- Play: the engine list no longer says "limited strength" for engines playing at full strength.
 
 ## 0.3.0
 
