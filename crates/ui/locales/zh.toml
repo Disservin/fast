@@ -730,6 +730,7 @@ remove_merged = "之后移除另一个数据库"
 stopped = "复制 {} 盘对局到 {} 后已停止。"
 
 [play]
+custom_position = "自定义局面"
 analyse_game = "分析本局"
 current_analyse_position = "分析中的当前局面"
 opening_book_pgn_epd = "开局库（.pgn 或 .epd）"

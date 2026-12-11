@@ -620,7 +620,14 @@ impl PlayScreen {
         if let Some(game) = game {
             let ids = game.tree.path_to(game.current);
             let first_ply = ids.first().map_or(1, |&id| game.tree.node(id).ply);
-            if let Some(opening) = classify(ids.iter().map(|&id| game.tree.node(id).san.as_str())) {
+            // Opening names only apply to games from the initial position.
+            if game.tree.variant == chess_core::Variant::Chess960 {
+                opening_text = ui::i18n::t("common.chess960").into();
+            } else if game.tree.header("SetUp") == Some("1") {
+                opening_text = ui::i18n::t("play.custom_position").into();
+            } else if let Some(opening) =
+                classify(ids.iter().map(|&id| game.tree.node(id).san.as_str()))
+            {
                 opening_text = format!("{} {}", opening.eco, opening.name);
             }
             let black_first = first_ply % 2 == 0;

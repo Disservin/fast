@@ -730,6 +730,7 @@ remove_merged = "Remove the other database afterwards"
 stopped = "Stopped after copying {} games to {}."
 
 [play]
+custom_position = "Custom position"
 analyse_game = "Analyse this game"
 current_analyse_position = "Current Analyse position"
 opening_book_pgn_epd = "Opening book (.pgn or .epd)"

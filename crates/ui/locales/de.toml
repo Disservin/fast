@@ -730,6 +730,7 @@ remove_merged = "Die andere Datenbank danach entfernen"
 stopped = "Nach {} Partien abgebrochen, kopiert nach {}."
 
 [play]
+custom_position = "Eigene Stellung"
 analyse_game = "Diese Partie analysieren"
 current_analyse_position = "Aktuelle Analysestellung"
 opening_book_pgn_epd = "Eröffnungsbuch (.pgn oder .epd)"
