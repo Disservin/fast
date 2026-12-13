@@ -514,6 +514,14 @@ and failures preserve existing engines; UCI handshake success is required before
 registration. Installed engines need no network connection. Catalog entries carry
 options as data and never run shell install commands.
 
+The Stockfish prerelease row is the one entry that is not pinned. `stockfish_dev.rs` asks
+the GitHub API for Stockfish's newest `stockfish-dev-*` prerelease on the install task,
+copies the bundled Stockfish entry under the id `stockfish-dev`, and points each platform's
+build at that release's asset with the SHA-256 digest GitHub reports. Builds without a
+digest or with an unexpected URL are dropped, the result goes through `Catalog::parse`'s
+checks, and `engine_catalog::install` then handles it like any other entry. Each prerelease
+installs into its own version directory.
+
 ## Document tabs
 
 `Workspace` owns a typed list of tab entities and tracks the active tab and last

@@ -355,9 +355,6 @@ impl SettingsScreen {
     }
 
     pub(super) fn download_engine(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.install_cancel.is_some() || self.probing_engine {
-            return;
-        }
         let entry = match crate::engine_catalog::Catalog::bundled().and_then(|catalog| {
             catalog
                 .engines
@@ -372,14 +369,56 @@ impl SettingsScreen {
                 return;
             }
         };
+        let (name, defaults) = (entry.name.clone(), entry.defaults.clone());
+        self.start_install(name, defaults, move |_| Ok(entry), cx);
+    }
+
+    /// Looks up the newest Stockfish development build on GitHub and installs it
+    /// beside the release.
+    pub(super) fn download_stockfish_dev(&mut self, cx: &mut Context<Self>) {
+        let release = match crate::stockfish_dev::release_entry() {
+            Ok(entry) => entry,
+            Err(err) => {
+                self.model
+                    .toast(format!("Cannot load engine catalog: {err:#}"), cx);
+                return;
+            }
+        };
+        self.start_install(
+            release.name,
+            release.defaults,
+            |report| {
+                report(ui::i18n::t("settings.engines.looking_up_prerelease").to_owned());
+                crate::stockfish_dev::latest()
+            },
+            cx,
+        );
+    }
+
+    /// Installs the entry `resolve` returns off the UI thread, showing progress, then
+    /// checks the engine and adds it with `defaults`.
+    fn start_install(
+        &mut self,
+        name: String,
+        defaults: std::collections::BTreeMap<String, String>,
+        resolve: impl FnOnce(&(dyn Fn(String) + Sync)) -> anyhow::Result<crate::engine_catalog::Entry>
+        + Send
+        + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        if self.install_cancel.is_some() || self.probing_engine {
+            return;
+        }
         let data = self.model.read(cx).paths.data_dir.clone();
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         self.install_cancel = Some(cancel.clone());
-        self.install_status = Some(format!("Preparing {}…", entry.name).into());
-        let defaults = entry.defaults.clone();
+        self.install_status = Some(format!("Preparing {name}…").into());
         self.install_task = Some(crate::event_reader::spawn_with_progress(
             cx,
-            move |report| crate::engine_catalog::install(&entry, &data, cancel, report),
+            move |report| {
+                let entry = resolve(report)?;
+                crate::engine_catalog::install(&entry, &data, cancel, report)
+            },
             |screen, message, cx| {
                 screen.install_status = Some(message.into());
                 cx.notify();
@@ -427,6 +466,43 @@ impl SettingsScreen {
         cx.notify();
     }
 
+    /// The row offering Stockfish's newest development build, which is looked up when
+    /// the download starts and so has no fixed version to show.
+    fn render_stockfish_dev(&self, busy: bool, cx: &mut Context<Self>) -> Div {
+        let this = cx.entity();
+        let releases = "https://github.com/official-stockfish/Stockfish/releases";
+        let details = v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap(px(4.))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(ui::i18n::t("settings.engines.stockfish_prerelease"))
+                    .child(badge("GPL-3.0-or-later")),
+            )
+            .child(
+                div()
+                    .text_as(12., T.muted)
+                    .child(ui::i18n::t("settings.engines.stockfish_prerelease_about")),
+            );
+        h_flex()
+            .gap(px(16.))
+            .items_start()
+            .child(details)
+            .child(
+                btn("engine-dev-source", ui::i18n::t("common.source"))
+                    .h(30.)
+                    .on_click(move |_, cx| cx.open_url(releases)),
+            )
+            .child(
+                btn("engine-dev-install", "settings.engines.download_latest")
+                    .h(30.)
+                    .disabled(busy)
+                    .on_click(this.listen(|screen, _, cx| screen.download_stockfish_dev(cx))),
+            )
+    }
+
     pub(super) fn render_catalog(&self, cx: &mut Context<Self>) -> Div {
         let mut body = v_flex()
             .gap(px(12.))
@@ -458,6 +534,7 @@ impl SettingsScreen {
                             .join(asset.installed_executable())
                             .is_file()
                     });
+                    let id = entry.id.clone();
                     let homepage = entry.homepage.clone();
                     let source = entry.source_url.clone();
                     let install_label = if installed {
@@ -508,6 +585,9 @@ impl SettingsScreen {
                                     })),
                             ),
                     );
+                    if id == "stockfish" && supported {
+                        body = body.child(self.render_stockfish_dev(busy, cx));
+                    }
                 }
             }
         }

@@ -47,6 +47,7 @@ mod screens;
 mod shell;
 mod snapshot;
 mod sound;
+mod stockfish_dev;
 mod storage;
 mod test_suite;
 mod tournament_live;
