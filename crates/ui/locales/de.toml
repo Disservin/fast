@@ -1002,10 +1002,14 @@ visit_en_croissant = "En Croissant besuchen"
 [settings.analysis]
 analyse_kibitz_engine = "Mit einer Kiebitz-Engine analysieren"
 backwards_analysis = "Rückwärtsanalyse"
+cached_analysis = "Gespeicherte Analyse"
 first_analysis_engine = "Erste Analyse-Engine"
 kibitz_engine = "Kiebitz-Engine"
 line_previews = "Variantenvorschau"
 nodes_per_position = "Knoten pro Stellung"
+remember_engine_lines = "Engine-Varianten merken"
+remember_lines = "Engine-Varianten"
+remember_lines_help = "Zeigt früher gefundene Varianten, wenn du zu einer Stellung zurückkehrst, und speichert sie für spätere Sitzungen. Aus: Jede Stellung wird neu berechnet und nichts wird gespeichert."
 review_engine = "Analyse-Engine"
 
 [settings.benchmark]

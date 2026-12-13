@@ -2,6 +2,10 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
+## Dev
+
+- Settings: Analysis has a switch to turn off cached analysis, so every position is searched from scratch and no engine lines are saved.
+
 ## 0.3.1
 
 - Settings: Lc0 and Maia are in the engine download list; Lc0 is a Windows CPU build with its network, and Maia plays like a human from 1100 to 1900, at 1500 until you change WeightsFile.

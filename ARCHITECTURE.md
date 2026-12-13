@@ -270,6 +270,10 @@ figures, and Replace cached analysis drops the saved record and the cache entry 
 at once without restarting the search. Changing an engine's options or configuration forgets
 its entries; the cache starts over past 50,000 positions.
 
+With `Config::remember_analysis` off (Settings › Analysis), `LiveAnalysis::search` restores
+nothing, from the cache or `analysis.sqlite`, and finished lines are not saved to disk. They
+still go into the `LineCache`, because the game review reads its best moves from there.
+
 Each Analyse tab also keeps a `MoveCache` (`explorer.rs`) of its opening-tree answers, keyed by
 database, position hash and player, holding the 512 most recent. Only answers missing from it
 are queried, in one background task. Any `ModelEvent::Databases` (import, edit, delete, rename)

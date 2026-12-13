@@ -112,7 +112,9 @@ impl LiveAnalysis {
             let mut live = LiveEngine {
                 config: config.clone(),
                 handle: None,
-                lines: if !self.search_moves.is_empty() {
+                lines: if !self.search_moves.is_empty()
+                    || !self.model.read(cx).config.remember_analysis
+                {
                     BTreeMap::new()
                 } else {
                     self.cache
@@ -306,6 +308,8 @@ impl LiveAnalysis {
             }
         }
         if analysed && self.search_moves.is_empty() {
+            // Kept even with remembering off: the game review reads its best moves
+            // from here, though the lines are never shown again.
             self.cache.store(id, hash, &live.lines);
             let position = crate::analysis_store::position_key(&self.fen, &self.moves);
             let limit = crate::analysis_store::current_limit(
@@ -320,7 +324,9 @@ impl LiveAnalysis {
                 lines: live.lines.clone(),
                 saved_at: crate::analysis_store::timestamp(),
             };
-            if let Some(store) = self.model.read(cx).analyses.as_ref()
+            let model = self.model.read(cx);
+            if model.config.remember_analysis
+                && let Some(store) = model.analyses.as_ref()
                 && let Err(err) = store.put(&key, id, &record)
             {
                 log::warn!("could not save engine analysis: {err:#}");

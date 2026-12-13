@@ -521,6 +521,9 @@ pub struct Config {
     /// The engine that analyses a game backwards for the game review, when several
     /// analyse; `None` takes the first analysis engine.
     pub backward_engine: Option<engine::EngineId>,
+    /// Show lines found earlier when a position comes back, and save them to disk for
+    /// later sessions. Off: every position is searched from scratch and nothing is saved.
+    pub remember_analysis: bool,
     pub view: AnalysisView,
     /// A fastchess executable to use instead of the pinned download.
     pub fastchess_path: Option<PathBuf>,
@@ -798,6 +801,7 @@ impl Default for Config {
             finite_limit: AnalysisLimit::default(),
             backward_nodes: DEFAULT_BACKWARD_NODES,
             backward_engine: None,
+            remember_analysis: true,
             view: AnalysisView::default(),
             fastchess_path: None,
             window: None,

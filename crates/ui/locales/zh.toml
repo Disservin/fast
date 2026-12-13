@@ -1002,10 +1002,14 @@ visit_en_croissant = "访问 En Croissant"
 [settings.analysis]
 analyse_kibitz_engine = "用旁观引擎分析"
 backwards_analysis = "倒序分析"
+cached_analysis = "缓存的分析"
 first_analysis_engine = "首选分析引擎"
 kibitz_engine = "旁观引擎"
 line_previews = "变着预览"
 nodes_per_position = "每个局面的节点数"
+remember_engine_lines = "记住引擎变着"
+remember_lines = "引擎变着"
+remember_lines_help = "回到某个局面时显示之前找到的变着，并保存供以后使用。关闭：每个局面都从头搜索，不保存任何内容。"
 review_engine = "复盘引擎"
 
 [settings.benchmark]

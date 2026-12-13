@@ -1002,10 +1002,14 @@ visit_en_croissant = "Visit En Croissant"
 [settings.analysis]
 analyse_kibitz_engine = "Analyse with a kibitz engine"
 backwards_analysis = "Backwards analysis"
+cached_analysis = "Cached analysis"
 first_analysis_engine = "First analysis engine"
 kibitz_engine = "Kibitz engine"
 line_previews = "Line previews"
 nodes_per_position = "Nodes per position"
+remember_engine_lines = "Remember engine lines"
+remember_lines = "Engine lines"
+remember_lines_help = "Show the lines found earlier when you return to a position, and save them for later sessions. Off: every position is searched from scratch and nothing is saved."
 review_engine = "Review engine"
 
 [settings.benchmark]

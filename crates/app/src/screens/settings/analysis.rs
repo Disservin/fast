@@ -1,4 +1,4 @@
-//! Settings › Analysis: backward analysis and the kibitz engine.
+//! Settings › Analysis: backward analysis, the kibitz engine and remembered lines.
 
 use super::*;
 
@@ -198,6 +198,28 @@ impl SettingsScreen {
         .gap_y(px(6.))
     }
 
+    /// Whether engine lines are remembered when a position comes back and saved
+    /// for later sessions.
+    fn render_remember(&self, cx: &mut Context<Self>) -> Div {
+        let remember = self.model.read(cx).config.remember_analysis;
+        let toggle = check(
+            "remember-analysis",
+            remember,
+            "settings.analysis.remember_engine_lines",
+        )
+        .on_change(cx.entity().listen_with(|screen: &mut Self, value, _, cx| {
+            screen
+                .model
+                .edit_config(cx, |config| config.remember_analysis = value);
+            cx.notify();
+        }));
+        section(ui::i18n::t("settings.analysis.cached_analysis")).child(option_row(
+            ui::i18n::t("settings.analysis.remember_lines"),
+            Some(ui::i18n::t("settings.analysis.remember_lines_help")),
+            toggle,
+        ))
+    }
+
     pub(super) fn render_analysis(&mut self, cx: &mut Context<Self>) -> Div {
         let current = self.model.read(cx).config.backward_nodes;
         let mut presets = h_flex().gap(px(6.)).flex_wrap();
@@ -235,6 +257,7 @@ impl SettingsScreen {
             .gap(px(16.))
             .child(page_title(ui::i18n::t("settings.analysis_title")))
             .child(self.render_kibitz(cx))
+            .child(self.render_remember(cx))
             .child(
                 section(ui::i18n::t("app.note_tags.note_tags"))
                     .child(div().mb(px(6.)).text_as(13., T.muted).child(ui::i18n::t(

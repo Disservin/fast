@@ -89,11 +89,13 @@ impl LiveAnalysis {
             };
             (Score::Cp(cp), 0)
         });
+        let remember = self.model.read(cx).config.remember_analysis;
         for engine in &mut self.engines {
             engine.fresh.clear();
             // A drawn repetition may have lines from its earlier visits; they no longer
-            // apply once the game is over.
-            engine.lines = if self.end.is_some() {
+            // apply once the game is over. With remembering turned off, every visit
+            // starts from an empty table.
+            engine.lines = if self.end.is_some() || !remember {
                 BTreeMap::new()
             } else {
                 self.cache
