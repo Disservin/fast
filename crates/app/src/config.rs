@@ -239,6 +239,7 @@ pub fn default_shortcuts() -> BTreeMap<String, String> {
         ("toggle_engine", "space".to_owned()),
         ("pause_engine", "p".to_owned()),
         ("analyse_backward", "b".to_owned()),
+        ("reverse_mate_search", String::new()),
         ("more_lines", "]".to_owned()),
         ("fewer_lines", "[".to_owned()),
         ("engine_output", primary("shift-l")),

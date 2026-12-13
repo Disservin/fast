@@ -8,13 +8,33 @@ pub(super) const BACKWARD_DWELL: std::time::Duration = std::time::Duration::from
 impl AnalyseScreen {
     /// Starts analysing the shown line from its end back to the first move, or stops.
     pub fn toggle_backward(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.backward.is_some() {
+        if self.backward.as_ref().is_some_and(|run| !run.mate) {
             self.stop_backward(
                 Some(ui::i18n::t("analyse.backward.backwards_analysis_stopped")),
                 cx,
             );
             return;
         }
+        self.start_backward(false, window, cx);
+    }
+
+    /// Starts a reverse mate search, or stops it: from the end of the shown line, each
+    /// position is searched until an engine finds a mate, then the run steps back a move.
+    pub fn toggle_mate_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.backward.as_ref().is_some_and(|run| run.mate) {
+            self.stop_backward(
+                Some(ui::i18n::t("analyse.backward.mate_search_stopped")),
+                cx,
+            );
+            return;
+        }
+        self.start_backward(true, window, cx);
+    }
+
+    /// Jumps to the end of the shown line and starts stepping back from it, replacing
+    /// any run already going.
+    fn start_backward(&mut self, mate: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_backward(None, cx);
         if self.model.read(cx).analysis_engines().is_empty() {
             self.model.toast(
                 "Add an engine for analysis first, in Settings › Engines.",
@@ -30,25 +50,38 @@ impl AnalyseScreen {
             return;
         }
         self.stop_engine_play(cx);
-        // A fixed node count, set in Settings › Analysis, so every position gets the same
-        // search whatever the limit for ordinary analysis.
-        let nodes = self.model.read(cx).config.backward_nodes.max(1);
-        let wanted = self.model.read(cx).config.backward_engine;
-        let fallback = self.live.update(cx, |live, cx| {
-            live.limit_override = Some(crate::config::AnalysisLimit::Nodes(nodes));
-            if !live.on {
-                live.toggle(cx);
-            }
-            // One engine reviews the game, so every move is judged by the same engine
-            // and the run does not wait for the slowest of several.
-            let running = live.engine_ids();
-            let engine = wanted
-                .filter(|id| running.contains(id))
-                .or_else(|| running.first().copied());
-            live.only_engine = engine;
-            live.set_paused(false, cx);
-            wanted.is_some() && engine != wanted
-        });
+        let fallback = if mate {
+            // Every running engine searches without end, and the first mate any of
+            // them finds moves the run back.
+            self.live.update(cx, |live, cx| {
+                live.limit_override = Some(crate::config::AnalysisLimit::Infinite);
+                if !live.on {
+                    live.toggle(cx);
+                }
+                live.set_paused(false, cx);
+            });
+            false
+        } else {
+            // A fixed node count, set in Settings › Analysis, so every position gets the
+            // same search whatever the limit for ordinary analysis.
+            let nodes = self.model.read(cx).config.backward_nodes.max(1);
+            let wanted = self.model.read(cx).config.backward_engine;
+            self.live.update(cx, |live, cx| {
+                live.limit_override = Some(crate::config::AnalysisLimit::Nodes(nodes));
+                if !live.on {
+                    live.toggle(cx);
+                }
+                // One engine reviews the game, so every move is judged by the same engine
+                // and the run does not wait for the slowest of several.
+                let running = live.engine_ids();
+                let engine = wanted
+                    .filter(|id| running.contains(id))
+                    .or_else(|| running.first().copied());
+                live.only_engine = engine;
+                live.set_paused(false, cx);
+                wanted.is_some() && engine != wanted
+            })
+        };
         if fallback {
             let name = self
                 .live
@@ -85,16 +118,19 @@ impl AnalyseScreen {
         self.backward = Some(BackwardRun {
             node: end,
             started: std::time::Instant::now(),
+            mate,
             _poll: poll,
         });
         cx.notify();
     }
 
-    /// Moves one position back once every engine has finished; false ends the poll.
+    /// Moves one position back once the run is done with this one: every engine has
+    /// finished, or for a mate search, an engine has found a mate. False ends the poll.
     pub(super) fn backward_tick(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(run) = &self.backward else {
             return false;
         };
+        let mate = run.mate;
         if run.node != self.current {
             self.stop_backward(None, cx);
             return false;
@@ -102,27 +138,44 @@ impl AnalyseScreen {
         if run.started.elapsed() < BACKWARD_DWELL {
             return true;
         }
-        let (loaded, idle) = {
+        let (loaded, done) = {
             let live = self.live.read(cx);
             // The review engine was turned off during the run: nothing searches any more.
             let reviewer_gone = live
                 .only_engine
                 .is_some_and(|id| !live.engine_ids().contains(&id));
-            (if reviewer_gone { 0 } else { live.loaded() }, live.idle())
+            let loaded = if reviewer_gone { 0 } else { live.loaded() };
+            let done = if mate { mate_found(live) } else { live.idle() };
+            (loaded, done)
         };
         if loaded == 0 {
+            let message = if mate {
+                "analyse.backward.mate_search_stopped_no_engine"
+            } else {
+                "analyse.backward.backwards_analysis_stopped_no_engine"
+            };
+            self.stop_backward(Some(ui::i18n::t(message)), cx);
+            return false;
+        }
+        if mate && !done && self.live.read(cx).end.is_some() {
+            // A stalemate or draw ends the line: there is no mate to search back from.
             self.stop_backward(
-                Some(ui::i18n::t(
-                    "analyse.backward.backwards_analysis_stopped_no_engine",
-                )),
+                Some(ui::i18n::t("analyse.backward.mate_search_no_mate")),
                 cx,
             );
             return false;
         }
-        if !idle {
+        if !done {
             return true;
         }
         let Some(parent) = self.tree.node(self.current).parent else {
+            if mate {
+                self.stop_backward(
+                    Some(ui::i18n::t("analyse.backward.mate_search_finished")),
+                    cx,
+                );
+                return false;
+            }
             let reviewer = self.live.read(cx).only_engine;
             let annotated = reviewer.map_or(0, |engine| self.annotate_review(engine, cx));
             if annotated > 0 {
@@ -158,6 +211,18 @@ impl AnalyseScreen {
         }
         cx.notify();
     }
+}
+
+/// Whether the analysed position is checkmate, or a running engine's best line is a
+/// forced mate. A bound is only a guess mid-search, so it does not count.
+fn mate_found(live: &crate::live::LiveAnalysis) -> bool {
+    matches!(live.end, Some(chess_core::GameEnd::Checkmate { .. }))
+        || live
+            .engines
+            .iter()
+            .filter(|engine| engine.handle.is_some())
+            .filter_map(|engine| engine.lines.get(&1))
+            .any(|line| !line.update.bound && matches!(line.score, Some(Score::Mate(_))))
 }
 
 impl AnalyseScreen {

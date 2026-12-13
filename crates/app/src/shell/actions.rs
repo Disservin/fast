@@ -52,6 +52,7 @@ pub(super) fn app_menus() -> Vec<gpui::Menu> {
                 ui::i18n::t("common.analyse_game_backwards"),
                 AnalyseBackward,
             ),
+            MenuItem::action(ui::i18n::t("common.reverse_mate_search"), ReverseMateSearch),
             MenuItem::separator(),
             MenuItem::action(
                 ui::i18n::t("shell.top_bar.engine_plays_white"),
@@ -100,6 +101,7 @@ pub fn action_for(name: &str) -> Option<(Box<dyn Action>, &'static str)> {
         "copy_pgn" => (Box::new(CopyPgn), SHORTCUT_CONTEXT),
         "pause_engine" => (Box::new(PauseEngine), SHORTCUT_CONTEXT),
         "analyse_backward" => (Box::new(AnalyseBackward), SHORTCUT_CONTEXT),
+        "reverse_mate_search" => (Box::new(ReverseMateSearch), SHORTCUT_CONTEXT),
         "more_lines" => (Box::new(MoreLines), SHORTCUT_CONTEXT),
         "fewer_lines" => (Box::new(FewerLines), SHORTCUT_CONTEXT),
         "engine_output" => (Box::new(EngineOutput), SHORTCUT_CONTEXT),

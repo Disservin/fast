@@ -2,6 +2,10 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
+## Dev
+
+- Analyse: Engine › Reverse mate search starts at the end of the line and steps back a move each time an engine finds a mate.
+
 ## 0.3.2
 
 - Settings: Download engine offers the newest Stockfish prerelease, fetched from GitHub and checked against its published SHA-256.

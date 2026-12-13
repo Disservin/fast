@@ -74,6 +74,7 @@ actions!(
         PauseEngine,
         EngineOutput,
         AnalyseBackward,
+        ReverseMateSearch,
         EnginePlaysWhite,
         EnginePlaysBlack,
         MoreLines,
@@ -962,6 +963,11 @@ impl Workspace {
             this.set_mode(Mode::Analyse, cx);
             this.analyse
                 .update(cx, |screen, cx| screen.toggle_backward(window, cx));
+        }))
+        .on_action(cx.listener(|this, _: &ReverseMateSearch, window, cx| {
+            this.set_mode(Mode::Analyse, cx);
+            this.analyse
+                .update(cx, |screen, cx| screen.toggle_mate_search(window, cx));
         }))
         .on_action(cx.listener(|this, _: &EnginePlaysWhite, window, cx| {
             this.set_mode(Mode::Analyse, cx);

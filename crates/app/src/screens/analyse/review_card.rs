@@ -386,7 +386,7 @@ impl AnalyseScreen {
                 }
             },
         );
-        let running = self.backward.is_some();
+        let running = self.backward.as_ref().is_some_and(|run| !run.mate);
         let nodes = self.model.read(cx).config.backward_nodes;
         let label = if running {
             "common.stop"

@@ -33,6 +33,7 @@ pub(super) const SHORTCUT_GROUPS: [(&str, &[(&str, &str)]); 5] = [
             ("toggle_engine", "common.engine_off"),
             ("pause_engine", "common.pause_resume"),
             ("analyse_backward", "common.analyse_game_backwards"),
+            ("reverse_mate_search", "common.reverse_mate_search"),
             ("more_lines", "settings.shortcuts.more_lines_multipv"),
             ("fewer_lines", "settings.shortcuts.fewer_lines_multipv"),
             ("engine_output", "common.engine_output_window"),

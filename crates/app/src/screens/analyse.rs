@@ -83,6 +83,9 @@ struct BackwardRun {
     /// The node being searched; moving elsewhere ends the run.
     node: NodeId,
     started: std::time::Instant,
+    /// A reverse mate search: each position is searched without limit until an engine
+    /// finds a mate, rather than to the fixed node count of a game review.
+    mate: bool,
     _poll: Task<()>,
 }
 
