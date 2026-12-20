@@ -4,6 +4,7 @@ Settings › Changelog shows this file. Describe the finished changes since each
 
 ## Dev
 
+- Analyse, Play and Tournament: the eval graph centres on the game's first evaluation, so a game from a +1 opening starts in the middle and shows changes from there.
 - Analyse: Engine › Reverse mate search starts at the end of the line and steps back a move each time an engine finds a mate.
 
 ## 0.3.2

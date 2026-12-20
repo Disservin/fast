@@ -187,7 +187,7 @@ impl PlayScreen {
         };
         let ids = game.tree.path_to(game.current);
         let mut maximum = 1.0_f32;
-        let series = [T.engine_a, T.engine_b]
+        let series: Vec<_> = [T.engine_a, T.engine_b]
             .into_iter()
             .enumerate()
             .map(|(side, color)| {
@@ -250,16 +250,7 @@ impl PlayScreen {
         let count = ids.len();
         let this = cx.entity();
         let (scale, ticks) = match self.graph_metric {
-            0 => (
-                ui::graph::Scale::SymLog {
-                    max: chess_core::annotation::MATE_CP as f32,
-                    unit: 100.0,
-                },
-                ui::graph::eval_ticks()
-                    .into_iter()
-                    .filter(|(cp, _)| cp.abs() != 100.0)
-                    .collect(),
-            ),
+            0 => ui::graph::eval_axis(&series, true),
             1 => ui::graph::nodes_axis(maximum),
             _ => (
                 ui::graph::Scale::Linear { max: maximum },

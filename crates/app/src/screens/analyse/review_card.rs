@@ -260,20 +260,19 @@ impl AnalyseScreen {
             .into_any_element(),
             GraphTab::Eval => {
                 let theme = self.model.read(cx).config.board.prefs().theme;
+                let series = vec![ui::graph::Series {
+                    values: evals.iter().map(|cp| cp.map(|cp| cp as f32)).collect(),
+                    color: T.muted,
+                    fill: false,
+                    connect: false,
+                }];
+                let (scale, ticks) = ui::graph::eval_axis(&series, false);
                 ui::graph::graph(ui::graph::GraphProps {
-                    series: vec![ui::graph::Series {
-                        values: evals.iter().map(|cp| cp.map(|cp| cp as f32)).collect(),
-                        color: T.muted,
-                        fill: false,
-                        connect: false,
-                    }],
+                    series,
                     count,
                     current,
-                    scale: ui::graph::Scale::SymLog {
-                        max: chess_core::annotation::MATE_CP as f32,
-                        unit: 100.0,
-                    },
-                    ticks: ui::graph::eval_ticks(),
+                    scale,
+                    ticks,
                     height: Some(140.),
                     on_scrub,
                     empty: "analyse.review_card.no_evaluations_yet_analyse_game",

@@ -1,4 +1,4 @@
-//! Line graphs over the plies of a game: eval (symmetric log scale), nodes, time and depth.
+//! Line graphs over the plies of a game: eval (log scale around the first eval), nodes, time and depth.
 //!
 //! Labels are ordinary elements laid over the canvas, so they use the UI fonts.
 
@@ -20,9 +20,10 @@ use crate::{
 pub enum Scale {
     /// `0..=max`, zero at the bottom.
     Linear { max: f32 },
-    /// `-max..=max` on a symmetric log curve with zero in the middle: a pawn of
-    /// advantage is clearly visible, and a won position does not flatten the rest.
-    SymLog { max: f32, unit: f32 },
+    /// `-max..=max` on a log curve around `center`, which sits in the middle: a pawn
+    /// of change is clearly visible, and a won position does not flatten the rest.
+    /// Each half stretches from the centre to its own end, so `±max` stay at the edges.
+    SymLog { max: f32, unit: f32, center: f32 },
 }
 
 impl Scale {
@@ -30,11 +31,17 @@ impl Scale {
     pub fn fraction(self, value: f32) -> f32 {
         match self {
             Self::Linear { max } => (value / max.max(f32::EPSILON)).clamp(0.0, 1.0),
-            Self::SymLog { max, unit } => {
+            Self::SymLog { max, unit, center } => {
                 let curve = |v: f32| (1.0 + v.abs() / unit).ln();
-                let reach = curve(max).max(f32::EPSILON);
-                let clamped = value.clamp(-max, max);
-                0.5 + 0.5 * clamped.signum() * curve(clamped) / reach
+                let center = center.clamp(-max, max);
+                let offset = value.clamp(-max, max) - center;
+                let end = if offset >= 0.0 {
+                    max - center
+                } else {
+                    max + center
+                };
+                let reach = curve(end).max(f32::EPSILON);
+                0.5 + 0.5 * offset.signum() * curve(offset) / reach
             }
         }
     }
@@ -104,19 +111,58 @@ pub fn move_ticks(count: usize, first_ply: u32, max: usize) -> Vec<(usize, Strin
         .collect()
 }
 
-/// Eval ticks for the symmetric log scale, in pawns.
-pub fn eval_ticks() -> Vec<(f32, String)> {
-    [-1000.0, -300.0, -100.0, 0.0, 100.0, 300.0, 1000.0]
-        .into_iter()
-        .map(|cp: f32| {
-            let label = if cp == 0.0 {
-                "0".to_owned()
-            } else {
-                format!("{:+}", cp / 100.0)
-            };
-            (cp, label)
+/// The eval axis for centipawn series, centred on the game's first known eval so a
+/// game that starts from an unbalanced opening reads as changes from that start.
+/// `crowded` leaves out the guides one pawn either side, for short graphs.
+pub fn eval_axis(series: &[Series], crowded: bool) -> (Scale, Vec<(f32, String)>) {
+    let max = chess_core::annotation::MATE_CP as f32;
+    let center = first_value(series)
+        .filter(|cp| cp.abs() < max)
+        .map_or(0.0, |cp| cp.clamp(-1000.0, 1000.0));
+    let offsets: &[f32] = if crowded {
+        &[-1000.0, -300.0, 0.0, 300.0, 1000.0]
+    } else {
+        &[-1000.0, -300.0, -100.0, 0.0, 100.0, 300.0, 1000.0]
+    };
+    let ticks = offsets
+        .iter()
+        .map(|offset| center + offset)
+        .filter(|cp| cp.abs() < max)
+        .map(|cp| (cp, pawns(cp)))
+        .collect();
+    (
+        Scale::SymLog {
+            max,
+            unit: 100.0,
+            center,
+        },
+        ticks,
+    )
+}
+
+/// The value at the lowest index any series knows.
+fn first_value(series: &[Series]) -> Option<f32> {
+    series
+        .iter()
+        .filter_map(|series| {
+            series
+                .values
+                .iter()
+                .enumerate()
+                .find_map(|(index, value)| value.map(|value| (index, value)))
         })
-        .collect()
+        .min_by_key(|(index, _)| *index)
+        .map(|(_, value)| value)
+}
+
+/// Centipawns as signed pawns with at most two decimals: `0`, `+1`, `-0.35`.
+fn pawns(cp: f32) -> String {
+    let rounded = cp.round() / 100.0;
+    if rounded == 0.0 {
+        return "0".to_owned();
+    }
+    let text = format!("{rounded:+.2}");
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 /// A few round numbers up to `max` for a linear axis.
@@ -588,6 +634,7 @@ mod tests {
         let scale = Scale::SymLog {
             max: 2000.0,
             unit: 100.0,
+            center: 0.0,
         };
         assert!((scale.fraction(0.0) - 0.5).abs() < 1e-6);
         let up = scale.fraction(150.0);
@@ -598,6 +645,26 @@ mod tests {
         // A pawn takes a visible share of the half height, unlike on a linear scale.
         assert!(scale.fraction(100.0) - 0.5 > 0.08);
         assert!(scale.fraction(200.0) > scale.fraction(100.0));
+    }
+
+    /// A game that starts at +1 sits in the middle, and mates still reach the edges.
+    #[test]
+    fn eval_axis_centres_on_the_first_eval() {
+        let series = Series {
+            values: vec![None, Some(100.0), Some(-50.0)],
+            color: 0,
+            fill: false,
+            connect: false,
+        };
+        let (scale, ticks) = eval_axis(&[series], false);
+        assert!((scale.fraction(100.0) - 0.5).abs() < 1e-6);
+        assert!((scale.fraction(2000.0) - 1.0).abs() < 1e-6);
+        assert!(scale.fraction(-2000.0).abs() < 1e-6);
+        assert!(scale.fraction(0.0) < 0.5 && scale.fraction(300.0) > 0.5);
+        let labels: Vec<&str> = ticks.iter().map(|(_, label)| label.as_str()).collect();
+        assert_eq!(labels, ["-9", "-2", "0", "+1", "+2", "+4", "+11"]);
+        assert_eq!(pawns(-35.0), "-0.35");
+        assert_eq!(eval_axis(&[], true).1.len(), 5);
     }
 
     #[test]
@@ -639,7 +706,7 @@ mod tests {
     fn axis_gutter_fits_large_node_counts() {
         let (_, ticks) = nodes_axis(10_000_000.0);
         assert_eq!(label_gutter(&ticks), 60.0);
-        assert_eq!(label_gutter(&eval_ticks()), 30.0);
+        assert_eq!(label_gutter(&eval_axis(&[], false).1), 30.0);
     }
 
     #[test]

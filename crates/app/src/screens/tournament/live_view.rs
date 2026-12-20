@@ -215,27 +215,23 @@ pub(crate) fn eval_graph(game: &LiveGame, names: &[String], height: f32) -> Div 
                 .child(SharedString::from(name.clone()))
         }));
     let count = game.moves.len();
+    let series: Vec<_> = sides
+        .into_iter()
+        .map(|(_, color, values)| ui::graph::Series {
+            values,
+            color,
+            fill: false,
+            connect: true,
+        })
+        .collect();
+    // ±1 would crowd the centre and ±3 at these heights.
+    let (scale, ticks) = ui::graph::eval_axis(&series, true);
     let graph = ui::graph::graph(ui::graph::GraphProps {
-        series: sides
-            .into_iter()
-            .map(|(_, color, values)| ui::graph::Series {
-                values,
-                color,
-                fill: false,
-                connect: true,
-            })
-            .collect(),
+        series,
         count,
         current: count.checked_sub(1),
-        scale: ui::graph::Scale::SymLog {
-            max: chess_core::annotation::MATE_CP as f32,
-            unit: 100.0,
-        },
-        // ±1 would crowd 0 and ±3 at these heights.
-        ticks: ui::graph::eval_ticks()
-            .into_iter()
-            .filter(|(cp, _)| cp.abs() != 100.0)
-            .collect(),
+        scale,
+        ticks,
         height: Some(height),
         on_scrub: std::rc::Rc::new(|_, _, _| {}),
         empty: "No evaluations yet. Each engine's score appears after its move.",
