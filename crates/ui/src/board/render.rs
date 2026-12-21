@@ -343,7 +343,8 @@ impl BoardView {
                 .text_color(rgb(0xffffff))
                 .child(glyph)
                 .tooltip(move |window, cx| {
-                    gpui_component::tooltip::Tooltip::new(label).build(window, cx)
+                    gpui_component::tooltip::Tooltip::new(crate::i18n::t(label).to_owned())
+                        .build(window, cx)
                 }),
         )
     }

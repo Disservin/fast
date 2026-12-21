@@ -20,7 +20,7 @@ pub use annotation::{
 pub use chess960::{Variant, back_rank, chess960_number, chess960_position, fen_variant};
 pub use eco::{Opening, classify, classify_depth};
 pub use epd::{EpdLine, EpdPosition, parse_epd};
-pub use material::{MaterialBalance, material_balance};
+pub use material::{MaterialBalance, is_sacrifice, material_balance};
 pub use notation::{Notation, display_san, format_pv, nag_symbol, pv_to_san};
 pub use pattern::PositionPattern;
 pub use pgn::{PgnError, parse_pgn, write_pgn, write_pgn_from};

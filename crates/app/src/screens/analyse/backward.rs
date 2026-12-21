@@ -236,9 +236,12 @@ impl AnalyseScreen {
         let (evals, _) = self.line_evals(&ids, cx);
         let first_ply = ids.first().map_or(0, |id| self.tree.node(*id).ply - 1);
         let line: Vec<Option<i32>> = root_eval.into_iter().chain(evals).collect();
-        let (_, qualities) = review_card::review_line(&line, first_ply);
+        let (_, marks) = review_card::review_line(&line, &[], first_ply);
         let mut annotated = 0;
-        for (index, quality) in qualities {
+        for (index, mark) in marks {
+            let review_card::Mark::Error(quality) = mark else {
+                continue;
+            };
             let Some(&id) = ids.get(index) else { continue };
             let Some(parent) = self.tree.node(id).parent else {
                 continue;
@@ -314,7 +317,7 @@ fn review_comment(quality: Quality, best: &str) -> String {
 }
 
 /// Whether two SAN moves are the same move, ignoring check and mate marks.
-fn same_move(a: &str, b: &str) -> bool {
+pub(super) fn same_move(a: &str, b: &str) -> bool {
     a.trim_end_matches(['+', '#']) == b.trim_end_matches(['+', '#'])
 }
 

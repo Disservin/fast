@@ -2,13 +2,47 @@
 //! accuracy and mistakes, and the graph of the evaluation, time or depth per move.
 
 use super::*;
+use engine::Praise;
 
-/// One side's review: accuracy and how many inaccuracies, mistakes and blunders.
+/// One side's review: accuracy, how many brilliant and great moves, and how many
+/// inaccuracies, mistakes and blunders.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct SideReview {
     pub accuracy: Option<f64>,
+    /// Brilliant and great moves.
+    pub praise: [usize; 2],
     /// Inaccuracies, mistakes and blunders.
     pub counts: [usize; 3],
+}
+
+/// The engine's judgement of one move in a reviewed line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Mark {
+    Praise(Praise),
+    Error(Quality),
+}
+
+impl Mark {
+    /// The move symbol for the judgement, as a NAG: `!!`, `!`, `?!`, `?` or `??`.
+    pub fn nag(self) -> Option<u8> {
+        match self {
+            Mark::Praise(Praise::Brilliant) => Some(3),
+            Mark::Praise(Praise::Great) => Some(1),
+            Mark::Error(Quality::Inaccuracy) => Some(6),
+            Mark::Error(Quality::Mistake) => Some(2),
+            Mark::Error(Quality::Blunder) => Some(4),
+            Mark::Error(_) => None,
+        }
+    }
+
+    /// The colour the review card's graph marks the move in.
+    fn colour(self) -> u32 {
+        match self {
+            Mark::Praise(Praise::Brilliant) => T.q_best,
+            Mark::Praise(Praise::Great) => T.q_great,
+            Mark::Error(quality) => quality_color(quality),
+        }
+    }
 }
 
 /// Whether a live eval at `depth` takes the place of the one known for a move, whose
@@ -26,12 +60,14 @@ pub(super) fn replaces_eval(known: Option<u32>, depth: u32) -> bool {
 
 /// Reviews a line from its evaluations: `evals[0]` is the position before the first
 /// move (if known) and `evals[i]` the position after move `i`, all White-relative.
-/// Returns both sides (White first) and the quality of each move that lost ground,
-/// by its index in the line.
+/// `praise[i]` is the engine's praise for move `i`, if any; a move that lost ground is
+/// never praised. Returns both sides (White first) and the judgement of each move that
+/// lost ground or was praised, by its index in the line.
 pub(super) fn review_line(
     evals: &[Option<i32>],
+    praise: &[Option<Praise>],
     first_ply: u32,
-) -> ([SideReview; 2], Vec<(usize, Quality)>) {
+) -> ([SideReview; 2], Vec<(usize, Mark)>) {
     let mut losses: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
     let mut moves = [0usize; 2];
     let mut sides = [SideReview::default(); 2];
@@ -56,7 +92,14 @@ pub(super) fn review_line(
         };
         if let Some(slot) = slot {
             sides[side].counts[slot] += 1;
-            marks.push((index, quality));
+            marks.push((index, Mark::Error(quality)));
+        } else if let Some(Some(praise)) = praise.get(index) {
+            let slot = match praise {
+                Praise::Brilliant => 0,
+                Praise::Great => 1,
+            };
+            sides[side].praise[slot] += 1;
+            marks.push((index, Mark::Praise(*praise)));
         }
     }
     for side in 0..2 {
@@ -71,8 +114,13 @@ pub(super) fn review_line(
 }
 
 impl AnalyseScreen {
-    /// The review's judgement of each move in the shown line as a NAG (`?!`, `?` or
-    /// `??`), for the moves pane to show beside the move. Like the board's badges, live
+    /// The engine's praise for each move in `ids`, in order, for `review_line`.
+    pub(super) fn line_praise(&self, ids: &[NodeId], cx: &gpui::App) -> Vec<Option<Praise>> {
+        ids.iter().map(|id| self.move_praise(*id, cx)).collect()
+    }
+
+    /// The review's judgement of each move in the shown line as a NAG (`!!`, `!`, `?!`,
+    /// `?` or `??`), for the moves pane to show beside the move. Like the board's badges, live
     /// evals count only from `MIN_BADGE_DEPTH` and while Settings › Board allows it, so
     /// early search results do not flash symbols on moves.
     pub(super) fn review_nags(&self, cx: &gpui::App) -> HashMap<NodeId, u8> {
@@ -90,18 +138,10 @@ impl AnalyseScreen {
             .zip(root_depth.into_iter().chain(depths))
             .map(trusted)
             .collect();
-        let (_, qualities) = review_line(&line, first_ply);
-        qualities
+        let (_, marks) = review_line(&line, &self.line_praise(&ids, cx), first_ply);
+        marks
             .into_iter()
-            .filter_map(|(index, quality)| {
-                let nag = match quality {
-                    Quality::Inaccuracy => 6,
-                    Quality::Mistake => 2,
-                    Quality::Blunder => 4,
-                    _ => return None,
-                };
-                Some((*ids.get(index)?, nag))
-            })
+            .filter_map(|(index, mark)| Some((*ids.get(index)?, mark.nag()?)))
             .collect()
     }
 
@@ -177,6 +217,18 @@ impl AnalyseScreen {
                     .flex_wrap()
                     .gap_x(px(12.))
                     .child(count(
+                        T.q_best,
+                        review.praise[0],
+                        "analyse.review_card.brilliant",
+                        "analyse.review_card.brilliants",
+                    ))
+                    .child(count(
+                        T.q_great,
+                        review.praise[1],
+                        "analyse.review_card.great",
+                        "analyse.review_card.greats",
+                    ))
+                    .child(count(
                         T.q_inaccuracy,
                         review.counts[0],
                         "analyse.review_card.inaccuracy",
@@ -207,7 +259,7 @@ impl AnalyseScreen {
         let (root_eval, _) = self.line_evals(&[GameTree::ROOT], cx);
         let first_ply = ids.first().map_or(0, |id| self.tree.node(*id).ply - 1);
         let line: Vec<Option<i32>> = root_eval.into_iter().chain(evals.iter().copied()).collect();
-        let (sides, qualities) = review_line(&line, first_ply);
+        let (sides, qualities) = review_line(&line, &self.line_praise(&ids, cx), first_ply);
         // Move symbols in the game come first; the review fills in the rest.
         let marks: Vec<(usize, u32)> = ids
             .iter()
@@ -225,7 +277,7 @@ impl AnalyseScreen {
             .chain(
                 qualities
                     .iter()
-                    .map(|(index, quality)| (*index, quality_color(*quality))),
+                    .map(|(index, mark)| (*index, mark.colour())),
             )
             .fold(
                 Vec::new(),
@@ -464,12 +516,31 @@ mod tests {
     fn review_counts_errors_per_side() {
         // White keeps the balance; Black blunders on the second move.
         let evals = [Some(20), Some(25), Some(30), Some(30), Some(400)];
-        let (sides, marks) = review_line(&evals, 0);
+        let (sides, marks) = review_line(&evals, &[], 0);
         assert_eq!(sides[0].counts, [0, 0, 0]);
         assert_eq!(sides[1].counts, [0, 0, 1]);
-        assert_eq!(marks, vec![(3, Quality::Blunder)]);
+        assert_eq!(marks, vec![(3, Mark::Error(Quality::Blunder))]);
         assert!(sides[0].accuracy.unwrap() > 95.);
         assert!(sides[1].accuracy.unwrap() < sides[0].accuracy.unwrap());
+    }
+
+    #[test]
+    fn review_counts_praise_but_not_on_a_move_that_lost_ground() {
+        // White's first move is brilliant; Black's reply is called great but loses ground.
+        let evals = [Some(20), Some(25), Some(300)];
+        let praise = [Some(Praise::Brilliant), Some(Praise::Great)];
+        let (sides, marks) = review_line(&evals, &praise, 0);
+        assert_eq!(sides[0].praise, [1, 0]);
+        assert_eq!(sides[1].praise, [0, 0]);
+        assert_eq!(sides[1].counts, [0, 0, 1]);
+        assert_eq!(
+            marks,
+            vec![
+                (0, Mark::Praise(Praise::Brilliant)),
+                (1, Mark::Error(Quality::Blunder))
+            ]
+        );
+        assert_eq!(marks[0].1.nag(), Some(3));
     }
 
     #[test]
@@ -485,7 +556,7 @@ mod tests {
     #[test]
     fn review_needs_most_moves_judged_for_accuracy() {
         let evals = [Some(20), None, None, Some(30), Some(30)];
-        let (sides, _) = review_line(&evals, 0);
+        let (sides, _) = review_line(&evals, &[], 0);
         assert_eq!(sides[0].accuracy, None);
     }
 }

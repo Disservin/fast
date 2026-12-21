@@ -36,8 +36,9 @@ pub struct ScoresheetProps {
     pub book: Option<(usize, SharedString)>,
     /// The game has no result yet, so the end of the main line says who is to play.
     pub unfinished: bool,
-    /// The game review's symbol (`?!`, `?` or `??` as a NAG) for each move it judged,
-    /// shown on moves that carry no move symbol of their own.
+    /// The game review's symbol (`!!`, `!`, `?!`, `?` or `??` as a NAG) for each move it
+    /// judged, shown on moves that carry no move symbol of their own. A `!` from the review
+    /// marks a great move, the only one that holds, and is drawn in `q_great`.
     pub review: Rc<HashMap<NodeId, u8>>,
 }
 
@@ -99,6 +100,15 @@ fn move_color(nags: &[u8]) -> Option<u32> {
         .map(nag_color)
 }
 
+/// The colour of a move: a great move from the review in `q_great`, else as its symbols.
+fn colour_of(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> Option<u32> {
+    let own = tree.node(id).nags.iter().any(|nag| (1..=6).contains(nag));
+    if !own && props.review.get(&id) == Some(&1) {
+        return Some(T.q_great);
+    }
+    move_color(&nags_of(tree, id, props))
+}
+
 /// A main-line move's symbols, such as `?!`, written right after the move in its colour.
 fn move_symbols(nags: &[u8]) -> String {
     nags.iter()
@@ -137,7 +147,7 @@ fn move_cell(tree: &GameTree, id: NodeId, props: &ScoresheetProps) -> impl IntoE
     let node = tree.node(id);
     let nags = nags_of(tree, id, props);
     let text = display_san(&node.san, node.mv.as_ref(), props.notation) + &move_symbols(&nags);
-    let colour = move_color(&nags);
+    let colour = colour_of(tree, id, props);
     let current = props.current == id;
     let book = in_book(tree, id, props);
     let select = props.on_select.clone();
@@ -228,7 +238,7 @@ fn inline_move(
     props: &ScoresheetProps,
 ) -> impl IntoElement + use<> {
     let text = move_text(tree, id, numbered, props);
-    let colour = move_color(&nags_of(tree, id, props));
+    let colour = colour_of(tree, id, props);
     let current = props.current == id;
     let select = props.on_select.clone();
     let context = props.on_context.clone();
@@ -561,7 +571,7 @@ pub fn scoresheet_inline(tree: &GameTree, props: &ScoresheetProps) -> impl IntoE
                 depth,
             } => {
                 let text = move_text(tree, id, numbered, props);
-                let colour = move_color(&nags_of(tree, id, props));
+                let colour = colour_of(tree, id, props);
                 let current = props.current == id;
                 let select = props.on_select.clone();
                 let context = props.on_context.clone();

@@ -72,6 +72,23 @@ impl LineCache {
             .filter(|line| line.position_context == position_context)
     }
 
+    /// All lines for a position from the first engine, in the order given, that searched
+    /// it from the same game position.
+    pub fn lines(
+        &self,
+        engines: &[EngineId],
+        hash: u64,
+        position_context: &str,
+    ) -> Option<&BTreeMap<u32, LiveLine>> {
+        engines.iter().find_map(|&id| {
+            self.get(id, hash).filter(|lines| {
+                lines
+                    .get(&1)
+                    .is_some_and(|line| line.position_context == position_context)
+            })
+        })
+    }
+
     /// The best line's White-relative eval and depth for a position from any engine,
     /// preferring the order given.
     pub fn eval(

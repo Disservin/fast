@@ -358,6 +358,8 @@ struct Promotion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MoveTag {
     Brilliant,
+    /// The only good move, as judged by the engine. It has no move symbol of its own.
+    Great,
     Good,
     Interesting,
     Inaccuracy,
@@ -380,9 +382,10 @@ impl MoveTag {
 
     fn appearance(self) -> (&'static str, &'static str, u32) {
         match self {
-            Self::Brilliant => ("!!", "Brilliant", 0x00bfa5),
+            Self::Brilliant => ("!!", "common.brilliant_move", 0x00bfa5),
+            Self::Great => ("!", "common.great_move", 0x3b6fc4),
             Self::Good => ("!", "common.good_move", 0x22ac38),
-            Self::Interesting => ("!?", "Interesting", 0x7cb342),
+            Self::Interesting => ("!?", "common.interesting_move", 0x7cb342),
             Self::Inaccuracy => ("?!", "common.inaccuracy", 0xf4b400),
             Self::Mistake => ("?", "common.mistake", 0xff8c32),
             Self::Blunder => ("??", "common.blunder", 0xf04464),

@@ -37,6 +37,42 @@ pub fn classify(best: Score, score: Score) -> Quality {
     }
 }
 
+/// A move worth praising beyond being the engine's choice.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Praise {
+    /// A best move that gives up material.
+    Brilliant,
+    /// The only move: every other one loses at least a mistake's worth.
+    Great,
+}
+
+/// Above these winning chances the position is already won, and nothing is praised.
+const ALREADY_WON: f64 = 0.85;
+
+/// Praises a move the engine agrees with. `best` is the best eval before the move,
+/// `played` the eval after it and `alternative` the best eval of any other move, all
+/// from the mover's point of view; `sacrifice` says the move gives up material. In a
+/// position already won, or when the move leaves its side losing, nothing is praised.
+pub fn praise(
+    best: Score,
+    played: Score,
+    alternative: Option<Score>,
+    sacrifice: bool,
+) -> Option<Praise> {
+    if classify(best, played) != Quality::Best
+        || winning_chances(best) >= ALREADY_WON
+        || winning_chances(played) <= -0.2
+    {
+        return None;
+    }
+    if sacrifice {
+        return Some(Praise::Brilliant);
+    }
+    alternative
+        .filter(|alt| classify(best, *alt) >= Quality::Mistake)
+        .map(|_| Praise::Great)
+}
+
 /// Continuous arrow size based on lost winning chances, from the mover's view.
 /// Equal evaluations stay full size; losing alternatives remain visible/clickable.
 pub fn secondary_arrow_scale(best: Score, score: Score) -> f32 {
@@ -59,6 +95,38 @@ mod tests {
         assert_eq!(classify(Score::Mate(3), Score::Cp(-600)), Quality::Blunder);
         // In a won position small differences barely matter.
         assert_eq!(classify(Score::Cp(900), Score::Cp(700)), Quality::Good);
+    }
+
+    #[test]
+    fn praises_only_moves_and_sound_sacrifices() {
+        let cp = Score::Cp;
+        // Every other move loses a lot: the only move.
+        assert_eq!(
+            praise(cp(30), cp(30), Some(cp(-150)), false),
+            Some(Praise::Great)
+        );
+        // Several moves keep the balance: nothing special.
+        assert_eq!(praise(cp(30), cp(30), Some(cp(10)), false), None);
+        // No other line known: cannot tell.
+        assert_eq!(praise(cp(30), cp(30), None, false), None);
+        // A best move that gives up material.
+        assert_eq!(
+            praise(cp(30), cp(25), Some(cp(20)), true),
+            Some(Praise::Brilliant)
+        );
+        // Not the best move, even with a sacrifice.
+        assert_eq!(praise(cp(30), cp(-80), None, true), None);
+        // Already winning: nothing to praise.
+        assert_eq!(praise(cp(900), cp(900), Some(cp(0)), true), None);
+        assert_eq!(
+            praise(Score::Mate(3), Score::Mate(2), Some(cp(0)), false),
+            None
+        );
+        // The best move of a lost position.
+        assert_eq!(
+            praise(cp(-300), cp(-300), Some(Score::Mate(-2)), false),
+            None
+        );
     }
 
     #[test]

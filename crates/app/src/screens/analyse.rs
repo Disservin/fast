@@ -111,6 +111,7 @@ mod online;
 mod pane_layout;
 mod panels;
 mod position_note;
+mod praise;
 mod review_card;
 mod rows;
 mod scoresheet;
@@ -867,7 +868,8 @@ impl AnalyseScreen {
     }
 
     /// The badge for the move just played: its own glyph, else the game review's finding,
-    /// else a judgement from the engine evals before and after it. Early search results
+    /// else a judgement from the engine evals before and after it, or a brilliant or
+    /// great move from the engine's lines. Early search results
     /// swing too much to judge by, so live evals count only from `MIN_BADGE_DEPTH`, and
     /// only while Settings › Board allows badges from live analysis. Evals written in the
     /// game itself have no depth and always count.
@@ -895,10 +897,12 @@ impl AnalyseScreen {
             return None;
         }
         let sign = if node.pos.turn().is_black() { 1 } else { -1 };
-        tag_of(engine::classify_move(
-            Score::Cp(evals[0]? * sign),
-            Score::Cp(evals[1]? * sign),
-        ))
+        let quality =
+            engine::classify_move(Score::Cp(evals[0]? * sign), Score::Cp(evals[1]? * sign));
+        tag_of(quality).or_else(|| match self.move_praise(self.current, cx)? {
+            engine::Praise::Brilliant => Some(MoveTag::Brilliant),
+            engine::Praise::Great => Some(MoveTag::Great),
+        })
     }
 
     /// A side's player name and rating from the game headers, with the colour as the name and
