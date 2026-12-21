@@ -46,9 +46,13 @@ impl AnalyseScreen {
             })
             .filter_map(|line| line.score.map(view))
             .max_by_key(|score| score.sort_key());
-        let sacrifice =
-            chess_core::is_sacrifice(&self.tree.node(parent).pos, &node.san, &reply.sans);
-        engine::quality::praise(best, played, alternative, sacrifice)
+        engine::quality::praise(engine::PraiseInput {
+            best,
+            played,
+            alternative,
+            sacrifice: chess_core::is_sacrifice(&self.tree.node(parent).pos, &node.san),
+            capture: node.san.contains('x'),
+        })
     }
 }
 

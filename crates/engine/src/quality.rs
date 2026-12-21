@@ -46,30 +46,44 @@ pub enum Praise {
     Great,
 }
 
-/// Above these winning chances the position is already won, and nothing is praised.
+/// Above these winning chances the position is already won, and a sacrifice there is
+/// not brilliant.
 const ALREADY_WON: f64 = 0.85;
 
-/// Praises a move the engine agrees with. `best` is the best eval before the move,
-/// `played` the eval after it and `alternative` the best eval of any other move, all
-/// from the mover's point of view; `sacrifice` says the move gives up material. In a
-/// position already won, or when the move leaves its side losing, nothing is praised.
-pub fn praise(
-    best: Score,
-    played: Score,
-    alternative: Option<Score>,
-    sacrifice: bool,
-) -> Option<Praise> {
-    if classify(best, played) != Quality::Best
-        || winning_chances(best) >= ALREADY_WON
-        || winning_chances(played) <= -0.2
+/// The facts about a move that `praise` judges it by. Scores are from the mover's
+/// point of view.
+#[derive(Clone, Copy, Debug)]
+pub struct PraiseInput {
+    /// The best eval before the move.
+    pub best: Score,
+    /// The eval after the move.
+    pub played: Score,
+    /// The best eval of any other move, if the engine looked at one.
+    pub alternative: Option<Score>,
+    /// The move gives up material.
+    pub sacrifice: bool,
+    /// The move captures something.
+    pub capture: bool,
+}
+
+/// Praises a move the engine agrees with. A sacrifice is brilliant unless the position
+/// was already won. Otherwise the only move that holds is great, unless it is a plain
+/// capture: taking back material is rarely hard to find. A move that leaves its side
+/// losing is never praised.
+pub fn praise(input: PraiseInput) -> Option<Praise> {
+    if classify(input.best, input.played) != Quality::Best || winning_chances(input.played) <= -0.2
     {
         return None;
     }
-    if sacrifice {
-        return Some(Praise::Brilliant);
+    if input.sacrifice {
+        return (winning_chances(input.best) < ALREADY_WON).then_some(Praise::Brilliant);
     }
-    alternative
-        .filter(|alt| classify(best, *alt) >= Quality::Mistake)
+    if input.capture {
+        return None;
+    }
+    input
+        .alternative
+        .filter(|alt| classify(input.best, *alt) >= Quality::Mistake)
         .map(|_| Praise::Great)
 }
 
@@ -97,36 +111,60 @@ mod tests {
         assert_eq!(classify(Score::Cp(900), Score::Cp(700)), Quality::Good);
     }
 
+    /// Praise for a move with these evals, as `(best, played, alternative)`.
+    fn judge(
+        (best, played, alternative): (Score, Score, Option<Score>),
+        sacrifice: bool,
+        capture: bool,
+    ) -> Option<Praise> {
+        praise(PraiseInput {
+            best,
+            played,
+            alternative,
+            sacrifice,
+            capture,
+        })
+    }
+
     #[test]
     fn praises_only_moves_and_sound_sacrifices() {
         let cp = Score::Cp;
         // Every other move loses a lot: the only move.
         assert_eq!(
-            praise(cp(30), cp(30), Some(cp(-150)), false),
+            judge((cp(30), cp(30), Some(cp(-150))), false, false),
             Some(Praise::Great)
         );
         // Several moves keep the balance: nothing special.
-        assert_eq!(praise(cp(30), cp(30), Some(cp(10)), false), None);
+        assert_eq!(judge((cp(30), cp(30), Some(cp(10))), false, false), None);
         // No other line known: cannot tell.
-        assert_eq!(praise(cp(30), cp(30), None, false), None);
-        // A best move that gives up material.
+        assert_eq!(judge((cp(30), cp(30), None), false, false), None);
+        // Taking back material is not great, even when it is the only move.
+        assert_eq!(judge((cp(0), cp(5), Some(cp(-123))), false, true), None);
+        // A best move that gives up material, capturing or not.
         assert_eq!(
-            praise(cp(30), cp(25), Some(cp(20)), true),
+            judge((cp(30), cp(25), Some(cp(20))), true, true),
             Some(Praise::Brilliant)
         );
         // Not the best move, even with a sacrifice.
-        assert_eq!(praise(cp(30), cp(-80), None, true), None);
-        // Already winning: nothing to praise.
-        assert_eq!(praise(cp(900), cp(900), Some(cp(0)), true), None);
-        assert_eq!(
-            praise(Score::Mate(3), Score::Mate(2), Some(cp(0)), false),
-            None
-        );
+        assert_eq!(judge((cp(30), cp(-80), None), true, false), None);
         // The best move of a lost position.
         assert_eq!(
-            praise(cp(-300), cp(-300), Some(Score::Mate(-2)), false),
+            judge((cp(-300), cp(-300), Some(Score::Mate(-2))), false, false),
             None
         );
+    }
+
+    #[test]
+    fn a_won_position_has_great_moves_but_no_brilliant_ones() {
+        let cp = Score::Cp;
+        // Byrne–Fischer 19...Ne2+: the windmill keeps +7.5, anything else lets White off.
+        assert_eq!(
+            judge((cp(746), cp(759), Some(cp(56))), false, false),
+            Some(Praise::Great)
+        );
+        // In a won position a merely slower win is not a loss.
+        assert_eq!(judge((cp(803), cp(808), Some(cp(755))), false, false), None);
+        assert_eq!(judge((cp(900), cp(900), Some(cp(0))), true, false), None);
     }
 
     #[test]

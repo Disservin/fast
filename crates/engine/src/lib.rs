@@ -15,7 +15,7 @@ pub use handle::{
 };
 pub use log::{EngineLog, LogKind, LogLine};
 pub use manager::{EngineConfig, EngineManager, EngineProfile, EngineStatus};
-pub use quality::{Praise, Quality, classify as classify_move};
+pub use quality::{Praise, PraiseInput, Quality, classify as classify_move};
 pub use uci::{
     AnalysisUpdate, EngineInfo, OptionKind, Score, UciOption, Wdl, format_hash, format_nodes,
     format_speed,
