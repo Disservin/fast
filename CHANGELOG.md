@@ -2,7 +2,7 @@
 
 Settings › Changelog shows this file. Describe the finished changes since each release, combining related work into one short line.
 
-## Dev
+## 0.3.3
 
 - Analyse: brilliant (!!) and great (!) moves are marked on the board, beside the moves and in the review counts.
 - Analyse: a move that delivers mate no longer shows or saves an eval of ±20.00.
