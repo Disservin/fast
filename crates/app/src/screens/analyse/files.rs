@@ -253,11 +253,12 @@ impl AnalyseScreen {
 
     /// The game with each analysed move's evaluation written into its comment as a
     /// `[%eval]` command, so saved and copied PGN keeps the analysis. An eval the
-    /// game already carries stays unless the engine searched deeper.
+    /// game already carries stays unless the engine searched deeper. A mating move
+    /// gets none.
     pub(super) fn annotated_tree(&self) -> GameTree {
         let mut tree = self.tree.clone();
         for (&id, &cp) in &self.evals {
-            if id == GameTree::ROOT {
+            if id == GameTree::ROOT || self.is_mated(id) {
                 continue;
             }
             let depth = self.depths.get(&id).copied();

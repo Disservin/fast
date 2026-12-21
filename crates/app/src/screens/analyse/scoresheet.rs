@@ -13,6 +13,11 @@ pub(super) fn eval_label(cp: i32, mate: Option<i32>) -> String {
 }
 
 impl AnalyseScreen {
+    /// The move at `id` delivers mate, so it has no evaluation to show or save.
+    pub(super) fn is_mated(&self, id: NodeId) -> bool {
+        chess_core::Position::is_checkmate(&self.tree.node(id).pos)
+    }
+
     /// How many main-line moves are opening theory, and the opening's name, for a game
     /// from the standard starting position.
     fn book_line(&self) -> Option<(usize, SharedString)> {
@@ -183,7 +188,9 @@ impl AnalyseScreen {
         let evals = self
             .evals
             .iter()
-            .filter(|(id, _)| **id != GameTree::ROOT && !self.engine_hidden())
+            .filter(|(id, _)| {
+                **id != GameTree::ROOT && !self.engine_hidden() && !self.is_mated(**id)
+            })
             .map(|(&id, &cp)| (id, eval_label(cp, self.mates.get(&id).copied()).into()))
             .collect();
         let props = ScoresheetProps {
